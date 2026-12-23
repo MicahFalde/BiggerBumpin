@@ -15,7 +15,8 @@
     accel: 37, boostAccel: 72, drag: 1.7, grip: 9, turn: 11, swing: 11, slap: 1.8, whack: 1.7, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 75, settle: 53, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
-    boostDrain: 0.75, boostFill: 0.22, stunPer: 0.035, stunMax: 0.7, outDepth: -9, respawn: 1.6
+    botPace: [.82, .93, 1], botShove: [.55, .78, .95], botGive: [1.35, 1.14, 1.05], // bots by level: how fast they drive, how hard they shove people, how far people shove them
+    boostDrain: 0.75, boostFill: 0.26, boostMin: 0.25, stunPer: 0.035, stunMax: 0.7, outDepth: -9, respawn: 1.6
   };
   const clamp = TT.clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const angDiff = TT.angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -130,11 +131,12 @@
       const fl = f || FLAT, ctl = 1 - .85 * Math.min(1, t.stun * 2);
       bite = ctl * (t.fx.tangle ? .25 : 1); if (mag > .12) { const off = angDiff(t.a, Math.atan2(n.z, n.x)); want = clamp(off * P.turn, -P.swing, P.swing) * bite; ahead = clamp(off, -P.lead, P.lead) * bite; }
       const y = t.yaw || 0, W = (want * y >= 0 && Math.abs(want) > Math.abs(y) ? P.whip : P.settle) * dt; t.yaw = y + clamp(want - y, -W, W); t.a += t.yaw * dt;
-      t.boosting = !!n.boost && t.boost > 0 && mag > .12;
-      if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt);
-      else if (!n.boost) t.boost = Math.min(1, t.boost + P.boostFill * dt);
+      // A boost starts on a fresh press with enough in the tank, then runs while held: tapping an empty button does nothing, so it is plain when one is on.
+      const press = !!n.boost && !t.boostHeld; t.boostHeld = !!n.boost;
+      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
+      if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
       const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
-      const acc = (t.boosting ? P.boostAccel : P.accel) * mag * ctl * (t.fx.tangle ? .6 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
+      const acc = (t.boosting ? P.boostAccel : P.accel) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
       t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
       // friction acts against motion relative to the floor, sideways grip against skid
       const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0);
@@ -146,7 +148,7 @@
       const piv = (-P.tow + (P.tow + P.flare) * Math.min(1, Math.hypot(rx, rz) / 14)) * t.r, sx = piv * (Math.cos(a0) - cx), sz = piv * (Math.sin(a0) - cz); t.x += sx; t.z += sz; t.px = sx / dt; t.pz = sz / dt;
       if (t.vy <= 0) { if (t.vy < -5) w.emit('land', { id: t.id, x: t.x, z: t.z }); t.y = 0; t.vy = 0; }
     } else {
-      t.yaw = (t.yaw || 0) * Math.exp(-3 * dt); t.a += t.yaw * dt; t.boosting = false; t.vy -= P.gravity * dt;
+      t.yaw = (t.yaw || 0) * Math.exp(-3 * dt); t.a += t.yaw * dt; t.coast = t.boosting || t.coast && !!n.boost; t.boosting = false; t.vy -= P.gravity * dt;
       if (t.y <= 0 && !f && !floating && t.state === 'drive') { t.state = 'fall'; w.emit('fall', { id: t.id, by: w.t - t.lastHitT < 4 ? t.lastHit : -1, x: t.x, z: t.z }); }
     }
     t.spin = (t.spin || 0) * Math.exp(-7 * dt); t.a += t.spin * dt; t.om = t.yaw + t.spin;
@@ -233,6 +235,7 @@
     let J = (1 + P.bounce) * close / (im + jm);
     if (close > 3) J += P.kick * .5;
     if (att.boosting) J *= 1 + P.boostKick;
+    if (att.bot != null && vic.bot == null) J *= P.botShove[att.bot]; else if (att.bot == null && vic.bot != null) J *= P.botGive[vic.bot]; // people out-push bots, by how hard the bots are set
     const ka = vic === a ? 1.12 : .8, kb = vic === b ? 1.12 : .8; // the one who got hit moves more
     a.vx -= nx * J * im * ka; a.vz -= nz * J * im * ka; b.vx += nx * J * jm * kb; b.vz += nz * J * jm * kb;
     for (const t of [a, b]) { const v = Math.hypot(t.vx, t.vz); if (v > 60) { t.vx *= 60 / v; t.vz *= 60 / v; } }

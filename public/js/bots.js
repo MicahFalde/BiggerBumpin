@@ -98,9 +98,9 @@
   // ---------- Bots ----------
   // think: seconds between decisions, aim: heading noise, boost: appetite, look: how far ahead it reads drift and edges, wits: use of mode tactics and items
   const SKILL = TT.BOT_SKILL = [
-    { think: .32, aim: .55, boost: .3, look: .35, wits: 0 },
-    { think: .18, aim: .22, boost: .6, look: .7, wits: .55 },
-    { think: .09, aim: .06, boost: .95, look: 1, wits: 1 }];
+    { think: .42, aim: .7, boost: .15, look: .35, wits: 0 },
+    { think: .27, aim: .38, boost: .32, look: .65, wits: .4 },
+    { think: .14, aim: .14, boost: .7, look: 1, wits: .85 }];
   const safe = (w, x, z) => { const c = w.cellAt(x, z); return !!c && c.state === 'ok'; };
   const holds = (w, x, z, s) => { const c = w.cellAt(x, z); return !!c && c.state === 'shake' && c.t > .25 + s * .5; }; // shaking, but up long enough to cross
   const danger = (w, x, z) => w.arena.danger ? w.arena.danger(w, x, z) || 0 : 0;

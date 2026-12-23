@@ -144,7 +144,13 @@ function onPad(ws) {
 // Phones that vanish without closing (screen off, out of range) are dropped within ~5 s so their tub hands over to a bot.
 setInterval(() => wss.clients.forEach(c => { if (c === host || c.alive === undefined) return; if (!c.alive) return c.terminate(); c.alive = false; try { c.ping(); } catch {} }), 2500).unref();
 
-const openBrowser = () => require('child_process').spawn('cmd', ['/c', 'start', '', `http://localhost:${PORT}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+// The game gets a window of its own. Laptops with two graphics chips give a browser the slow one, and only a window started with this switch gets the fast one.
+function openBrowser() {
+  const url = `http://localhost:${PORT}`, E = process.env, go = (exe, args) => require('child_process').spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  const exe = ['Microsoft/Edge/Application/msedge.exe', 'Google/Chrome/Application/chrome.exe'].flatMap(p => [E['ProgramFiles(x86)'], E.ProgramFiles, E.LOCALAPPDATA].filter(Boolean).map(d => path.join(d, p))).find(p => fs.existsSync(p));
+  if (exe && E.LOCALAPPDATA) go(exe, ['--force_high_performance_gpu', `--user-data-dir=${path.join(E.LOCALAPPDATA, 'BiggerBumpin', 'window')}`, '--no-first-run', '--no-default-browser-check', '--start-maximized', `--app=${url}`]);
+  else go('cmd', ['/c', 'start', '', url]);
+}
 process.on('uncaughtException', e => console.error('Kept running after an error:', e && e.message)); // a bad packet must never end a party
 
 server.on('error', e => {

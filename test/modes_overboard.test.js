@@ -18,8 +18,8 @@ for (const arena of Object.keys(TT.arenas).filter(a => TT.fits(TT.modes.overboar
       });
       for (let k = watch.length - 1; k >= 0; k--) {
         const q = watch[k], age = w.t - q.at;
-        if (age > dt * 1.5 && age < dt * 2.5) { const c = w.cellAt(q.t.x, q.t.z); if (!c || c.state !== 'ok') badLand++; backs++; }
-        if (age >= 1.5) { if (q.t.state === 'drive' && !w.floorAt(q.t.x, q.t.z)) badLand++; watch.splice(k, 1); }
+        if (age > dt * 1.5 && age < dt * 2.5) { const c = q.c = w.cellAt(q.t.x, q.t.z); if (!c || c.state !== 'ok') badLand++; backs++; }
+        if (age >= 1.5) { if (!q.c || q.c.state === 'gone') badLand++; watch.splice(k, 1); }
       }
     });
   }

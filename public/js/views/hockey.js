@@ -22,7 +22,7 @@
       const R = w.arena.rink, G = v.arena, nets = w.walls.some(s => s.kind === 'net'); v.boards.visible = false;
       const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
       const flat = (shape, depth, mat, y) => { const m = add(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 14 }), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; return m; };
-      flat(rounded(R.L + .5, R.W + .5, R.C + .5), .4, [new T.MeshStandardMaterial({ map: paintIce(R, nets), roughness: .22 }), TT.mat(0xbfe3e2)], -.4);
+      flat(rounded(R.L + .5, R.W + .5, R.C + .5), .4, [TT.mat(0xffffff, { map: paintIce(R, nets), roughness: .22 }), TT.mat(0xbfe3e2)], -.4);
       flat(rounded(R.L + 3.4, R.W + 1.9, 4), 4.5, TT.mat(P.coral, { roughness: .6 }), -5.2);                       // hull
       flat(rounded(R.L + 3.8, R.W + 2.3, 4.3), .5, TT.mat(P.deck[1]), -.95);                                 // gunwale
       const kick = TT.mat(P.mustard), white = TT.mat(P.rail), cap = TT.mat(P.sea);

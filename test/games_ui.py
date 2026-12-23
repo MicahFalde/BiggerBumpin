@@ -17,27 +17,28 @@ try:
       for W,H in ((1366,768),(1920,1080)):
         g=host(W,H); K=lambda k,n=1:[(g.keyboard.press(k),time.sleep(.06)) for _ in range(n)]
         K('Enter'); K('Enter'); time.sleep(.2); K('Space'); time.sleep(.5); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); n=g.evaluate('Object.keys(TT.modes).length'); ck(n==18,f"{n} modes")
-        ids=g.evaluate('Object.keys(TT.modes)'); K('ArrowUp',3); K('ArrowLeft',11); K('ArrowRight'); K('ArrowUp'); seen=[]
-        for r in range(2):
-          for _ in range(9): seen.append(st(g)['pick']['mode']); K('ArrowRight')
-          K('ArrowLeft',8); K('ArrowDown') if r==0 else None
+        ids=g.evaluate('Object.keys(TT.modes)'); was=st(g)['pick']; K('ArrowUp',9); K('ArrowLeft',5); seen=[]
+        for r in range(5):
+          for c in range(4): seen.append(st(g)['focus'][2:]); K('ArrowRight') if c<3 else None
+          K('ArrowLeft',3); K('ArrowDown')
+        ck(st(g)['pick']==was,'moving about picks nothing'); ids=['mix']+ids; seen=[x for x in dict.fromkeys(seen) if x in ids]
         ck(sorted(seen)==sorted(ids),'arrows reach every mode: '+str(len(set(seen)))); 
+        ids.remove('mix'); g.mouse.move(5,5); bx=g.locator('[data-f=m-gull]').bounding_box(); g.mouse.move(bx['x']+20,bx['y']+10,steps=4); mb=g.locator('.arenas .sign').nth(3).bounding_box(); g.mouse.move(mb['x']+30,mb['y']+30,steps=6); time.sleep(.5); ck(st(g)['pick']==was,'hovering picks nothing'); g.mouse.click(bx['x']+20,bx['y']+10); time.sleep(.1); ck(st(g)['pick']['mode']=='gull','a click picks'); g.mouse.move(5,5)
         for m in ids:
           g.evaluate("m=>{const b=document.querySelector(`[data-f=\"m-${m}\"]`);b.dispatchEvent(new MouseEvent('click',{bubbles:true}))}",m); bb=g.evaluate(OVER,None)
           if bb: ck(False,f'{W} {m} '+str(bb))
         ck(g.evaluate("document.querySelector('.board').getBoundingClientRect().top>document.querySelector('.pickhead').getBoundingClientRect().bottom"),'title and choices do not touch')
         ar=lambda:st(g)['pick']['arena']; tapm=lambda m:g.evaluate("m=>document.querySelector(`[data-f=\"m-${m}\"]`).dispatchEvent(new MouseEvent('click',{bubbles:true}))",m); g.evaluate("document.querySelector('[data-f=\"m-hill\"]').click()"); g.click('[data-f=a-market]'); tapm('scrap'); ck(ar()=='sawmill','Scrap is offered on the Sawmill'); tapm('wreck'); ck(ar()=='sawmill','and Wreckers'); tapm('hill'); ck(ar()=='market','the map picked by hand comes back')
-        g.evaluate("document.querySelector('[data-f=\"m-own\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); f=st(g); ck(f['pick']['mode']=='own' and f['focus'].startswith('a-'),'OK on a mode goes on to the arenas and keeps the mode'); K('ArrowUp'); ck(st(g)['pick']['mode']=='own','going back up keeps the mode'); K('Enter')
         # A pad has no Tab: with arrows alone, from the first, middle and last map, every control below must be reachable and nothing picked may change.
         for m in ('own','overboard'):
           tapm(m); maps=g.evaluate("[...document.querySelectorAll('.arenas .sign')].map(b=>b.dataset.f)")
           for f0 in (maps[0],maps[len(maps)//2],maps[-1]):
             want=['back']+(['sides'] if m=='own' else [])+['games','play']; tapm(m); g.click(f'[data-f="{f0}"]'); g.evaluate("f=>document.querySelector(`[data-f=\"${f}\"]`).dispatchEvent(new PointerEvent('pointermove',{bubbles:true}))",f0); K('ArrowUp'); was=st(g)['pick']; at=st(g)['focus']; got=set()
-            for _ in range(len(want)+1): K('ArrowDown'); got.add(st(g)['focus'])
-            now=st(g)['pick']; ck(at==f0 and got==set(want),f'{m} from {at}: arrows alone reach {sorted(got)}'); ck(now==was and now['arena']==f0[2:],f'{m} from {f0}: the pick stays put'); K('ArrowUp'); ck(st(g)['focus']==f0,'and up goes back to the map')
+            for _ in range(len(want)+2): K('ArrowDown'); got.add(st(g)['focus'])
+            now=st(g)['pick']; ck(got>=set(want),f'{m} from {at}: arrows alone reach {sorted(got)}'); ck(now==was and now['arena']==f0[2:],f'{m} from {f0}: the pick stays put'); K('ArrowUp'); ck(st(g)['focus'][:2]=='a-','and up goes back to the maps')
         tapm('own')
         K('ArrowDown'); foc=[]
-        for _ in range(4):
+        for _ in range(9):
           foc.append(st(g)['focus'])
           if foc[-1]=='sides': break
           K('ArrowDown')
@@ -59,7 +60,7 @@ try:
     if 'phone' in parts:
       h=host(); h.wait_for_function('TT.net.room'); a=page(390,664,has_touch=True,is_mobile=True); a.goto('http://localhost:'+PT+'/p?'+h.evaluate('TT.net.room')); a.wait_for_selector('#go',state='visible'); a.fill('#name','Ana'); a.click('#go'); a.wait_for_function("document.body.dataset.s=='menu'",timeout=8000); time.sleep(.3)
       fits=lambda:a.evaluate("(()=>{const b=document.getElementById('mbody');return b.scrollHeight<=b.clientHeight+1&&![...b.querySelectorAll('button,.mstep,.mstep b,.mstep span')].some(e=>e.scrollWidth>e.clientWidth+1)})()"); tap=lambda t:(a.evaluate("t=>[...document.querySelectorAll('#menu button')].find(b=>b.textContent==t).click()",t),time.sleep(.35))
-      tap('Own the Puck'); ck(st(h)['pick']['mode']=='own','phone picks a mode'); was=bool(st(h)['pick'].get('teams')); a.evaluate("document.querySelector('[aria-label=\"more Sides\"]').click()"); time.sleep(.4); ck(bool(st(h)['pick'].get('teams'))!=was,'phone changes Solo and Teams'); 
+      a.evaluate("document.querySelector('.pgame').click()"); time.sleep(.2); [(a.set_viewport_size({'width':w,'height':hh}),time.sleep(.25),ck(fits() or name=='small',f'game list fits {w}x{hh}'),a.screenshot(path=f'{SH}phone_games_{name}.png')) for name,w,hh in (('upright',390,664),('small',360,600),('wide',844,340),('smallwide',667,320))]; tap('Own the Puck'); a.evaluate("document.querySelector('.pmap').click()"); time.sleep(.5); [(a.set_viewport_size({'width':w,'height':hh}),time.sleep(.3),a.screenshot(path=f'{SH}phone_maps_{name}.png')) for name,w,hh in (('upright',390,664),('wide',844,340))]; mp=a.evaluate("document.querySelectorAll('.mapgrid button')[2].innerText"); a.evaluate("document.querySelectorAll('.mapgrid button')[2].click()"); time.sleep(.4); ck(h.evaluate('TT.arenas[TT.ui.state().pick.arena].name')==mp,'phone picks a map'); ck(st(h)['pick']['mode']=='own','phone picks a mode'); was=bool(st(h)['pick'].get('teams')); a.evaluate("document.querySelector('[aria-label=\"more Sides\"]').click()"); time.sleep(.4); ck(bool(st(h)['pick'].get('teams'))!=was,'phone changes Solo and Teams'); 
       if not st(h)['pick'].get('teams'): a.evaluate("document.querySelector('[aria-label=\"more Sides\"]').click()"); time.sleep(.4)
       for name,w,hh in (('upright',390,664),('small',360,600),('wide',844,340),('smallwide',667,320)): a.set_viewport_size({'width':w,'height':hh}); time.sleep(.25); ck(fits(),f'phone menu fits {w}x{hh}'); a.screenshot(path=f'{SH}phone_{name}.png')
       a.set_viewport_size({'width':390,'height':664}); a.evaluate("document.getElementById('mgo').click()"); h.wait_for_function("TT.ui.state().screen=='play'"); ck(h.evaluate("TT.game.w.mode.teams&&TT.game.w.mode.id=='own'"),'phone starts Own the Puck in teams')

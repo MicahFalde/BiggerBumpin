@@ -96,15 +96,21 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 /* mode and arena */
 .pickhead { position: fixed; left: 2rem; top: 1.6rem; background: var(--paper); border-radius: .9rem; padding: .7rem 1.6rem 1rem; box-shadow: var(--edge); max-width: 46vw; }
 .pickhead .big { font-size: 4.2rem; line-height: 1; }
-.board { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); display: grid; gap: .8rem; justify-items: center; width: max-content; max-width: 96vw; }
-.board .row { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
-.board .modes { display: grid; gap: .5rem; grid-template-columns: minmax(0, .5fr) repeat(9, minmax(0, 1fr)); width: 95vw; }
-.board .modes .sign { font-size: 1.05rem; padding: .62rem .2rem .78rem; }
-.board .modes .sign:first-child { grid-row: span 2; font-size: 1.5rem; }
-.board .arenas[hidden] { display: none; }
-.board .arenas .sign { background: color-mix(in srgb, var(--sea) 14%, var(--paper)); }
-.board .arenas .sign.sel { background: var(--sea); color: #fff; }
-.board .arenas .sign.f { background: var(--sun); color: var(--ink); }
+.board { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1rem; width: min(95vw, 112rem); }
+.board .pane { background: var(--paper); border-radius: 1rem; padding: .7rem 1rem 1rem; box-shadow: var(--edge); }
+.board .pane.maps { background: var(--sea); color: var(--paper); }
+.board .pane .big { font-size: 1.9rem; line-height: 1; margin: 0 0 .55rem .1rem; }
+.board .modes, .board .arenas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.board .modes .sign { font-size: 1.12rem; padding: .48rem .2rem .56rem; background: rgba(23, 58, 64, .08); box-shadow: none; }
+.board .modes .sign.sel { background: var(--ink); }
+.board .modes .sign.f:not(.sel) { background: var(--sun); }
+.board .arenas .sign { display: grid; padding: 0; overflow: hidden; font-size: 1.05rem; box-shadow: none; }
+.board .arenas img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.board .arenas span { padding: .28rem .2rem .4rem; }
+.board .arenas .sign.sel { background: var(--ink); }
+.board .arenas .sign.f:not(.sel) { background: var(--sun); }
+.board .pane.maps .f { outline-color: var(--paper) !important; }
+.board .end { grid-column: 1 / -1; display: flex; justify-content: center; }
 .board .end { gap: 1rem; align-items: center; }
 
 /* HUD: cards along the bottom, clock up top, banners in the middle */

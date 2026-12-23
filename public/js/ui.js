@@ -270,7 +270,9 @@
       const b = Math.round(t.boost * 40) / 40; if (c.b !== b) { c.b = b; c.bst.style.transform = `scaleX(${b})`; }
       const st = t.state === 'out' ? 'out' : t.state === 'drive' ? '' : 'away'; if (c.st !== st) { c.st = st; c.el.classList.toggle('away', st === 'away'); c.el.classList.toggle('out', st === 'out'); }
       const pv = M.prev[i]; pv.bt = (pv.bt || 0) + dt; // whirr and spark crackle while the pole sparks: on boost start, then every .7 s
-      if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / 22)) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); } pv.boost = t.boosting;
+      if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / 22)) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
+      const sc = M.opts.seats[i].src; if (sc && sc[0] === 'p' && (pv.boost !== t.boosting || (pv.gt = (pv.gt || 0) + dt) > 1)) { pv.gt = 0; TT.net.toPad(+sc.slice(1), { t: 'fx', k: 'boost', on: t.boosting ? 1 : 0, v: Math.round(t.boost * 100) / 100 }); } // the phone's button drains and fills with it
+      pv.boost = t.boosting;
       const tag = M.tags[i]; if (tag) {
         const on = t.state === 'drive' && w.phase !== 'over';
         if (on) { const p = G.view.project(t.x, t.y + (w.mode.hp || w.mode.charge ? 4.05 : c.mark === 'bomb' ? 4.1 : c.mark === 'has' && w.mode.id === 'hill' ? 3.8 : c.mark === 'has' && w.mode.id === 'puffer' ? 5.35 : 2.3), t.z); tag.style.transform = `translate(${p.x | 0}px,${p.y | 0}px) translate(-50%,-100%)`; }
@@ -286,19 +288,16 @@
   const focusMem = {};
   const root = () => (layer ? layerEl : ui);
   function stops() { return [...root().querySelectorAll('[data-f]')].filter(el => !el.disabled && el.offsetParent !== null); }
-  function setFocus(el, quiet, still) {
+  function setFocus(el, quiet) { // the highlight only: nothing is chosen until it is clicked or confirmed
     if (focusEl === el) return; if (focusEl) focusEl.classList.remove('f'); focusEl = el || null;
     if (!el) return; el.classList.add('f'); focusMem[layer ? 'layer:' + layer.id : cur] = el.dataset.f;
     if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (!quiet) au('sfx', 'move');
-    if (!still && el.dataset.onfocus && ON[el.dataset.onfocus]) ON[el.dataset.onfocus](el);
   }
   function restoreFocus() {
     const k = focusMem[layer ? 'layer:' + layer.id : cur], list = stops(); focusEl = null;
     let el = (k && list.find(e => e.dataset.f === k)) || root().querySelector('[data-first]') || list[0];
-    // A redraw never chooses anything: in a row of choices the highlight goes to the chosen one, which a phone may just have changed.
-    const row = el && el.dataset.onfocus && el.closest('.row'), sel = row && row.querySelector('.sel'); if (sel) el = sel;
-    setFocus(el, true, true);
+    setFocus(el, true);
   }
   function move(dir) {
     mouseMoved = false; // someone is steering with keys, a pad or a phone: a mouse lying under the redrawn buttons must not take over
@@ -316,7 +315,7 @@
       if (s < bs) { bs = s; best = el; }
     }
     // Coming into a row of choices lands on the one already chosen, so passing through never changes it.
-    const row = best && best.closest('.row'), sel = row && row !== focusEl.closest('.row') && row.querySelector('.sel'); if (sel && list.includes(sel)) best = sel;
+    const row = best && best.closest('.row, .modes, .arenas'), sel = row && row !== focusEl.closest('.row, .modes, .arenas') && row.querySelector('.sel'); if (sel && list.includes(sel)) best = sel;
     // Left and right change a stepper's value, so on the bottom row Down walks along it instead: every control there is reachable without changing anything.
     const end = !best && dir === 'down' && focusEl.closest('.end'); if (end) { const q = list.filter(e => end.contains(e)); best = q[(q.indexOf(focusEl) + 1) % q.length]; }
     if (best) setFocus(best);
@@ -465,20 +464,18 @@
     enter() { fixPick(); preview(); },
     back: () => go('join'),
     html() {
-      const mix = pick.mix, m = mix ? { name: 'Mix' } : TT.modes[pick.mode], ar = mix ? [] : arenasFor(m), on = mix ? 'mix' : pick.mode;
+      const mix = pick.mix, m = mix ? { name: 'Mix' } : TT.modes[pick.mode], ar = mix ? Object.values(TT.arenas) : arenasFor(m), on = mix ? 'mix' : pick.mode;
       return `<div class="pickhead"><h2 class="big">${esc(m.name)}${party() && P.i ? ` <span>${P.i + 1}/${P.of}</span>` : ''}</h2></div>
         <section class="board">
-          <div class="row modes">${[{ id: 'mix', name: 'Mix' }, ...modeList()].map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === on ? 'sel' : '', attrs: `data-id="${x.id}" data-onfocus="mode" ${x.id === on ? 'data-first' : ''}` })).join('')}</div>
-          <div class="row arenas"${mix ? ' hidden' : ''}>${ar.map(a => btn('a-' + a.id, 'arena', esc(a.name), { cls: a.id === pick.arena ? 'sel' : '', attrs: `data-id="${a.id}" data-onfocus="arena"` })).join('')}</div>
+          <div class="pane"><h3 class="big">Game</h3><div class="modes">${[{ id: 'mix', name: 'Mix' }, ...modeList()].map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === on ? 'sel' : '', attrs: `data-id="${x.id}" ${x.id === on ? 'data-first' : ''}` })).join('')}</div></div>
+          <div class="pane maps"><h3 class="big">Map</h3><div class="arenas">${ar.map(a => btn('a-' + a.id, 'arena', `<img src="maps/${a.id}.webp" alt="" width="400" height="225"><span>${esc(a.name)}</span>`, { cls: !mix && a.id === pick.arena ? 'sel' : '', attrs: `data-id="${a.id}"${mix ? ' disabled' : ''}` })).join('')}</div></div>
           <div class="row end">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${btn('play', 'play', 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
         </section>`;
     }
   };
-  ON.mode = el => { if ((pick.mix ? 'mix' : pick.mode) === el.dataset.id) return; pickMode(el.dataset.id); const k = el.dataset.f; render(); setFocus(ui.querySelector(`[data-f="${k}"]`), true); preview(); };
-  ON.arena = el => { if (pick.arena === el.dataset.id) return; pickArena(el.dataset.id); ui.querySelectorAll('.arenas .sign').forEach(b => b.classList.toggle('sel', b === el)); preview(); };
-  ACT.mode = () => setFocus(ui.querySelector('.arenas .sel') || ui.querySelector('[data-f="play"]'));
+  ACT.mode = el => { if ((pick.mix ? 'mix' : pick.mode) === el.dataset.id) return; pickMode(el.dataset.id); render(); preview(); };
+  ACT.arena = el => { if (pick.arena === el.dataset.id) return; pickArena(el.dataset.id); render(); preview(); };
   LR.sides = () => { pick.teams = !pick.teams; store.set('tt.pick', pick); render(); if (cur === 'pick') preview(); };
-  ACT.arena = () => setFocus(ui.querySelector('[data-f="play"]'));
   LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
   ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.arena, teams: sides(pick.mode) }; keep(); if (run('party', Object.assign(g, { seats: partySeats() }))) go('play'); };
 
