@@ -488,4 +488,81 @@
     },
     event(v, w, e) { if (e.t === 'arena' && e.what === 'jet') w.a.jets.forEach((j, i) => { if (j.x === e.x && j.z === e.z) v.ak.burst[i] = 0; }); }
   };
+
+  // ---------------------------------------------------------------- Sawmill: pine boards, walled in, on a timber dock
+  const BARK = [P.under, P.ink, .15], CUT = [P.deck[2], P.rail, .45], PINE = [P.deck[0], P.mustard, .35];
+  A.sawmill = {
+    ownWalls: true,
+    build(v, w) {
+      const K = v.ak = kit(v, w), { x: HX, z: HZ } = w.arena.half, rnd = seeded(67), open = !w.walls.some(s => s.mouth != null);
+      // A felled trunk with pale cut ends, lying along x (or along z).
+      const log = (x, y, z, r, len, alongZ) => { const ry = 0, rx = alongZ ? Math.PI / 2 : 0, rz = alongZ ? 0 : Math.PI / 2; K.put('cyl', BARK, x, y, z, r, len, r, ry, rx, rz); K.put('cyl', CUT, x, y, z, r * .84, len + .06, r * .84, ry, rx, rz); };
+      const pile = (x, y, z, r, len, n, alongZ) => { for (let row = 0; row < n; row++) for (let k = 0; k < n - row; k++) { const o = (k - (n - row - 1) / 2) * r * 2.04; log(x + (alongZ ? o : 0), y + r + row * r * 1.75, z + (alongZ ? 0 : o), r, len, alongZ); } };
+      const planks = (x, y, z, wd, d, n) => { for (let h = 0; h < n; h++) for (let k = 0; k < 4; k++) K.put('box', [P.deck[(h + k) % 3], P.rail, .3], x, y + .14 + h * .3, z + (k - 1.5) * d / 4, wd, .22, d / 4 - .08); };
+      K.paint((c, b, i) => [plank(i, b), P.mustard, .26]);
+      // Grooves in the floor: a dark channel between two steel strips, laid in short lengths.
+      const gr = [], strip = [];
+      for (const l of w.arena.lanes) {
+        const dx = l.x2 - l.x1, dz = l.z2 - l.z1, L = Math.hypot(dx, dz), n = Math.round(L / 1.5), ry = -Math.atan2(dz, dx), nx = -dz / L, nz = dx / L;
+        for (let k = 0; k < n; k++) { const u = (k + .5) / n, x = l.x1 + dx * u, z = l.z1 + dz * u; gr.push({ x, y: .012, z, sx: L / n + .02, sy: .03, sz: .3, ry, c: [P.ink, P.sea, .15] }); for (const s of [-1, 1]) strip.push({ x: x + nx * s * .24, y: .014, z: z + nz * s * .24, sx: L / n + .02, sy: .05, sz: .12, ry, c: [P.rail, P.deck[0], .4] }); }
+      }
+      K.onDeck('box', gr, null).castShadow = false; K.onDeck('box', strip, null).castShadow = false;
+      // The wall: green boards under a cream cap, standing on a dock that runs all the way round.
+      const seen = new Set();
+      for (const s of w.walls) if (s.kind === 'rail') {
+        const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx), x = (s.x1 + s.x2) / 2, z = (s.z1 + s.z2) / 2;
+        K.put('box', [GREEN, P.rail, .12], x, .42, z, L + .1, .84, .34, ry); K.put('box', P.rail, x, .9, z, L + .24, .14, .54, ry);
+        for (const [px, pz] of [[s.x1, s.z1], [s.x2, s.z2]]) { const key = Math.round(px * 4) + ',' + Math.round(pz * 4); if (seen.has(key)) continue; seen.add(key); K.put('post', P.rail, px, .5, pz, .24, 1.04, .24); }
+      }
+      const DK = 1.7, side = (x0, x1, z0, z1, alongX) => { const n = Math.max(1, Math.round((alongX ? x1 - x0 : z1 - z0) / 1.1)); for (let k = 0; k < n; k++) K.put('box', [P.deck[k % 3], P.under, .3], alongX ? x0 + (k + .5) * (x1 - x0) / n : (x0 + x1) / 2, -.24, alongX ? (z0 + z1) / 2 : z0 + (k + .5) * (z1 - z0) / n, alongX ? (x1 - x0) / n - .06 : x1 - x0, .36, alongX ? z1 - z0 : (z1 - z0) / n - .06); };
+      for (const e of [-1, 1]) {
+        side(-HX - DK, HX + DK, e < 0 ? -HZ - DK : HZ, e < 0 ? -HZ : HZ + DK, true);
+        for (const f of open ? [-1, 1] : [0]) { const a = f ? 4.6 * f : -HZ, b = f ? HZ * f : HZ; side(e < 0 ? -HX - DK : HX, e < 0 ? -HX : HX + DK, Math.min(a, b), Math.max(a, b), false); } // left open behind a goal: a car can drive out there
+        for (const f of [-1, 1]) K.put('box', [P.deck[1], P.under, .3], e * (HX - 1), -.26, f * (HZ - 1), 2, .34, 2); // the corners outside the curve
+      }
+      // Blade slots: a coral housing on the outside, and shutters that lift when a blade is due.
+      K.slots = w.arena.lanes.flatMap(l => [[l.x1, l.z1], [l.x2, l.z2]]).map(([x, z]) => { const flat = Math.abs(z) > HZ - 1, ox = flat ? 0 : Math.sign(x), oz = flat ? Math.sign(z) : 0; return { x, z, ox, oz, ry: flat ? 0 : Math.PI / 2, up: 0 }; });
+      for (const s of K.slots) {
+        K.put('box', P.coral, s.x + s.ox * .85, .46, s.z + s.oz * .85, 2.7, 1.1, 1.25, s.ry); K.put('box', P.mustard, s.x + s.ox * .85, 1.05, s.z + s.oz * .85, 2.9, .12, 1.4, s.ry);
+        K.put('box', P.ink, s.x - s.ox * .02, .4, s.z - s.oz * .02, 2.3, .8, .42, s.ry);
+        for (const e of [-1, 1]) K.put('box', P.mustard, s.x + (s.oz ? e * 1.25 : 0), .52, s.z + (s.ox ? e * 1.25 : 0), .22, 1.04, .62, s.ry);
+      }
+      K.shut = K.dyn('box', K.slots.length * 4); for (let i = 0; i < K.slots.length * 4; i++) K.shut.tint(i, i % 2 ? P.rail : P.mustard);
+      // Behind: the saw shed with a log riding up the conveyor into it, a crane with a log on its hook, piles and stacked boards.
+      const QT = -1.6, BZ = -HZ - 3; K.pier(-HX - 14, BZ - 12, HX + 14, BZ, QT, P.under, P.under);
+      K.house(0, QT, BZ - 7, 15, 4.4, 5, [P.coral, P.rail, .15], [GREEN, P.ink, .2], [P.ink, P.sea, .3], 1); K.put('box', P.ink, 0, QT + 1.5, BZ - 4.46, 4.6, 3, .1); K.put('box', P.rail, 0, QT + 3.1, BZ - 4.4, 5.2, .3, .16);
+      K.conv = { x0: -19, x1: -8.2, y0: QT + .9, y1: QT + 2.4, z: BZ - 2.6 };
+      { const c = K.conv, L = Math.hypot(c.x1 - c.x0, c.y1 - c.y0), a = Math.atan2(c.y1 - c.y0, c.x1 - c.x0); for (const s of [-.8, .8]) K.put('box', P.mustard, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, c.z + s, L, .3, .16, 0, 0, a); for (let k = 0; k < 9; k++) { const u = (k + .5) / 9; K.put('cyl', [P.rail, P.ink, .3], c.x0 + (c.x1 - c.x0) * u, c.y0 + (c.y1 - c.y0) * u, c.z, .16, 1.5, .16, 0, Math.PI / 2); } for (const u of [.1, .5, .9]) for (const s of [-.8, .8]) { const h = c.y0 + (c.y1 - c.y0) * u - QT; K.put('box', P.under, c.x0 + (c.x1 - c.x0) * u, QT + h / 2, c.z + s, .22, h, .22); } }
+      K.ride = K.group(0, 0, 0); K.part(K.ride, 'cyl', BARK, 0, 0, 0, .6, 3.4, .6, 0, 0, Math.PI / 2); K.part(K.ride, 'cyl', CUT, 0, 0, 0, .5, 3.46, .5, 0, 0, Math.PI / 2);
+      for (const [x, r, n] of [[-28, .62, 4], [13, .6, 4], [31, .62, 4]]) pile(x, QT, BZ - 2.8, r, 5.6, n);
+      planks(-24, QT, BZ - 7, 5, 2.4, 7); planks(12.5, QT, BZ - 7.4, 5, 2.4, 6);
+      const cx = 21.5, cz = BZ - 4; for (const dx of [-.9, .9]) for (const dz of [-.9, .9]) K.put('box', P.mustard, cx + dx, QT + 4, cz + dz, .2, 8, .2); for (let k = 0; k < 5; k++) K.put('box', P.mustard, cx, QT + .8 + k * 1.7, cz + .9, 2.4, .14, .14, 0, 0, k % 2 ? .6 : -.6);
+      K.put('box', P.coral, cx, QT + 8.4, cz, 2.6, 1.4, 2.4);
+      const jib = K.jib = K.group(cx, QT + 9.2, cz); K.part(jib, 'box', P.mustard, 2.4, 0, 0, 9, .3, .4); K.part(jib, 'box', P.ink, -2.2, -.1, 0, 1.2, 1, 1); K.part(jib, 'post', P.ink, 5.6, -2, 0, .04, 4, .04); K.part(jib, 'cyl', BARK, 5.6, -4.3, 0, .5, 3.6, .5, 0, 0, Math.PI / 2); K.part(jib, 'cyl', CUT, 5.6, -4.3, 0, .42, 3.66, .42, 0, 0, Math.PI / 2);
+      // Side docks: more trunks end on, boards, heaps of sawdust, a few barrels.
+      for (const s of [-1, 1]) {
+        const a = HX + 4.4, b = HX + 17; K.pier(s < 0 ? -b : a, -HZ + 1, s < 0 ? -a : b, HZ - 1, QT, P.under, P.under);
+        pile(s * (HX + 8.2), QT, -7, .66, 5, 4, true); planks(s * (HX + 7.6), QT, -.6, 4.4, 2.6, 5); pile(s * (HX + 8), QT, 6, .6, 5, 3, true);
+        for (const [dx, z, r] of [[13, -5, 2], [12.6, 3.4, 1.6]]) { K.put('cone', [P.mustard, P.rail, .4], s * (HX + dx), QT + r * .4, z, r, r * .8, r); }
+        for (let k = 0; k < 3; k++) K.put('cyl', [BLUE, P.rail, .15 + k * .1], s * (HX + 5.4), QT + .6, 1.8 + k * 1.15, .48, 1.2, .48);
+      }
+      // Trunks afloat off the front, waiting their turn; pines on the far shore.
+      K.bobs = [];
+      for (const [x, z, k] of [[-15, HZ + 5.5, 0], [-11.6, HZ + 7.2, 1], [-1, HZ + 6, 2], [12, HZ + 6.6, 3], [15.4, HZ + 5.2, 4]]) { const g = K.group(x, -7.4, z); K.part(g, 'cyl', BARK, 0, 0, 0, .6, 5, .6, .2 * (k % 3 - 1), 0, Math.PI / 2); K.part(g, 'cyl', CUT, 0, 0, 0, .5, 5.06, .5, .2 * (k % 3 - 1), 0, Math.PI / 2); K.bobs.push([g, -7.4, k * 1.7]); }
+      for (let i = 0; i < 26; i++) { const x = -62 + i * 5 + rnd() * 2, z = -54 - rnd() * 7, h = 6 + rnd() * 4; K.put('cone', [GREEN, P.ink, .1 + rnd() * .15], x, -7 + h / 2, z, 2.2 + rnd(), h, 2.2 + rnd()); }
+      shore(K, -56, [P.coral, P.rail, P.mustard, GREEN], 13);
+      K.piles(P.under); K.flush();
+    },
+    update(v, w, dt) {
+      const K = v.ak; K.tick(dt);
+      K.slots.forEach((s, i) => {
+        const due = w.props.some(p => p.kind === 'saw' && !p.dead && Math.hypot(p.x - s.x, p.z - s.z) < 3.2); s.up += ((due ? 1 : 0) - s.up) * Math.min(1, dt * 9);
+        for (let k = 0; k < 4; k++) { const o = (k - 1.5) * .56, y = .4 + s.up * .68; K.shut.at(i * 4 + k, s.x - s.ox * .26 + (s.oz ? o : 0), y, s.z - s.oz * .26 + (s.ox ? o : 0), .54, .74 * (1 - s.up * .7), .1, s.ry); }
+      });
+      K.shut.done();
+      const c = K.conv, u = calm.matches ? .5 : (K.t * .09) % 1; K.ride.position.set(c.x0 + (c.x1 - c.x0) * u, c.y0 + (c.y1 - c.y0) * u + .76, c.z); K.ride.rotation.z = Math.atan2(c.y1 - c.y0, c.x1 - c.x0);
+      K.jib.rotation.y = calm.matches ? -.25 : -.25 + Math.sin(K.t * .25) * .35;
+      bob(K, K.bobs);
+    }
+  };
 })();

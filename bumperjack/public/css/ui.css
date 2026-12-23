@@ -98,6 +98,10 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .pickhead .big { font-size: 4.2rem; line-height: 1; }
 .board { position: fixed; left: 50%; bottom: 1.6rem; transform: translateX(-50%); display: grid; gap: .8rem; justify-items: center; width: max-content; max-width: 96vw; }
 .board .row { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.board .modes { display: grid; grid-template-columns: minmax(0, .62fr) repeat(7, minmax(0, 1fr)); width: min(96vw, 92rem); }
+.board .modes .sign { font-size: 1.22rem; padding: .62rem .3rem .78rem; }
+.board .modes .sign:first-child { grid-row: span 2; font-size: 1.6rem; }
+.board .arenas[hidden] { display: none; }
 .board .arenas .sign { background: color-mix(in srgb, var(--sea) 14%, var(--paper)); }
 .board .arenas .sign.sel { background: var(--sea); color: #fff; }
 .board .arenas .sign.f { background: var(--sun); color: var(--ink); }
@@ -127,6 +131,22 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .pc .itxt { font-size: .85rem; line-height: 1.05; text-align: right; }
 .pc .bst { grid-column: 2 / 4; background: rgba(23, 58, 64, .14); position: relative; }
 .pc .bst i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--s); width: 100%; transform-origin: 0 50%; will-change: transform; }
+/* ten notches under the score: health or charge. The card stays the height of any other. */
+.pc.ten { grid-template-rows: auto auto .8rem .38rem; }
+.pc.ten .num { grid-row: 1 / 5; }
+.pc.ten .sc { min-height: 1.6rem; padding-bottom: 0; }
+.pc.ten .sc b { font-size: 1.6rem; }
+.pc.ten .it svg { width: 1.6rem; height: 1.6rem; }
+.nt10 { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(10, 1fr); gap: .14rem; padding: 0 .6rem .22rem; }
+.nt10 i { border-radius: .12rem; background: rgba(23, 58, 64, .2); }
+.nt10.hp i.on { background: #3f9d4c; }
+.nt10.hp[data-v="mid"] i.on { background: #d9940f; }
+.nt10.hp[data-v="low"] i.on { background: var(--coral); }
+.nt10.chg i.on { background: #d9940f; }
+/* the car everyone is after: the king, the puck's owner, whoever holds the bomb; and cars gone to rust */
+.pc.has { background: var(--sun); }
+.pc.bomb { background: var(--coral); color: #fff; }
+.pc.rusty { background: radial-gradient(circle at 22% 30%, #9c4a1f 0 .5rem, transparent .55rem), radial-gradient(circle at 78% 74%, #9c4a1f 0 .7rem, transparent .75rem), radial-gradient(circle at 92% 18%, #9c4a1f 0 .4rem, transparent .45rem), #dd9a62; }
 .pc.away { opacity: .72; }
 .pc.out { opacity: .4; }
 .pc.flash { animation: hurt .5s ease-out; }
@@ -142,6 +162,9 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .hclock:not(:has(.clock:not(:empty))):not(:has(.tg)) .rnd { position: static; transform: none; margin: 0; font-size: 1.2rem; }
 .ban { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; gap: .3rem; }
 #hud .ban.show { display: flex; }
+.aim { position: fixed; left: 2rem; top: 1.6rem; display: flex; flex-direction: column; gap: .5rem; background: var(--paper); border-radius: .9rem; padding: .7rem 1.6rem 1rem; box-shadow: var(--edge); white-space: nowrap; }
+.aim .big { font-size: 3.3rem; line-height: 1; }
+.aim span { font-size: 1.6rem; line-height: 1.1; }
 #hud .ban b { font-family: Striper, Pilcrow, sans-serif; font-weight: normal; font-size: 9rem; line-height: 1; color: var(--paper); text-shadow: .04em .045em 0 var(--ink); padding: 0 4vw; }
 #hud .ban .sub { background: var(--ink); color: var(--paper); border-radius: .5rem; padding: .2rem 1rem .32rem; font-size: 1.6rem; }
 #hud .ban.pop b { animation: pop .38s cubic-bezier(.2, 1.6, .4, 1); }
@@ -179,7 +202,9 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .rank li.top { background: color-mix(in srgb, var(--sun) 45%, var(--paper)); }
 .rank .pl { font-size: 2rem; text-align: center; }
 .rank .v { font-family: Striper, Pilcrow, sans-serif; font-size: 1.9rem; text-align: right; }
-.rank .st { font-size: 1rem; opacity: .75; }
+.rank .st { font-size: 1rem; opacity: .75; white-space: nowrap; }
+
+.rank .st i { display: inline-block; width: .8rem; }
 .rank .st em { font-style: normal; font-weight: normal; opacity: 1; }
 .rank .gain { color: var(--sea); font-size: 1.2rem; text-align: right; }
 .cols:not(:has(.table)) { grid-template-columns: 1fr; }
@@ -208,7 +233,7 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .cup .medal em.p2 { background: #c98a55; color: #fff; }
 .cup.f { background: var(--sun); }
 .cup.locked { cursor: default; background: color-mix(in srgb, var(--paper) 82%, var(--sea)); }
-.cup.locked .cn, .cup.locked .ms { opacity: .5; }
+.cup.locked .cn, .cup.locked .ms { opacity: .78; }
 .cup .lock { width: 1.6rem; height: 1.6rem; opacity: .6; }
 .scr-season .bar, .scr-settings .bar { position: fixed; left: 2rem; bottom: 1.6rem; }
 .cupend { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--paper); border-radius: 1rem; padding: 1.6rem 2.6rem 2rem; display: grid; gap: 1.1rem; justify-items: center; box-shadow: var(--edge); }

@@ -29,7 +29,9 @@ try:
     A.click('text=Pearl Rush'); wait(lambda: st()['pick']['mode']=='pearls' and st()['screen']=='pick','phone picks the mode')
     A.click('text=Fish Market'); wait(lambda: st()['pick']['arena']=='market','phone picks the arena')
     g=st()['games']; 
-    while st()['games']>2: A.click('[aria-label="less Games"]'); time.sleep(.08)
+    while st()['games']>2:
+      n=st()['games']; A.click('[aria-label="less Games"]'); t0=time.time()
+      while st()['games']==n and time.time()-t0<3: time.sleep(.05)
     ck(st()['games']==2,'phone sets the number of games'); time.sleep(.3); A.screenshot(path=SH+'3_phone_menu.png'); A.set_viewport_size({'width':844,'height':340}); time.sleep(.2); A.screenshot(path=SH+'3_phone_menu_wide.png'); A.set_viewport_size({'width':390,'height':664}); h.screenshot(path=SH+'3_pick.png')
     A.click('#mgo'); wait(lambda: st()['screen']=='play','phone starts the game'); wait(lambda: all(see(f)[0]=='drive' for f in ph),'every phone turns into a controller')
     time.sleep(4)

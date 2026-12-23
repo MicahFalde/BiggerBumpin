@@ -23,9 +23,28 @@ On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow k
 
 ## What works
 
-- Overboard on five arenas: the floor falls away and the last car left wins the round
-- Ice hockey on its own rink, with slippery ice physics and room to drive behind the nets
-- Pearl Rush, Beach Ball, Fresh Paint and Gull Trouble
+Fourteen games on seven maps:
+
+| Game | Aim |
+|---|---|
+| Overboard | The floor falls away; stay on deck |
+| Hockey | Ice, a puck, and goals you can drive into |
+| Pearl Rush | Carry the most pearls |
+| Beach Ball | Knock the ball into their goal |
+| Fresh Paint | Paint the most deck |
+| Gull Trouble | Bump for points, dodge the gull |
+| Own the Puck | The puck takes your colour; hold it longest in five minutes |
+| King of the Hill | Hold the ring |
+| Capture the Flag | Bring their flag home |
+| Wreckers | Break the other cars; they come back, you score |
+| Scrap | No coming back: last car running, with saws out of the walls |
+| Short Fuse | Pass the bomb |
+| Rust | Stay clean |
+| Live Wire | Charge up, then park on the light |
+
+- Own the Puck, King of the Hill, Wreckers, Scrap and Live Wire can be played solo or in teams
+- Mix: every game of the party is a different one
+- Pickups, including a magnet that pulls the puck and a shield that knocks it away
 - Long, box-shaped cars: swing the nose or tail to hit things
 - Parties of 1 to 10 games that end on a leaderboard, run from the TV or from a phone
 - Eight drivers, paint, patterns, flags and items

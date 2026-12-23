@@ -33,6 +33,6 @@
       }
       return o;
     },
-    spawn(i, n, team) { const k = Math.floor(i / 2), s = team ? 1 : -1; return { x: s * (k === 1 ? 16 : 7 + k), z: [0, 0, 6.5, -6.5][k % 4], a: team ? Math.PI : 0 }; }
+    spawn(i, n, team) { const k = Math.floor(i / 2), side = team === 0 || team === 1 ? team : i % 2, s = side ? 1 : -1; return { x: s * (k === 1 ? 16 : 7 + k), z: [0, 0, 6.5, -6.5][k % 4], a: side ? Math.PI : 0 }; }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

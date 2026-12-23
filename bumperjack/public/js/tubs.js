@@ -355,7 +355,7 @@
     let flag = null; if (FLAGS[P.f]) { flag = grp(pivot, [-1.0, 2.0, 0]); put(kit, 'flag' + P.f, () => FLAGS[P.f](parts()), flag, over); }
     const body = grp(pivot); body.scale.setScalar(1.12); const rig = { root: grp(body), head: null, anim: null }; DRIVERS[drv.id](kit, rig, over);
     const u = { time: id * 1.7, dt: 0, om: 0, speed: 0, boost: 0, hit: 0, cheer: 0, fall: 0, puff: 0, look: 0, lastA: null, hitT: null, hits: null, lift: 0 };
-    g.userData.driver = drv.id; g.userData.rig = rig;
+    g.userData.driver = drv.id; g.userData.rig = rig; Object.assign(g.userData, { car: pivot, bumper: ring, flag }); // parts the modes about damage bend
     g.userData.update = (t, w, dt) => {
       dt = Math.min(.1, Math.max(0, dt || 0)); u.dt = dt; u.time += dt;
       const k = x => Math.min(1, dt * x);

@@ -8,7 +8,7 @@
   TT.item = d => (TT.items[d.id] = d);
 
   // An arena may limit itself with only:[mode ids]; a mode may limit itself with arenas:[ids]. Menus and tests ask here.
-  TT.fits = (m, a) => (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id));
+  TT.fits = (m, a) => (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink
 
   const CELL = TT.CELL = 2;                 // deck hatch size
   const P = TT.PHYS = {
@@ -22,8 +22,9 @@
 
   // opts: { arena, mode, seats:[{name,driver,tub,bot:null|0|1|2,team}], seed, items:true, length }
   TT.createWorld = function (opts) {
-    const arena = TT.arenas[opts.arena], mode = TT.modes[opts.mode];
+    const arena = TT.arenas[opts.arena]; let mode = TT.modes[opts.mode];
     if (!arena || !mode) throw new Error('unknown arena or mode: ' + opts.arena + '/' + opts.mode);
+    if (mode.either) mode = Object.assign({}, mode, { teams: !!opts.teams }); // played solo or in teams, as the match asks
     const w = {
       arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0,
       rnd: rng(opts.seed || 1), events: [], tubs: [], cells: new Map(), walls: [], props: [], pads: [],
@@ -67,7 +68,7 @@
     w.emit('round', { n: w.round });
   }
   function place(w, t, i) {
-    const s = w.arena.spawn(i == null ? t.id : i, w.tubs.length, t.team);
+    const s = w.arena.spawn(i == null ? t.id : i, w.tubs.length, w.mode.teams ? t.team : null); // in solo games every car is its own team, which says nothing about sides
     let { x, z } = s;
     if (!w.floorAt(x, z)) { // hatch is gone: nearest to centre that still exists
       let best = null, bd = 1e9;
@@ -82,6 +83,16 @@
     t.brain = {};
   }
   TT.place = place;
+  // Coming back mid-game: the starting spot on your side with the most room around it, so nobody lands on top of anyone.
+  function clearest(w, t) {
+    const n = w.tubs.length, T = w.mode.teams; let best = t.id, bd = -1;
+    for (let k = 0; k < n; k++) {
+      const i = (t.id + k) % n; if (T && w.tubs[i].team !== t.team) continue;
+      const s = w.arena.spawn(i, n, T ? t.team : null); let d = w.floorAt(s.x, s.z) ? 99 : .5; if (d > 1) for (const o of w.tubs) if (o !== t && o.state === 'drive') d = Math.min(d, Math.hypot(o.x - s.x, o.z - s.z));
+      if (d > bd + .01) { bd = d; best = i; }
+    }
+    return best;
+  }
 
   TT.step = function (w, dt) {
     w.t += dt;
@@ -106,7 +117,7 @@
 
   function moveTub(w, t, dt) {
     if (t.state === 'out') return;
-    if (t.state === 'wait') { t.wait -= dt; if (t.wait <= 0) { place(w, t); w.emit('back', { id: t.id }); } return; }
+    if (t.state === 'wait') { t.wait -= dt; if (t.wait <= 0) { place(w, t, clearest(w, t)); w.emit('back', { id: t.id }); } return; }
     for (const k in t.fx) { t.fx[k] -= dt; if (t.fx[k] <= 0) delete t.fx[k]; }
     t.safe = Math.max(0, t.safe - dt); t.stun = Math.max(0, t.stun - dt);
     const n = t.input, mag = Math.min(1, Math.hypot(n.x, n.z));
