@@ -267,7 +267,7 @@
   const drive = $('drive'), opt = { passive: false };
   const isTag = e => e.target && e.target.closest && e.target.closest('#tag'); // the seat tag: change car between matches, pause during one
   drive.addEventListener('touchstart', e => { if (isTag(e) && e.touches.length === 1) return; e.preventDefault(); for (const t of e.changedTouches) start('t' + t.identifier, t.clientX, t.clientY); }, opt);
-  drive.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY); }, opt);
+  drive.addEventListener('touchmove', e => { if (isTag(e) && e.touches.length === 1) return; e.preventDefault(); for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY); }, opt);
   const lift = e => {
     for (const t of e.changedTouches) end('t' + t.identifier);
     // Belt and braces: any finger we track that the browser no longer lists is gone (lost events, a call, a swipe from the edge).
@@ -285,7 +285,7 @@
   addEventListener('resize', () => { if (stickId === null) rest(); });
   // No zoom, no long-press menu, no double-tap, no drag-select.
   ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (!(e.target.tagName === 'INPUT' && t === 'selectstart')) e.preventDefault(); }, opt));
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.pick, #mbody')) e.preventDefault(); }, opt);
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.pick, #mbody, button')) e.preventDefault(); }, opt); // iOS drops a button's click if the finger's tiny wobble is prevented
 
   // ---------- keep the screen on ----------
   // The Wake Lock API needs https (or localhost), and the game is plain http on the local network. So: use it when it is
