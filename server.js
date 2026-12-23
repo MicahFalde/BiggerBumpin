@@ -149,17 +149,17 @@ process.on('uncaughtException', e => console.error('Kept running after an error:
 
 server.on('error', e => {
   if (e.code !== 'EADDRINUSE') { console.error(e.message); process.exit(1); }
-  // Something already has the port. If it is Bumperjack, just show it again; otherwise say what to do.
+  // Something already has the port. If it is BiggerBumpin, just show it again; otherwise say what to do.
   http.get({ host: '127.0.0.1', port: PORT, path: '/room.json', headers: { host: 'localhost:' + PORT }, timeout: 1500 }, r => {
     let b = ''; r.on('data', c => (b += c)); r.on('end', () => {
       let ours = false; try { ours = !!JSON.parse(b).room; } catch {}
-      if (ours) { console.log(`Bumperjack is already running: http://localhost:${PORT}\nThis window can be closed.`); if (OPEN) openBrowser(); process.exit(0); }
+      if (ours) { console.log(`BiggerBumpin is already running: http://localhost:${PORT}\nThis window can be closed.`); if (OPEN) openBrowser(); process.exit(0); }
       console.error(`Port ${PORT} is used by another program. Close it, or start with a different port: set PORT=8766`); process.exit(1);
     });
   }).on('error', () => { console.error(`Port ${PORT} is busy. Close the program using it and try again.`); process.exit(1); });
 });
 server.listen(PORT, () => {
   const a = addresses();
-  console.log(`Bumperjack is running. Keep this window open while you play.\n\nGame:   http://localhost:${PORT}\nPhones: ${a.length ? a.map(n => `http://${n.ip}:${PORT}/p?${ROOM}   (${n.name})`).join('\n        ') : 'no network found. Join a Wi-Fi or turn on Mobile hotspot, then reload the game screen.'}`);
+  console.log(`BiggerBumpin is running. Keep this window open while you play.\n\nGame:   http://localhost:${PORT}\nPhones: ${a.length ? a.map(n => `http://${n.ip}:${PORT}/p?${ROOM}   (${n.name})`).join('\n        ') : 'no network found. Join a Wi-Fi or turn on Mobile hotspot, then reload the game screen.'}`);
   if (OPEN) openBrowser();
 });
