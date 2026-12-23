@@ -4,7 +4,12 @@
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { WebSocketServer } = require('ws'), QR = require('qrcode');
 const PORT = +process.env.PORT || 8765, PUB = path.join(__dirname, 'public'), MAX = 8, OPEN = process.argv.includes('--open') && !process.env.TT_NO_OPEN; // TT_NO_OPEN: for tests
-const ROOM = Array.from(crypto.randomBytes(4), b => 'ABCDEFGHJKMNPQRSTUVWXYZ'[b % 23]).join('');
+// The room code outlives a restart (for half a day), so phones that were playing find their way back by themselves.
+const ROOMF = path.join(__dirname, '.room-' + PORT);
+const ROOM = (() => {
+  try { if (Date.now() - fs.statSync(ROOMF).mtimeMs < 12 * 3600e3) { const r = fs.readFileSync(ROOMF, 'utf8').trim(); if (/^[A-Z]{4}$/.test(r)) return r; } } catch {}
+  const r = Array.from(crypto.randomBytes(4), b => 'ABCDEFGHJKMNPQRSTUVWXYZ'[b % 23]).join(''); try { fs.writeFileSync(ROOMF, r); } catch {} return r;
+})();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp4': 'video/mp4', '.webm': 'video/webm', '.ico': 'image/x-icon' };
 const LIMIT = { sockets: 48, perIp: 6, msgsPerSec: 150, dropAt: 600 }; // a phone sends at most ~62/s
 
@@ -117,7 +122,8 @@ function onPad(ws) {
       let i = tok ? seats.findIndex(s => s && s.token === tok) : -1;
       const back = i >= 0;
       if (!back) {
-        i = seats.findIndex(s => !s); if (i < 0) i = seats.findIndex(s => !s.ws && Date.now() - s.gone > 60000);
+        const was = seatNo(m.was); i = was !== null && was >= 0 && !seats[was] ? was : seats.findIndex(s => !s); // after a restart everyone gets the seat they had
+        if (i < 0) i = seats.findIndex(s => !s.ws && Date.now() - s.gone > 60000);
         if (i < 0) return send(ws, { t: 'no', why: 'full' });
         if (seats[i]) send(host, { t: 'left', seat: i });
         seats[i] = { token: crypto.randomBytes(12).toString('hex') };

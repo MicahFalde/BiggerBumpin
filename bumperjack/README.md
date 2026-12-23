@@ -16,7 +16,7 @@ On Windows, double-click `Play Bumperjack.cmd` instead. Phones join by scanning 
 
 | | Join | Drive | Boost | Item |
 |---|---|---|---|---|
-| Phone | Scan the code, tap Drive | Left thumb | Boost | Item |
+| Phone | Scan the code, tap Join | Left thumb | Boost | Item |
 | Xbox controller | A | Left stick | A or right trigger | B or X |
 
 On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow keys.
@@ -24,12 +24,15 @@ On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow k
 ## What works
 
 - Overboard on five arenas: the floor falls away and the last car left wins the round
-- Ice hockey on its own rink, with slippery ice physics
+- Ice hockey on its own rink, with slippery ice physics and room to drive behind the nets
+- Pearl Rush, Beach Ball, Fresh Paint and Gull Trouble
+- Long, box-shaped cars: swing the nose or tail to hit things
+- Parties of 1 to 10 games that end on a leaderboard, run from the TV or from a phone
 - Eight drivers, paint, patterns, flags and items
 - A solo season of five cups
 - Music and sound, all generated in the browser
 
-Four more modes (Pearl Rush, Beach Ball, Fresh Paint, Gull Trouble) are still being tested and are not included yet. Phones and controllers have only been tested with simulated devices so far.
+Most testing uses simulated phones and controllers.
 
 ## Code
 

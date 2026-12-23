@@ -9,7 +9,7 @@
     <div class="pair"><svg id="tub" viewBox="-60 -60 120 120" aria-hidden="true"></svg><img id="face" alt="" width="192" height="192"></div>
     <p id="who"></p>
     <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name" aria-label="Name">
-    <button id="go" class="go">Drive</button>
+    <button id="go" class="go">Join</button>
   </div>
   <div class="pick">
     <div id="drivers" class="words faces" role="radiogroup" aria-label="Driver"></div>
@@ -21,12 +21,18 @@
 </section>
 
 <section id="drive" aria-label="Controller">
-  <button id="tag" aria-label="Change car"><b id="num"></b><span id="me"></span></button>
+  <button id="tag" aria-label="Pause"><b id="num"></b><span id="me"></span></button>
   <p id="link"></p>
   <div id="ring" aria-hidden="true"><i id="knob"></i></div>
   <div id="item" class="pad" role="button" aria-label="Item"><span id="held"></span></div>
   <div id="boost" class="pad" role="button" aria-label="Boost"><span>Boost</span></div>
   <div id="result" aria-live="polite"><b id="place"></b><span id="score"></span></div>
+</section>
+
+<section id="menu">
+  <header><p id="mtag"><b id="mnum"></b><span id="mme"></span></p><button id="mcar">Car</button></header>
+  <div id="mbody"></div>
+  <button id="mgo" class="go"></button>
 </section>
 
 <section id="note">

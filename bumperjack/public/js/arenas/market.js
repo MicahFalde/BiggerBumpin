@@ -58,9 +58,7 @@
       // crate against tub: a two body knock, the crate is three tubs heavy
       for (const c of cs) if (c.state === 'ride') for (const t of w.tubs) {
         if (t.state !== 'drive' || t.y > 1.2) continue;
-        let dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); const need = t.r + CR; if (d >= need) continue;
-        if (d < 1e-6) { dx = 1; dz = 0; d = 1; } dx /= d; dz /= d;
-        const im = 1 / t.mass, jm = 1 / CM, push = (need - d) / (im + jm);
+        const h = TT.touch(t, c.x, c.z, CR); if (!h) continue; const dx = -h.nx, dz = -h.nz, im = 1 / t.mass, jm = 1 / CM, push = h.depth / (im + jm);
         t.x += dx * push * im; t.z += dz * push * im; c.x -= dx * push * jm; c.z -= dz * push * jm;
         const vn = (t.vx - c.vx) * dx + (t.vz - c.vz) * dz; if (vn >= 0) continue;
         const J = -(1.5) * vn / (im + jm);
