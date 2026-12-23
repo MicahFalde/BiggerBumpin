@@ -12,7 +12,7 @@
 
   const CELL = TT.CELL = 2;                 // deck hatch size
   const P = TT.PHYS = {
-    accel: 37, boostAccel: 72, drag: 1.7, grip: 5.5, turn: 14, swing: 12, slap: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap: how much of the swing goes into a hit
+    accel: 37, boostAccel: 72, drag: 1.7, grip: 5.5, turn: 14, swing: 12, slap: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap: how much harder a swing hits a puck or ball than a car
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
     boostDrain: 0.75, boostFill: 0.22, stunPer: 0.035, stunMax: 0.7, outDepth: -9, respawn: 1.6
   };
@@ -197,7 +197,7 @@
     if (over || d < 1e-6) { nx = b.x - a.x; nz = b.z - a.z; d = Math.hypot(nx, nz); if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; d = 0; } else { nx /= d; nz /= d; }
     const im = 1 / a.mass, jm = 1 / b.mass, push = (need - d) / (im + jm);
     a.x -= nx * push * im; a.z -= nz * push * im; b.x += nx * push * jm; b.z += nz * push * jm;
-    const hx = (q[1] + q[3]) / 2, hz = (q[2] + q[4]) / 2, rx = hx - a.x, rz = hz - a.z, sx = hx - b.x, sz = hz - b.z, oa = (a.om || 0) * P.slap, ob = (b.om || 0) * P.slap; // the swing of each car counts in the hit
+    const hx = (q[1] + q[3]) / 2, hz = (q[2] + q[4]) / 2, rx = hx - a.x, rz = hz - a.z, sx = hx - b.x, sz = hz - b.z, oa = a.om || 0, ob = b.om || 0; // the swing of each car counts in the hit
     const va = (a.vx - oa * rz) * nx + (a.vz + oa * rx) * nz, vb = (b.vx - ob * sz) * nx + (b.vz + ob * sx) * nz, close = va - vb;
     if (close <= 0) return;
     const even = Math.abs(va + vb) < .5, aHits = even ? w.rnd() < .5 : va > -vb, att = aHits ? a : b, vic = aHits ? b : a;

@@ -1,11 +1,11 @@
 # Hockey and Beach Ball on the ice, as drawn: one shot each, with a car behind each net.
 import os, subprocess, time
 from playwright.sync_api import sync_playwright
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':'8811'},stdout=subprocess.DEVNULL); time.sleep(1.2); errs=[]
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':'8814'},stdout=subprocess.DEVNULL); time.sleep(1.2); errs=[]
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']); g=b.new_page(viewport={'width':1366,'height':768}); g.set_default_timeout(8000)
-    g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:m.type=='error' and errs.append(m.text)); g.goto('http://localhost:8811'); g.wait_for_function('window.TT&&TT.ui'); time.sleep(1)
+    g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:m.type=='error' and errs.append(m.text)); g.goto('http://localhost:8814'); g.wait_for_function('window.TT&&TT.ui'); time.sleep(1)
     g.click('[data-f=party]'); time.sleep(.3); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); time.sleep(.2); g.click('[data-f=next]'); time.sleep(.4); print(g.evaluate('TT.ui.state().screen'))
     for name,mode in (('Hockey','hockey'),('Beach Ball','ball')):
       g.click(f'.modes .sign >> text={name}'); time.sleep(.3)

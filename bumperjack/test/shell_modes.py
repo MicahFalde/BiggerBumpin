@@ -20,7 +20,7 @@ try:
       if st['s'] != 'play' or st['m'] != mode or st['a'] != arena: bad.append(f'{mode}: wrong match {st}')
       cut = g.evaluate(CUT); cut and bad.append(f'{mode}: cut text {cut}')
       n = mode.replace(' ', '').lower(); g.screenshot(path=f'{S}/hud_{size}_{n}_play.png')
-      g.evaluate("(() => { const w = TT.game.w; TT.endMatch(w, TT.rank(w, t => w.mode.hud(w, t))); })()"); g.wait_for_selector('.results', timeout=9000); time.sleep(.5)
+      g.evaluate("(() => { const w = TT.game.w; TT.endMatch(w, TT.rank(w, t => w.mode.hud(w, t))); })()"); g.wait_for_selector('.results', timeout=9000); time.sleep(3)
       cut = g.evaluate(CUT); cut and bad.append(f'{mode} results: cut text {cut}'); g.screenshot(path=f'{S}/hud_{size}_{n}_over.png'); g.click('.results .sign >> text=Change'); time.sleep(.4)
     b.close()
 finally: srv.kill()
