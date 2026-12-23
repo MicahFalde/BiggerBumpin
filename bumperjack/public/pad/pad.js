@@ -142,15 +142,15 @@
     const say = (t, cls) => kids.push(el('p', cls || 'mbig', t)); set();
     const list = (l, cur, k) => { const d = el('div', 'words'); l.forEach(([id, name]) => { const b = act(name, k + ':' + id); b.setAttribute('aria-pressed', id === cur); d.append(b); }); kids.push(d); };
     if (m.at === 'setup' && m.boss) {
-      list(m.modes, m.mode, 'mode'); if (m.arenas.length > 1) list(m.arenas, m.arena, 'arena');
+      list(m.modes, m.mode, 'mode'); kids[0].classList.add('modes'); if (m.arenas.length > 1) list(m.arenas, m.arena, 'arena');
       const steps = el('div', 'steps');
-      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]])) {
+      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
         const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
         less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
         d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);
       }
       kids.push(steps); set(m.game ? 'Play ' + m.game + '/' + m.of : 'Play', 'play');
-    } else if (m.at === 'setup') { const f = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1]; say(f(m.modes, m.mode)); say(f(m.arenas, m.arena), 'mline'); say(m.by + ' starts the game', 'mline'); }
+    } else if (m.at === 'setup') { const f = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1]; say(f(m.modes, m.mode)); if (m.arenas.length) say(f(m.arenas, m.arena), 'mline'); say(m.by + ' starts the game', 'mline'); }
     else if (m.at === 'results') { if (lastPlace) say(ORD(lastPlace), 'mplace'); if (m.boss) { set(m.last ? 'Leaderboard' : 'Next game', 'next'); if (!m.last) { const d = el('div', 'words two'); d.append(act('Change game', 'change'), act('Finish', 'finish')); kids.push(d); } } }
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
     else if (m.at === 'paused') { say('Paused'); set('Resume', 'resume'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
@@ -172,7 +172,7 @@
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; paintSeat(); }
     body.classList.toggle('over', phase === 'over' && m.place > 0);
     if (phase === 'over') { $('place').textContent = m.place > 0 ? ORD(m.place | 0) : ''; $('score').textContent = Number.isFinite(m.score) ? m.score : ''; if (m.place === 1) buzz([40, 60, 40, 60, 160]); }
-    if (phase === 'play') { setItem(null); if (body.dataset.s !== 'drive') show('drive'); }
+    if (phase === 'play') { setItem(null); power(null); if (body.dataset.s !== 'drive') show('drive'); }
   }
   function setItem(id) {
     const held = $('held'), item = $('item'); held.innerHTML = '';
@@ -184,11 +184,18 @@
     else held.textContent = typeof icon === 'string' && icon ? icon : (TT.items && TT.items[id] && TT.items[id].name) || String(id).slice(0, 14);
     item.setAttribute('aria-label', held.textContent || 'Item'); void item.offsetWidth; item.classList.add('new');
   }
+  // What the car is carrying that needs no button: a magnet, a shield, the bomb. It drains away and goes.
+  let powerT = 0;
+  function power(id, secs) {
+    const e = $('power'), i = e.querySelector('i'); clearTimeout(powerT); e.className = ''; if (!id || !TT.itemIcon) return;
+    e.querySelector('span').innerHTML = TT.itemIcon(id); i.style.transition = 'none'; i.style.transform = 'none'; e.className = 'on' + (id === 'bomb' ? ' bomb' : ''); void i.offsetWidth; i.style.transition = `transform ${secs}s linear`; i.style.transform = 'scaleX(0)'; powerT = setTimeout(() => power(null), secs * 1000);
+  }
   function fx(m) {
     const p = Math.max(0, Math.min(40, +m.p || 0));
     if (m.k === 'hit') buzz(Math.round(18 + p * 4));
     else if (m.k === 'fall') buzz([70, 50, 140]);
     else if (m.k === 'win') buzz([40, 60, 40, 60, 160]);
+    else if (m.k === 'power') { power(m.item, +m.s || 0); if (m.item) buzz(m.item === 'bomb' ? [90, 40, 90] : [14, 40, 14]); }
     else if (m.k === 'item') { setItem(m.item || null); if (m.item) buzz([14, 40, 14]); }
   }
 

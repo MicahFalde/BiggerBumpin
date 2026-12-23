@@ -25,6 +25,12 @@
       }
     };
   }
+  // Rings under the cars, so the side a car is on can be seen from across the room. Call place(w) every frame.
+  function teamRings(v, w) {
+    const ring = new T.TorusGeometry(1.25, .09, 6, 32), rs = w.tubs.map(t => { const r = new T.Mesh(ring, TT.mat(TEAM[t.team], { roughness: .6 })); r.rotation.x = PI / 2; r.scale.set(1.3, .98, 1); v.fx.add(r); return r; });
+    return { place: q => q.tubs.forEach((t, i) => { const r = rs[i]; r.visible = t.state === 'drive'; r.position.set(t.x, t.y + floorH(q, t.x, t.z) + .08, t.z); r.rotation.z = t.a; }) };
+  }
+  TT.vkit = { put, hide, inst, bits, floorH, teamRings }; // shared with the other view files
   const paintOff = v => { v.paintCell = null; };
 
   // ---------- Overboard ----------

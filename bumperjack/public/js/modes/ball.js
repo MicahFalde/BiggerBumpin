@@ -2,7 +2,7 @@
 // w.m.goals = [team 0 score, team 1 score] (the HUD reads it); w.m.nets = the two goal mouths.
 // Events: 'goal' {team (that scored), by, x, z}, 'ballOut' {x,z}, 'kick' {id,power,x,z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 30, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8, through: ['crease'] };
+  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 30, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8 };
   // The goal team k defends is goals[k]; the ball beyond its line, inside the mouth, is a goal for the other team.
   function setGoals(w) {
     const gs = K.goals(w).slice(0, 2), ax = (gs[0].axis || 'x') === 'z' ? 'z' : 'x';
@@ -21,10 +21,10 @@
   }
   function drop(w) {
     const c = kickoff(w), m = w.m;
-    m.ball = w.addProp({ kind: 'ball', x: c.x, z: c.z, y: 7, vx: 0, vz: 0, vy: 0, r: BR, last: -1, step: stepBall });
+    m.ball = w.addProp({ kind: 'ball', x: c.x, z: c.z, y: 7, vx: 0, vz: 0, vy: 0, r: BR, last: -1, step: stepBall, touched: (w, t, b) => { b.last = t.id; }, fence: (t, q) => { const n = m.nets[t.team], line = n[n.ax] - n.out * (BR + .5); if ((q[n.ax] - line) * n.out > 0) q[n.ax] = line; } });
   }
   function stepBall(w, p, dt) {
-    K.roll(w, p, dt, PHYS);
+    TT.puckPull(w, p, dt); K.roll(w, p, dt, PHYS);
     const v = Math.hypot(p.vx, p.vz); if (v > CAP) { p.vx *= CAP / v; p.vz *= CAP / v; }
     const m = w.m; if (w.phase !== 'play') return;
     for (let k = 0; k < 2; k++) if (past(m.nets[k], p)) {
@@ -45,7 +45,7 @@
     return { x: bx, z: bz, dash: true };
   }
   TT.mode({
-    id: 'ball', name: 'Beach Ball', teams: true, openEdge: false, goal: 'Knock the ball into their goal', time: TIME,
+    id: 'ball', name: 'Beach Ball', teams: true, puck: true, openEdge: false, goal: 'Knock the ball into their goal', time: TIME,
     init(w) {
       w.m = { goals: [0, 0], wait: 0, ball: null }; w.m.nets = setGoals(w); K.clock(w, TIME);
       for (const q of w.m.nets) if (q.made) { // generated goals: open the rail across the mouth
@@ -64,6 +64,7 @@
         const close = (h.vx - p.vx) * nx + (h.vz - p.vz) * nz; if (close <= 0) continue;
         const J = (1.6 * close + 2) / (1 / BM + 1 / tm) * (t.boosting ? 1.3 : 1);
         p.vx += nx * J / BM; p.vz += nz * J / BM; t.vx -= nx * J / tm * .5; t.vz -= nz * J / tm * .5;
+        TT.puckKick(w, t, p, nx, nz);
         if (close > 9 && p.ground) p.vy = Math.min(7, close * .3);
         p.last = t.id; if (close > 4) w.emit('kick', { id: t.id, power: close, x: p.x, z: p.z });
       }
@@ -76,6 +77,7 @@
   function plan(w, t, S) {
       const m = w.m, p = m.ball, own = m.nets[t.team], aim = m.nets[1 - t.team];
       if (!p) { const c = kickoff(w); return { x: c.x + (own.x - c.x) * .25, z: c.z + (own.z - c.z) * .25, slow: true }; }
+      const c = TT.puckCarry(t, p, aim.x + (aim.ax === 'x' ? aim.out : 0), aim.z + (aim.ax === 'z' ? aim.out : 0)); if (c) return c;
       if (w.rnd() > S.wits && S.wits < 1) return { x: p.x, z: p.z, ram: true }; // easy, and medium at times: run at the ball
       const mates = w.tubs.filter(o => o.team === t.team && o.state === 'drive').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       const role = mates.indexOf(t), danger = Math.hypot(p.x - own.x, p.z - own.z);
@@ -88,7 +90,7 @@
         const ox = own.x - p.x, oz = own.z - p.z, ol = Math.hypot(ox, oz) || 1, k = Math.min(7, ol * .5), s = role % 2 ? 2.5 : -2.5;
         return { x: p.x + ox / ol * k + s * oz / ol, z: p.z + oz / ol * k - s * ox / ol, slow: true };
       }
-      if (aim.depth < 99 && Math.abs(p.x) > Math.abs(aim.x) - 1) return push(t, p, Math.sign(p.x) * (Math.abs(aim.x) - 5), p.z >= 0 ? 7 : -7); // beside or behind a net: bring it round
+      if (aim.depth < 99 && Math.abs(p.x) > Math.abs(aim.x) - 1) return push(t, p, Math.sign(p.x) * (Math.abs(aim.x) - 5), p.z >= 0 ? aim.w / 2 + 4 : -aim.w / 2 - 4); // beside or behind a net: bring it round
       return push(t, p, aim.x, aim.z);
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

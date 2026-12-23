@@ -18,7 +18,9 @@
     unlock: [2, .1], reverse: [2, .15], gull: [3, .12],
     pearl: [3, .05], spill: [2, .12], paint: [2, .09], swoop: [2, .15], mark: [2, .12],
     boing: [3, .08], horn: [1, .4], launch: [3, .1], tangle: [2, .12], sink: [2, .15], tear: [2, .1], spawn: [2, .12],
-    puck: [4, .035], faceoff: [1, .3], sudden: [1, .6]
+    puck: [4, .035], faceoff: [1, .3], sudden: [1, .6],
+    take: [2, .1], flagup: [2, .15], flagdrop: [2, .15], flaghome: [2, .2], crown: [1, .5], moving: [1, .5], moved: [1, .5], wreck: [3, .1], saw: [2, .3], sawgo: [2, .3], sawhit: [2, .15],
+    fuse: [2, .15], pass: [2, .1], boom: [2, .1], tick: [1, .09], rust: [2, .15], charge: [2, .07], full: [2, .4], bank: [2, .06], power: [2, .2], bat: [2, .08]
   };
 
   let vol = parseFloat(store.get('tt.vol')); if (!(vol >= 0 && vol <= 1)) vol = .8;
@@ -250,6 +252,37 @@
       for (const [re, fn] of SPECIAL) if (re.test(id)) { fn(v, t, b, up, h); return; }
       ITEM[FAMILIES[(h >>> 5) % FAMILIES.length]](v, t, b, up, h >>> 11);
     },
+    // Own the Puck: two quick woodblock notes, up
+    take(o) { const v = voice('take', o.pan, .2); if (!v) return; const t = T(); tone(v, 'triangle', 660, t, .07, .13, { f1: 620 }); tone(v, 'triangle', 990, t + .06, .11, .13, { f1: 940 }); },
+    // Flags: cloth snap and a rising call; dropped, it falls; carried back to its stand, a small bell
+    flagup(o) { const v = voice('flagup', o.pan, .5); if (!v) return; const t = T(); noise(v, t, .12, .2, 'bandpass', 1500, { f1: 3200, q: 1.4 }); [0, 5, 9].forEach((n, i) => tone(v, 'square', 440 * Math.pow(2, n / 12), t + .04 + i * .07, .1, .09, { flt: ['lowpass', 2400] })); },
+    flagdrop(o) { const v = voice('flagdrop', o.pan, .4); if (!v) return; const t = T(); tone(v, 'triangle', 620, t, .26, .16, { f1: 260 }); noise(v, t + .2, .06, .2, 'bandpass', 900, { q: 1.2 }); },
+    flaghome(o) { const v = voice('flaghome', o.pan, .7); if (!v) return; const t = T(); for (const [d, f] of [[0, 1175], [.1, 1568]]) { tone(v, 'sine', f, t + d, .5, .13); tone(v, 'sine', f * 2.7, t + d, .2, .04); } },
+    // King of the Hill and the spot in Live Wire
+    crown(o) { const v = voice('crown', o.pan, .5); if (!v) return; const t = T(); [[0, 392], [.08, 523], [.16, 659]].forEach(([d, f]) => tone(v, 'sawtooth', f, t + d, d ? .16 : .08, .07, { a: .01, flt: ['lowpass', 2200] })); },
+    moving(o) { const v = voice('moving', 0, .7); if (!v) return; const t = T(); for (let i = 0; i < 3; i++) tone(v, 'triangle', 880, t + i * .16, .08, .15); },
+    moved(o) { const v = voice('moved', 0, .7); if (!v) return; const t = T(); tone(v, 'sine', 660, t, .6, .2); tone(v, 'sine', 1822, t, .3, .06); noise(v, t, .3, .1, 'bandpass', 700, { f1: 2600, q: 1.6, a: .05 }); },
+    wreck(o) {
+      const v = voice('wreck', o.pan, 1.3); if (!v) return; const t = T();
+      tone(v, 'sine', 120, t, .45, .5, { f1: 38 }); noise(v, t, .55, .4, 'lowpass', 2400, { f1: 220 });
+      [523, 698, 440, 587].forEach((f, i) => { tone(v, 'triangle', f * 1.7, t + .16 + i * .1, .09, .1); tone(v, 'sine', f * 4.1, t + .16 + i * .1, .05, .05); }); duckMusic(.7); // hub caps settling
+    },
+    // Saws: two warning knocks at the wall, a motor winding up, and metal on metal
+    saw(o) { const v = voice('saw', o.pan, 1.5); if (!v) return; const t = T(); for (const d of [0, .22]) { tone(v, 'square', 392, t + d, .11, .12, { flt: ['lowpass', 1800] }); tone(v, 'sine', 196, t + d, .14, .14); } tone(v, 'sawtooth', 90, t + .5, 1, .07, { f1: 420, a: .2, flt: ['bandpass', 600, 1800, 2] }); },
+    sawgo(o) { const v = voice('sawgo', o.pan, 1.3); if (!v) return; const t = T(); tone(v, 'sawtooth', 420, t, 1.2, .06, { f1: 370, a: .04, flt: ['bandpass', 1700, 1300, 3] }); noise(v, t, 1.1, .07, 'bandpass', 3400, { f1: 2600, q: 4, a: .05 }); },
+    sawhit(o) { const v = voice('sawhit', o.pan, .5); if (!v) return; const t = T(); noise(v, t, .3, .34, 'bandpass', 3800, { f1: 2100, q: 3 }); tone(v, 'square', 310, t, .22, .12, { f1: 190, flt: ['bandpass', 1500, 900, 2] }); tone(v, 'sine', 110, t, .14, .3, { f1: 55 }); },
+    fuse(o) { const v = voice('fuse', o.pan, .8); if (!v) return; const t = T(); noise(v, t, .75, .13, 'highpass', 3800, { a: .05 }); tone(v, 'triangle', 330, t, .12, .16); tone(v, 'triangle', 247, t + .12, .2, .16); },
+    pass(o) { const v = voice('pass', o.pan, .3); if (!v) return; const t = T(); tone(v, 'sine', 300, t, .16, .24, { f1: 760 }); noise(v, t, .14, .1, 'highpass', 3800); },
+    tick(o) { const v = voice('tick', o.pan, .08); if (!v) return; const t = T(); tone(v, 'square', 1240, t, .035, .09, { flt: ['lowpass', 3000] }); },
+    boom(o) { const v = voice('boom', o.pan, 1.6); if (!v) return; const t = T(); tone(v, 'sine', 110, t, .8, .62, { f1: 30 }); noise(v, t, 1.1, .5, 'lowpass', 2600, { f1: 140 }); noise(v, t, .08, .3, 'highpass', 2500); duckMusic(1); },
+    // Rust: a slow dry creak
+    rust(o) { const v = voice('rust', o.pan, .8); if (!v) return; const t = T(), s = tone(v, 'sawtooth', 210, t, .6, .1, { f1: 130, a: .03, flt: ['bandpass', 1200, 700, 5] }); lfo(v, 'square', 23, 38, s.frequency, t, t + .63); noise(v, t, .5, .1, 'bandpass', 2600, { f1: 1500, q: 2, a: .05 }); },
+    // Live Wire: each notch a step up, a banked notch a coin-bright pair
+    charge(o) { const n = clamp(o.n | 0, 1, 10), v = voice('charge', o.pan, .15); if (!v) return; const t = T(), f = 294 * Math.pow(2, n / 12); tone(v, 'square', f, t, .1, .07, { flt: ['lowpass', 1800] }); tone(v, 'sine', f * 2, t, .08, .07); },
+    full(o) { const v = voice('full', o.pan, .5); if (!v) return; const t = T(); [587, 740, 880].forEach((f, i) => tone(v, 'square', f, t + i * .05, .16, .08, { flt: ['lowpass', 2600] })); },
+    bank(o) { const n = clamp(o.n | 0, 1, 3), v = voice('bank', o.pan, .3); if (!v) return; const t = T(), f = 784 * Math.pow(2, (n - 1) * 4 / 12); tone(v, 'triangle', f, t, .07, .14); tone(v, 'sine', f * 1.5, t + .05, .2, .14); },
+    power(o) { const v = voice('power', o.pan, .6); if (!v) return; const t = T(); if (o.gives === 'magnet') { const s = tone(v, 'triangle', 220, t, .5, .2, { f1: 330, a: .03 }); lfo(v, 'sine', 14, 24, s.frequency, t, t + .53); tone(v, 'sine', 880, t, .3, .06); } else { tone(v, 'triangle', 523, t, .3, .16); tone(v, 'sine', 1410, t, .4, .1); noise(v, t, .05, .2, 'bandpass', 2600, { q: 3 }); } },
+    bat(o) { const v = voice('bat', o.pan, .4); if (!v) return; const t = T(); tone(v, 'sine', 190, t, .14, .34, { f1: 90 }); tone(v, 'triangle', 1180, t, .26, .14, { f1: 1120 }); },
     goal(o) {
       const v = voice('goal', o.pan, 1.7); if (!v) return; const t = T();
       if (o.own) { // own goal: deflated horn and a groan
@@ -611,6 +644,20 @@
         case 'goal': case 'score': s('goal', { pan, own: !!e.own }); break;
         case 'puck': s('puck', { power: clamp((+e.power || 0) / 30, 0, 1), boards: e.by === -1, pan }); break;
         case 'faceoff': s('faceoff', {}); break;
+        case 'take': case 'crown': case 'wreck': case 'pass': case 'boom': case 'rust': case 'tick': case 'bat': s(e.t, { pan }); break;
+        case 'grab': s('flagup', { pan }); break;
+        case 'loose': s('flagdrop', { pan }); break;
+        case 'home': if (e.id >= 0) s('flaghome', { pan }); break;
+        case 'hillNext': case 'spotNext': s('moving', {}); break;
+        case 'hill': case 'spot': s('moved', {}); break;
+        case 'saw': s('saw', { pan }); break;
+        case 'sawGo': s('sawgo', { pan }); break;
+        case 'sawHit': s('sawhit', { pan }); break;
+        case 'bomb': s('fuse', { pan }); break;
+        case 'charge': s(e.n >= 10 ? 'full' : 'charge', { pan, n: e.n }); break;
+        case 'spark': s('charge', { pan, n: 6 }); break;
+        case 'bank': s('bank', { pan, n: e.n }); break;
+        case 'power': s('power', { pan, gives: e.gives }); break;
         case 'sudden': s('sudden', {}); break;
         case 'arena': if (e.what === 'reverse') s('reverse', { pan }); break;
         default: break;

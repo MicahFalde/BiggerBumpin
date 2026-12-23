@@ -38,15 +38,16 @@
         for (let j = 1; j <= k; j++) { const q = w.cellAt(t.x + (c.x - t.x) * j / k, t.z + (c.z - t.z) * j / k); if (q && q !== last && q.state === 'ok' && q.owner !== t.id) n += q.owner === lead ? 1.3 : 1; last = q; }
         return n / (d + 3 + (1 - Math.cos(TT.angDiff(t.a, Math.atan2(c.z - t.z, c.x - t.x)))) * 4); };
       const cur = b.cell && w.cells.get(b.cell);
-      if (cur && cur.owner !== t.id && cur.state === 'ok' && Math.hypot(cur.x - t.x, cur.z - t.z) > 1.2) return { x: cur.x, z: cur.z, dash: true };
+      const edge = c => c.wd == null ? (c.wd = w.walls.length ? TT.kit.wallDist(w, c.x, c.z) : 9) : c.wd; // squeezed against a wall: a car cannot get its middle over it
+      if (cur && cur.owner !== t.id && cur.state === 'ok' && w.t < b.until && Math.hypot(cur.x - t.x, cur.z - t.z) > 1.2) return { x: cur.x, z: cur.z, dash: true };
       const cells = [...w.cells.values()].filter(c => c.state === 'ok'); let best = null, bs = -1;
       for (let n = 0; n < 6 + 70 * S.wits; n++) {
-        const c = cells[Math.floor(w.rnd() * cells.length)]; if (!c || c.owner === t.id) continue;
+        const c = cells[Math.floor(w.rnd() * cells.length)]; if (!c || c.owner === t.id || edge(c) < 1.1 || (c === cur && w.t >= b.until)) continue;
         const s = S.wits ? run(c) : 1 / (Math.hypot(c.x - t.x, c.z - t.z) + 4);
         if (s > bs) { bs = s; best = c; }
       }
       if (!best) return null;
-      b.cell = best.i + ',' + best.k; return { x: best.x, z: best.z, dash: true };
+      b.cell = best.i + ',' + best.k; b.until = w.t + 1.5 + Math.hypot(best.x - t.x, best.z - t.z) / 7; return { x: best.x, z: best.z, dash: true };
     },
     hud: (w, t) => t.score
   });

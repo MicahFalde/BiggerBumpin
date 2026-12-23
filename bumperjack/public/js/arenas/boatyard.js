@@ -1,19 +1,21 @@
 // Boatyard: a cross of slipways round a mast. The boom swings a quarter turn at a time and knocks tubs about.
 // Each arm is a seesaw plank that tips toward whichever end carries more weight.
 (function (g) {
-  const TT = g.TT, L = 18, W = 8, MOUTH = 3, E = .6;
-  const BOOM = 8, SEGS = 3, PIV = 12, HALF = 4, MAXT = .13, GRAV = 26 * 1.6;
-  const ARMS = TT.BOATYARD_ARMS = [{ ux: 1, uz: 0 }, { ux: 0, uz: 1 }, { ux: -1, uz: 0 }, { ux: 0, uz: -1 }];
+  const TT = g.TT, LX = 24, LZ = 16, WX = 10, WZ = 8, MOUTH = 3, E = .6; // how far the side and the up/down arms reach; half width of the up/down and of the side arms
+  const BOOM = 9.5, SEGS = 3, RISE = .52, GRAV = 26 * 1.6;
+  // Each arm's seesaw: piv and half say where it pivots and how far it runs either way, wide is half its width, max the tilt that lifts an end by RISE.
+  const seesaw = (ux, uz, piv, half, wide) => ({ ux, uz, piv, half, wide, max: Math.atan(RISE / half) });
+  const ARMS = TT.BOATYARD_ARMS = [seesaw(1, 0, 17, 5, WZ), seesaw(0, 1, 11, 3, WX), seesaw(-1, 0, 17, 5, WZ), seesaw(0, -1, 11, 3, WX)];
   // Spawn angle: team 0 on the -x half, team 1 its mirror on the +x half. With alternating seats the slots form
   // mirror pairs, so a symmetric deck gives every tub an equal start; odd seats fall back to unique slots.
   const ang = (i, n, team) => { const side = team === 0 || team === 1 ? team : i % 2, pair = side === i % 2, k = pair ? Math.ceil(n / 2) : n, f = -Math.PI / 2 + Math.PI * ((pair ? i >> 1 : i) + .5) / k; return side ? f : Math.PI - f; };
   // Which seesaw (index into ARMS) a point is on, and how far along from its pivot.
   function plank(x, z) {
-    for (let k = 0; k < 4; k++) { const A = ARMS[k], u = x * A.ux + z * A.uz, v = Math.abs(x * A.uz - z * A.ux); if (v < W && u > PIV - HALF && u < PIV + HALF) return [k, u - PIV]; }
+    for (let k = 0; k < 4; k++) { const A = ARMS[k], u = x * A.ux + z * A.uz, v = Math.abs(x * A.uz - z * A.ux); if (v < A.wide && u > A.piv - A.half && u < A.piv + A.half) return [k, u - A.piv]; }
     return null;
   }
   function rim() {
-    const X = L - E, I = W - E, P = [[X, -I], [X, I], [I, I], [I, X], [-I, X], [-I, I], [-X, I], [-X, -I], [-I, -I], [-I, -X], [I, -X], [I, -I]], out = [];
+    const X = LX - E, Z = LZ - E, I = WX - E, K = WZ - E, P = [[X, -K], [X, K], [I, K], [I, Z], [-I, Z], [-I, K], [-X, K], [-X, -K], [-I, -K], [-I, -Z], [I, -Z], [I, -K]], out = [];
     for (let i = 0; i < P.length; i++) {
       const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % P.length];
       if (Math.abs(x1) === X && x1 === x2) { const s = Math.sign(z2 - z1); out.push({ x1, z1, x2, z2: -s * MOUTH, kind: 'rail' }, { x1, z1: -s * MOUTH, x2, z2: s * MOUTH, kind: 'rail', mouth: x1 < 0 ? 0 : 1 }, { x1, z1: s * MOUTH, x2, z2, kind: 'rail' }); }
@@ -29,10 +31,10 @@
     });
   }
   TT.arena({
-    id: 'boatyard', name: 'Boatyard', size: 9, radius: Math.hypot(L, W),
-    has: (x, z) => (Math.abs(x) < L && Math.abs(z) < W) || (Math.abs(x) < W && Math.abs(z) < L),
+    id: 'boatyard', name: 'Boatyard', size: 12, radius: Math.hypot(LX, WZ), half: { x: LX, z: LZ, wx: WX, wz: WZ }, boom: BOOM,
+    has: (x, z) => (Math.abs(x) < LX && Math.abs(z) < WZ) || (Math.abs(x) < WX && Math.abs(z) < LZ),
     walls(open) { const out = [{ x1: 0, z1: 0, x2: 0, z2: 0, r: .7, bounce: .9, kind: 'mast' }]; return open ? out : out.concat(rim()); },
-    goals: () => [{ x: -(L - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: L - E, z: 0, w: MOUTH * 2, axis: 'x' }],
+    goals: () => [{ x: -(LX - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: LX - E, z: 0, w: MOUTH * 2, axis: 'x' }],
     init(w) {
       if (w.mode.goals || w.mode.id === 'ball') w.walls = w.walls.filter(s => s.mouth == null);
       const boom = []; for (let j = 0; j < SEGS; j++) { const b = { x1: 0, z1: 0, x2: 0, z2: 0, r: .45, bounce: .9, hop: 1.3, kind: 'boom' }; boom.push(b); w.walls.push(b); }
@@ -57,11 +59,11 @@
       placeBoom(w);
       // Seesaws: weight on each end tips the plank; a spring levels it again.
       const torque = [0, 0, 0, 0];
-      if (!counting) for (const t of w.tubs) if (t.state === 'drive' && t.y < .1) { const p = plank(t.x, t.z); if (p) torque[p[0]] += p[1] / HALF; }
+      if (!counting) for (const t of w.tubs) if (t.state === 'drive' && t.y < .1) { const p = plank(t.x, t.z); if (p) torque[p[0]] += p[1] / ARMS[p[0]].half; }
       for (let k = 0; k < 4; k++) {
         const acc = -torque[k] * 1.6 - a.tilt[k] * 6 - a.tv[k] * 3.2;
         a.tv[k] += acc * dt; a.tilt[k] += a.tv[k] * dt;
-        if (Math.abs(a.tilt[k]) > MAXT) { if (Math.abs(a.tv[k]) > .35) w.emit('arena', { what: 'thunk', arm: k }); a.tilt[k] = Math.sign(a.tilt[k]) * MAXT; a.tv[k] = 0; }
+        if (Math.abs(a.tilt[k]) > ARMS[k].max) { if (Math.abs(a.tv[k]) > .35) w.emit('arena', { what: 'thunk', arm: k }); a.tilt[k] = Math.sign(a.tilt[k]) * ARMS[k].max; a.tv[k] = 0; }
       }
     },
     floor(w, x, z) {
@@ -78,7 +80,7 @@
     },
     spawn(i, n, team) {
       const a = ang(i, n, team), k = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4, A = ARMS[k], off = Math.atan2(Math.sin(a - k * Math.PI / 2), Math.cos(a - k * Math.PI / 2)) / (Math.PI / 4) * 3;
-      return { x: A.ux * 11 + A.uz * -off, z: A.uz * 11 + A.ux * off };
+      return { x: A.ux * 12 + A.uz * -off, z: A.uz * 12 + A.ux * off };
     }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

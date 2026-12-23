@@ -13,7 +13,9 @@
     kelp: { speed: 24, fly: .75, life: 6, r: 1.4, tangle: 2.2, proof: 1.6 },
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
-    spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 }
+    spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
+    magnet: { time: 7, reach: 11, pull: 62 },
+    shield: { time: 7, reach: 3.4, speed: 30 }
   };
   const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
   const solid = (w, x, z) => { const c = w.cellAt(x, z); return !!c && c.state === 'ok' && !!w.floorAt(x, z); };
@@ -49,7 +51,7 @@
 
   // Pointless on a floor that is already slippery (ice).
   TT.item({ id: 'soap', name: 'Soap Trail', weight: 1, power: .2,
-    fits: w => { for (const t of w.tubs) if (t.state === 'drive') { const f = w.floorAt(t.x, t.z); if (f) return (f.slip || 0) < .6; } return true; },
+    fits: w => { for (const t of w.tubs) if (t.state === 'drive') { const f = w.floorAt(t.x, t.z); if (f) return (f.slip || 0) < .3; } return true; },
     use(w, t) { t.fx.soaping = IT.soap.time; t.soapNext = 0; } });
 
   TT.item({ id: 'spring', name: 'Spring Bumper', weight: 1, power: .9,
@@ -88,10 +90,25 @@
   function pickupStep(w, p, dt) {
     if (!solid(w, p.x, p.z)) { p.dead = true; w.emit('sink', { kind: 'pickup', x: p.x, z: p.z }); return; }
     if (w.phase !== 'play') return;
-    for (const o of w.tubs) if (o.state === 'drive' && !o.item && o.y < 1.5 && near(o, p.x, p.z, IT.grab)) {
+    for (const o of w.tubs) if (o.state === 'drive' && (p.gives || !o.item) && o.y < 1.5 && near(o, p.x, p.z, IT.grab)) {
+      if (p.gives) { o.fx.magnet = o.fx.shield = 0; o.fx[p.gives] = IT[p.gives].time; p.dead = true; w.emit('power', { id: o.id, gives: p.gives, x: p.x, z: p.z }); return; } // drive over it and it works, no button
       o.item = roll(w, o); p.dead = true; w.emit('get', { id: o.id, item: o.item, x: p.x, z: p.z }); return;
     }
   }
+
+  // Magnet and shield, only where there is a puck or ball. The magnet draws it to the car's nose, but never over that car's own goal line (p.fence, set by the mode); the shield bats it away before it arrives.
+  TT.puckPull = function (w, p, dt) {
+    for (const t of w.tubs) {
+      if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue; const r = p.r || .75;
+      if (t.fx.magnet > 0) { const q = { x: t.x + Math.cos(t.a) * (1.4 + r), z: t.z + Math.sin(t.a) * (1.4 + r) }; if (p.fence) p.fence(t, q); const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), M = IT.magnet; if (d < M.reach && d > .05) { const k = M.pull * (1 - .6 * d / M.reach) * Math.min(1, d) * dt, s = 1 - Math.exp(-(d < 3 ? 7 : 1.5) * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; } }
+      else { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
+    }
+  };
+  // Where a bot with a working magnet goes once the puck is on its nose: straight at the far goal. Null while there is nothing to carry.
+  TT.puckCarry = (t, p, x, z) => (t.fx.magnet > 0 && Math.hypot(p.x - t.x, p.z - t.z) < 5 + (p.r || .75) ? { x, z, ram: true, busy: true } : null);
+  TT.puckKick = function (w, t, p, nx, nz) {
+    if (!(t.fx.shield > 0)) return; if (p.touched) p.touched(w, t, p); const v = p.vx * nx + p.vz * nz, S = IT.shield.speed; if (v >= S * .9) return; p.vx += nx * (S - v); p.vz += nz * (S - v); if (w.t - (t.batted || -9) > .25) { t.batted = w.t; w.emit('bat', { id: t.id, x: p.x, z: p.z }); }
+  };
 
   // Trailing tubs: weights lean toward stronger items, by up to +120% at the very back.
   function standing(w, t) { const s = w.mode.hud ? w.mode.hud(w, t) : t.score; return typeof s === 'number' && isFinite(s) ? s : 0; }
@@ -129,7 +146,7 @@
       const c = ok[Math.floor(w.rnd() * ok.length)];
       if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 3)) || have.some(p => near(p, c.x, c.z, 5))) continue;
       if (w.walls.some(s => wallNear(s, c.x, c.z))) continue;
-      w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
+      w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep, gives: w.mode.puck && w.rnd() < .55 ? (w.rnd() < .5 ? 'magnet' : 'shield') : null }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
     }
     S.next = .5; // nowhere free yet: look again soon
   };

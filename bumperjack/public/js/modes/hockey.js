@@ -1,23 +1,25 @@
 // Hockey: two teams, one puck, first to 5 or most goals after two minutes. Level at the end: next goal wins.
 (function (g) {
-  const TT = g.TT, TIME = 120, WIN = 5, PR = .75, PM = .3, TOP = 40;
+  const TT = g.TT, TIME = 120, WIN = 5, PR = .95, PM = .34, TOP = 40;
   function drop(w) { // face-off
     const m = w.m; w.tubs.forEach(t => { if (t.state !== 'out') TT.place(w, t); });
-    m.puck = w.addProp({ kind: 'puck', x: 0, z: (w.rnd() - .5) * 2, vx: 0, vz: 0, spin: 0, step: puck }); m.still = 0; m.hold = 0; w.emit('faceoff', { x: 0, z: 0 });
+    m.puck = w.addProp({ kind: 'puck', x: 0, z: (w.rnd() - .5) * 2, vx: 0, vz: 0, spin: 0, step: puck, touched: (w, t) => { touch(w, t); }, fence: (t, q) => { const s = t.team ? -1 : 1, line = w.arena.rink.GX - 1; if (s * q.x < -line) q.x = -s * line; } }); m.still = 0; m.hold = 0; w.emit('faceoff', { x: 0, z: 0 });
   }
+  // A shot that grazes a defender on its way in still belongs to the shooter: only two seconds without an attacker's touch makes it an own goal.
+  function touch(w, t) { const m = w.m; m.touch[t.team] = t.id; m.at[t.team] = w.t; m.last = t.id; }
   function bounce(p, nx, nz, e, wx, wz) { const v = (p.vx - wx) * nx + (p.vz - wz) * nz; if (v >= 0) return 0; p.vx -= (1 + e) * v * nx; p.vz -= (1 + e) * v * nz; return -v; }
   function puck(w, p, dt) {
-    const m = w.m, R = w.arena.rink, d = Math.exp(-.22 * dt); p.vx *= d; p.vz *= d;
+    const m = w.m, R = w.arena.rink, d = Math.exp(-.22 * dt); TT.puckPull(w, p, dt); p.vx *= d; p.vz *= d;
     for (const t of w.tubs) {
       if (t.state !== 'drive' || t.y > .8) continue; const h = TT.touch(t, p.x, p.z, PR); if (!h) continue; const nx = h.nx, nz = h.nz; p.x += nx * h.depth; p.z += nz * h.depth;
-      const v = (p.vx - h.vx) * nx + (p.vz - h.vz) * nz; // a swung nose or tail slaps it if (v >= 0) continue;
+      const v = (p.vx - h.vx) * nx + (p.vz - h.vz) * nz; if (v >= 0) continue; // h.vx is the touching point, so a swung nose or tail slaps it
       const J = -(1.75 + (t.boosting ? .35 : 0)) * v / (1 / PM + 1 / t.mass); p.vx += nx * J / PM; p.vz += nz * J / PM; t.vx -= nx * J / t.mass; t.vz -= nz * J / t.mass;
-      p.spin += (w.rnd() - .5) * 8; m.touch[t.team] = t.id; m.last = t.id; if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id });
+      TT.puckKick(w, t, p, nx, nz); p.spin += (w.rnd() - .5) * 8; touch(w, t); if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id });
     }
     const sp = Math.hypot(p.vx, p.vz); if (sp > TOP) { p.vx *= TOP / sp; p.vz *= TOP / sp; }
     p.x += p.vx * dt; p.z += p.vz * dt; p.spin *= Math.exp(-dt);
     for (const s of w.walls) {
-      if (s.kind === 'crease') continue; const dx = s.x2 - s.x1, dz = s.z2 - s.z1, u = TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const dx = s.x2 - s.x1, dz = s.z2 - s.z1, u = TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1);
       let nx = p.x - s.x1 - dx * u, nz = p.z - s.z1 - dz * u; const q = Math.hypot(nx, nz) || 1, need = PR + s.r; if (q >= need) continue;
       nx /= q; nz /= q; p.x += nx * (need - q); p.z += nz * (need - q); const hit = bounce(p, nx, nz, .88, s.vx || 0, s.vz || 0); if (hit > 3) w.emit('puck', { x: p.x, z: p.z, power: hit, by: -1 });
     }
@@ -27,17 +29,18 @@
     if (Math.abs(p.x) > R.L + 1 || Math.abs(p.z) > R.W + 1) { p.dead = true; m.puck = null; m.hold = .8; }
   }
   function goal(w, team, p) {
-    const m = w.m, own = m.last >= 0 && w.tubs[m.last].team !== team, by = m.touch[team];
-    m.goals[team]++; if (by >= 0) w.tubs[by].score++; p.dead = true; m.puck = null; m.hold = 2; m.touch = [-1, -1]; m.last = -1; w.emit('goal', { team, by, own, x: p.x, z: p.z });
+    const m = w.m, own = m.last >= 0 && w.tubs[m.last].team !== team && w.t - m.at[team] > 2, by = m.touch[team];
+    m.goals[team]++; if (by >= 0) w.tubs[by].score++; p.dead = true; m.puck = null; m.hold = 2; m.touch = [-1, -1]; m.at = [-99, -99]; m.last = -1; w.emit('goal', { team, by, own, x: p.x, z: p.z });
     if (m.goals[team] >= WIN || m.sudden) m.end = 1.4;
   }
-  const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team] * 100 + t.score));
+  const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team]));
   TT.mode({
-    id: 'hockey', name: 'Hockey', teams: true, openEdge: false, arenas: ['barge'], goal: 'Put the puck in their net', time: TIME, win: WIN,
-    init(w) { w.m = { left: TIME, goals: [0, 0], touch: [-1, -1], last: -1, hold: 0, still: 0, end: 0, sudden: false }; drop(w); },
+    id: 'hockey', name: 'Hockey', teams: true, puck: true, openEdge: false, arenas: ['barge'], goal: 'Put the puck in their net', time: TIME, win: WIN,
+    init(w) { w.m = { left: TIME, goals: [0, 0], touch: [-1, -1], at: [-99, -99], last: -1, hold: 0, still: 0, end: 0, extra: 0, sudden: false }; drop(w); },
     step(w, dt) {
       const m = w.m; if (m.end) { m.end -= dt; if (m.end <= 0) finish(w); return; }
       if (!m.puck) { m.hold -= dt; if (m.hold <= 0) drop(w); return; } // clock stops between face-offs
+      if (m.sudden && (m.extra += dt) > 60) return finish(w); // nobody scored in a minute of extra time: a draw
       m.left = Math.max(0, m.left - dt); if (m.left === 0 && !m.sudden) { if (m.goals[0] !== m.goals[1]) finish(w); else { m.sudden = true; w.emit('sudden', {}); } }
     },
     hud: (w, t) => w.m.goals[t.team],
@@ -45,12 +48,13 @@
   });
   function plan(w, t) {
       const p = w.m.puck, R = w.arena.rink, s = t.team ? -1 : 1, own = -s * R.GX; if (!p) return { x: own * .5, z: t.z * .5 };
+      const c = TT.puckCarry(t, p, s * (R.GX + 1.5), 0); if (c) return c;
       const mates = w.tubs.filter(o => o.team === t.team && o.state === 'drive'), far = o => Math.hypot(o.x - p.x, o.z - p.z) + ((o.x - p.x) * s > 0 ? 5 : 0); // being past the puck is a bad angle
       mates.sort((a, b) => far(a) - far(b)); const role = mates.indexOf(t);
       if (role === 0) {
         const look = Math.min(.6, far(t) / 22), px = TT.clamp(p.x + p.vx * look, -R.L + 1, R.L - 1), pz = TT.clamp(p.z + p.vz * look, -R.W + 1, R.W - 1);
         const deep = Math.abs(px) > R.GX - .6; // level with or behind a net: bring it round to the front
-        let ax = deep ? Math.sign(px) * (R.GX - 5) - px : s * (R.GX + 1) - px, az = deep ? (pz >= 0 ? 7.5 : -7.5) - pz : -pz * .9; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q;
+        let ax = deep ? Math.sign(px) * (R.GX - 5) - px : s * (R.GX + 1) - px, az = deep ? (pz >= 0 ? R.GOAL + 4 : -R.GOAL - 4) - pz : -pz * .9; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q;
         const along = (px - t.x) * ax + (pz - t.z) * az, off = Math.abs((px - t.x) * az - (pz - t.z) * ax);
         if (along > .5 && off < 1.5) return { x: px + ax * 3, z: pz + az * 3, ram: true };       // lined up: shoot
         const side = (t.z - pz) >= 0 ? 1 : -1; return { x: px - ax * 3.2, z: TT.clamp(pz - az * 3.2 + (along < 0 ? side * 2.6 : 0), -R.W + 1.4, R.W - 1.4) }; // circle round behind it

@@ -19,6 +19,16 @@
     for (const s of w.walls) { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((x - s.x1) * dx + (z - s.z1) * dz) / L, 0, 1) : 0; best = Math.min(best, Math.hypot(x - s.x1 - dx * u, z - s.z1 - dz * u) - s.r); }
     return best;
   };
+  // Open floor away from foes: the best of 16 headings, wary of walls, corners and the rim.
+  K.flee = (w, t, foes) => {
+    let best = null, bs = -1e9;
+    for (let i = 0; i < 16; i++) {
+      const a = i * PI / 8, x = t.x + Math.cos(a) * 7, z = t.z + Math.sin(a) * 7; let s = 0;
+      for (const q of [.4, .7, 1]) { const px = t.x + (x - t.x) * q, pz = t.z + (z - t.z) * q, c = w.cellAt(px, pz); if (!c || c.state !== 'ok') s -= 8; else if (K.wallDist(w, px, pz) < 1.6) s -= 5; for (const o of foes) s += Math.min(14, Math.hypot(px - o.x - (o.vx || 0) * .3, pz - o.z - (o.vz || 0) * .3)) / 3; }
+      s -= Math.hypot(x, z) * .12; s += Math.cos(a - Math.atan2(t.vz || 0, t.vx || 0)) * .8; if (s > bs) { bs = s; best = { x, z, dash: true }; }
+    }
+    return best;
+  };
   // A random solid hatch away from walls and the rim, passing ok(c).
   K.spot = (w, ok, room) => {
     const cells = [...w.cells.values()]; let last = null;
@@ -41,15 +51,43 @@
       p.vx += ((f.vx || 0) - p.vx) * k + (f.gx || 0) * dt * o.slope; p.vz += ((f.vz || 0) - p.vz) * k + (f.gz || 0) * dt * o.slope;
     }
     p.x += p.vx * dt; p.z += p.vz * dt;
+    // Squeezed right through a wall by a car since the last step: back to the side it came from.
+    const back = () => { if (p.was) for (const s of w.walls) {
+      if (s.vx != null || p.y > (s.hop || o.rail || 1.4) || (o.through && o.through.includes(s.kind))) continue; const ex = s.x2 - s.x1, ez = s.z2 - s.z1, mx = p.x - p.was[0], mz = p.z - p.was[1], den = mx * ez - mz * ex; if (Math.abs(den) < 1e-9) continue;
+      const q = ((s.x1 - p.was[0]) * ez - (s.z1 - p.was[1]) * ex) / den, u = ((s.x1 - p.was[0]) * mz - (s.z1 - p.was[1]) * mx) / den;
+      if (q > 0 && q <= 1 && u >= 0 && u <= 1) { p.x = p.was[0]; p.z = p.was[1]; const L = Math.hypot(ex, ez), nx = -ez / L, nz = ex / L, v = p.vx * nx + p.vz * nz; if (v * (mx * nx + mz * nz) > 0) { p.vx -= 1.4 * v * nx; p.vz -= 1.4 * v * nz; } break; }
+    } }; back();
     for (const s of w.walls) {
-      if (p.y > (s.hop || 1.4) || (o.through && o.through.includes(s.kind))) continue;
+      if (p.y > (s.hop || o.rail || 1.4) || (o.through && o.through.includes(s.kind))) continue;
       const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / L, 0, 1) : 0;
       let nx = p.x - (s.x1 + dx * u), nz = p.z - (s.z1 + dz * u), d = Math.hypot(nx, nz); const need = p.r + s.r; if (d >= need) continue;
       if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; p.x += nx * (need - d); p.z += nz * (need - d);
       const vn = (p.vx - (s.vx || 0)) * nx + (p.vz - (s.vz || 0)) * nz;
       if (vn < 0) { p.vx -= (1 + o.wall) * vn * nx; p.vz -= (1 + o.wall) * vn * nz; p.hitWall = -vn; }
     }
-    if (p.y < TT.PHYS.outDepth) p.lost = true;
+    back(); // in a rounded corner one length of wall can push it through the next
+    p.was = [p.x, p.z]; if (p.y < TT.PHYS.outDepth) p.lost = true;
+  };
+  // What a hit costs in health: [the car that was hit, the car that hit]. Hard hits cost far more than taps, a hit with the nose far more than a side swipe
+  // (and hardly anything to the rammer), and one with boost on costs the most.
+  K.crash = (att, vic, power) => {
+    const n = Math.pow(Math.max(0, power - 5) / 10, 1.5) * 7 * (att.boosting ? 1.35 : 1), nose = Math.max(0, Math.cos(TT.angDiff(att.a, Math.atan2(vic.z - att.z, vic.x - att.x))));
+    return [n * (.35 + .65 * nose), n * (.4 - .3 * nose)];
+  };
+  // Who to go for in Wreckers, where finishing cars off scores. Not for Scrap: there it only gets the hunter worn out first. Clever bots choose cars that are near, weak and not nose-on to them;
+  // the rest go for the nearest.
+  K.brawl = (w, t, S) => {
+    const b = t.brain; if (S.wits < .5) return TT.botChase(w, t);
+    let foe = null, bd = 1e9; for (const o of w.tubs) {
+      if (o.state !== 'drive' || o.team === t.team || o.safe > .5) continue;
+      const d = Math.hypot(o.x - t.x, o.z - t.z), nose = Math.cos(TT.angDiff(o.a, Math.atan2(t.z - o.z, t.x - o.x))), s = d - (100 - o.hp) * .07 * S.wits + nose * 2.5 * S.wits - (b.foe === o.id ? 2 : 0); if (s < bd) { bd = s; foe = o; }
+    }
+    return TT.botChase(w, t, foe && (o => o === foe));
+  };
+  // Take health off a car. True when that finished it (the mode decides what happens next).
+  K.hurt = (w, t, n) => {
+    if (t.state !== 'drive' || t.safe > 0 || w.phase !== 'play' || !(n >= .5)) return false; t.hp -= n; w.emit('hurt', { id: t.id, n, x: t.x, z: t.z }); if (t.hp > 0) return false;
+    t.hp = 0; t.item = null; t.fx = {}; t.outs++; return true;
   };
   // Goals for Beach Ball: the arena's, or two generated ones across the x axis.
   K.goals = w => {
@@ -240,7 +278,7 @@
     const brake = goal.slow && along > 3 && along * along > 2 * TT.PHYS.accel * trac * .55 * dist * (.4 + .6 * S.look);
     const want = (brake ? Math.atan2(-t.vz, -t.vx) : Math.atan2(uz, ux)) + (w.rnd() - .5) * S.aim;
     // Pick the heading nearest "want" whose path, drift included, stays on deck, off walls and out of danger.
-    const v = Math.hypot(t.vx, t.vz), reach = 2.2 + v * .45 * S.look, avoid = (goal.avoid || []).slice();
+    const v = Math.hypot(t.vx, t.vz), reach = 2.2 + v * .45 * S.look, avoid = (goal.avoid || []).concat(TT.saws ? TT.saws.avoid(w) : []);
     if (S.wits) for (const p of w.props) if ((p.kind === 'kelp' && !p.fly || p.kind === 'soap') && p.owner !== t.id) avoid.push({ x: p.x, z: p.z, r: (p.r || 1) + .6 }); // others' kelp and soap
     let bestA = want, bs = -1e9; const goalRoom = S.look > .5 ? TT.kit.wallDist(w, goal.x, goal.z) : 0;
     for (let i = 0; i < 16; i++) {
@@ -259,7 +297,10 @@
     // Stuck against something (barely moved for a second, measured in time so quick thinkers are not fooled by a slow turn): back off.
     const el = Math.min(.5, w.t - (b.lt || w.t)); b.lt = w.t;
     if (el > 0 && Math.hypot(t.x - (b.px || 0), t.z - (b.pz || 0)) < .8 * el) b.stuck = (b.stuck || 0) + el; else b.stuck = 0;
-    b.px = t.x; b.pz = t.z; if (b.stuck > 1.1) { b.back = .5 + w.rnd() * .4; b.backA = bestA + PI * (.6 + w.rnd() * .8); b.stuck = 0; }
+    b.px = t.x; b.pz = t.z;
+    // Shuffling on one spot while trying to get somewhere (jammed against a rail or a parked car) counts as stuck too.
+    if (goal.slow || !b.spot || Math.hypot(t.x - b.spot[0], t.z - b.spot[1]) > 1.3) b.spot = [t.x, t.z, w.t]; else if (w.t - b.spot[2] > 2.4) { b.stuck = 2; b.spot[2] = w.t; }
+    if (b.stuck > 1.1) { b.back = .5 + w.rnd() * .4; b.backA = bestA + PI * (.6 + w.rnd() * .8); b.stuck = 0; }
     if (b.back > 0) { b.back -= el; bestA = b.backA; }
     const mag = goal.slow && dist < 3 ? Math.max(.45, dist / 3) : 1;
     const lined = Math.abs(TT.angDiff(t.a, Math.atan2(dz, dx))) < .45;

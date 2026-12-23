@@ -16,15 +16,16 @@
     const n = new T.Mesh(new T.BoxGeometry(.5, .2, .3), TT.mat(PAL.rail)); n.position.set(.8, .8, 0); g.add(b, n); return g;
   };
   TT.createView = function (canvas) {
-    const v = { canvas, shake: 0, focus: new T.Vector3(), dist: 34, tubs: [] };
+    const v = { canvas, shake: 0, tubs: [] };
     const r = v.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    const s = v.scene = new T.Scene(); s.background = TT.col(PAL.sky); s.fog = new T.Fog(0, 70, 190); s.fog.color = TT.col(PAL.haze);
+    const s = v.scene = new T.Scene(); s.background = TT.col(PAL.sky); s.fog = new T.Fog(0, 84, 205); s.fog.color = TT.col(PAL.haze);
     v.foot = .11; // share of the screen under the player cards: the camera frames play above it
     v.cam = new T.PerspectiveCamera(38, 1, .5, 400);
     s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .75));
-    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
+    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2560, 2304);
+    Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 36, bottom: -32, // every deck and the scenery beside it, seen from the sun
+      near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
     const sea = v.sea = new T.Mesh(new T.PlaneGeometry(420, 420, 70, 70), TT.mat(PAL.sea, { roughness: .35, flatShading: true })); sea.rotation.x = -Math.PI / 2; sea.position.y = -8; s.add(sea);
     v.arena = new T.Group(); v.fx = new T.Group(); v.actors = new T.Group(); s.add(v.arena, v.fx, v.actors);
 
@@ -63,18 +64,45 @@
     };
     v.event = (w, e) => { if (e.t === 'hit') v.shake = Math.min(.8, v.shake + e.power * .018); for (const p of [TT.views.arenas[w.arena.id], TT.views.modes[w.mode.id], TT.views.items]) if (p && p.event) p.event(v, w, e); };
     let st = 0; function waves(dt) { st += dt; const p = sea.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * .16 + st * 1.1) * .5 + Math.cos(p.getY(i) * .21 + st * .8) * .45); p.needsUpdate = true; }
-    // One camera that frames every tub still in play.
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    // One camera, framed on the deck that is left: the map fills the screen, and as hatches fall it moves in.
+    // For a fixed tilt the closest camera that keeps every point inside the frame has an exact answer, so nothing is guessed.
+    const still = matchMedia('(prefers-reduced-motion: reduce)'), C2 = TT.CELL / 2;
+    function outline(w) { // points that must stay in shot: the farthest deck in 16 directions, floor and car height
+      const F = w.arena.frame, at = []; if (F) for (const sx of [-1, 1]) for (const sz of [-1, 1]) at.push([sx * F.x, sz * F.z]);
+      else {
+        const best = Array(16).fill(-1e9); for (const c of w.cells.values()) if (c.state !== 'gone') for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = c.x * Math.cos(a) + c.z * Math.sin(a); if (q > best[k]) { best[k] = q; at[k] = [c.x + Math.sign(Math.round(Math.cos(a) * 9)) * C2, c.z + Math.sign(Math.round(Math.sin(a) * 9)) * C2]; } }
+        for (const t of w.tubs) if (t.state === 'drive') at.push([t.x, t.z]);
+        if (w.m.nets) for (const q of w.m.nets) for (const s of [-1, 1]) at.push(q.ax === 'z' ? [q.x + s * q.w / 2, q.z + q.out * 2] : [q.x + q.out * 2, q.z + s * q.w / 2]);
+      }
+      return at.filter(Boolean);
+    }
+    function fit(pts, el) { // el: how steeply the camera looks down
+      const s = Math.sin(el), c = Math.cos(el), ty = Math.tan(v.cam.fov * Math.PI / 360), tx = ty * v.cam.aspect * .965, up = ty * .8, dn = ty * .95; // room for the clock above
+      let a = -1e9, b = 1e9, e = -1e9, f = 1e9; // camera axes: x right, u up the screen, d away from the camera
+      for (const [x, z] of pts) for (const y of [0, 1.9]) { const u = y * c - z * s, d = -y * s - z * c; a = Math.max(a, x - tx * d); b = Math.min(b, x + tx * d); e = Math.max(e, u - up * d); f = Math.min(f, u + dn * d); }
+      const dw = (a - b) / (2 * tx), dh = (e - f) / (up + dn), D = Math.max(20, dw, dh); return { dw, dh, D, a, b, e, f, tx, up, dn, x: (a + b) / 2, u: (e - up * D + f + dn * D) / 2, s, c };
+    }
+    // Knockout games, two cars left: move in on the pair, closer as they close in and back out as they part. Never wider than the whole map.
+    const NEAR = 18.5; // closest the camera gets
+    function duel(w, all) {
+      if (still.matches || !(w.mode.last || w.mode.lives) || w.phase === 'count') return null;
+      const left = w.tubs.filter(t => t.state !== 'out'); if (!left.length || left.length > 2 || left.some(t => t.state === 'wait')) return null; // someone is coming back: show the map
+      const gap = left[1] ? Math.hypot(left[0].x - left[1].x, left[0].z - left[1].z) : 0, ROOM = 3.5 + gap * .32; // floor kept in view round each car
+      const at = []; for (const t of left) { for (const [x, z] of [[-ROOM, 0], [ROOM, 0], [0, -ROOM], [0, ROOM]]) at.push([t.x + x, t.z + z]); for (const p of w.props || []) if (p.kind === 'saw' && Math.hypot(p.x - t.x, p.z - t.z) < 9) at.push([p.x, p.z]); }
+      const q = fit(at, v.tilt), D = Math.max(q.dw, q.dh, NEAR + gap * .6); if (D >= all.D) return null;
+      const g = TT.clamp((D / all.D - .8) / .2, 0, 1), u = (q.e - q.up * D + q.f + q.dn * D) / 2; // the last fifth slides over to the full shot, so nothing jumps
+      return { x: q.x + (all.x - q.x) * g, u: u + (all.u - u) * g, D, cars: fit(left.map(t => [t.x, t.z]).flatMap(([x, z]) => [[x - 2, z - 2], [x + 2, z + 2]]), v.tilt) };
+    }
     function camera(w, dt) {
-      const L = w.tubs.filter(t => t.state === 'drive'); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-      for (const t of L) { x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); }
-      if (!L.length) { x0 = z0 = -8; x1 = z1 = 8; }
-      const F = w.arena.frame; if (F) { x0 = -F.x; x1 = F.x; z0 = -F.z; z1 = F.z; } // arenas with goals stay fully in shot
-      else if (w.m.nets) { for (const q of w.m.nets) { x0 = Math.min(x0, q.x - 1); x1 = Math.max(x1, q.x + 1); z0 = Math.min(z0, q.z - q.w / 2); z1 = Math.max(z1, q.z + q.w / 2); } const b = w.m.ball; if (b) { z0 = Math.min(z0, b.z - 2); z1 = Math.max(z1, b.z + 2); } } // both goals and the ball too
-      const want = Math.max(24, Math.min(62, Math.max((x1 - x0 + 9) / v.cam.aspect, (z1 - z0 + 9) * .92) / (2 * Math.tan(v.cam.fov * Math.PI / 360)) + 9)), k = 1 - Math.exp(-dt * 2.2);
-      v.focus.x += ((x0 + x1) / 2 - v.focus.x) * k; v.focus.z += ((z0 + z1) / 2 - v.focus.z) * k; v.dist += (want - v.dist) * k;
-      v.shake *= Math.exp(-dt * 7); const q = still.matches ? 0 : v.shake;
-      v.cam.position.set(v.focus.x + (Math.random() - .5) * q, v.dist * .82, v.focus.z + v.dist * .6 + (Math.random() - .5) * q); v.cam.lookAt(v.focus.x, 0, v.focus.z + 1);
+      const pts = outline(w); if (!pts.length) return;
+      if (v.tiltFor !== w || v.tiltAsp !== v.cam.aspect) { v.tiltFor = w; v.tiltAsp = v.cam.aspect; v.tilt = .8; for (let el = .8; el <= 1.13; el += .03) { const q = fit(pts, el); if (q.dh > q.dw) break; v.tilt = el; } v.now = null; } // wide maps are seen from higher up, so they fill the height too
+      const q = fit(pts, v.tilt), z2 = duel(w, q), o = z2 || q, n = v.now || (v.now = { x: q.x, u: q.u, D: q.D }), ease = r => 1 - Math.exp(-dt * r), k = ease(z2 ? 4 : 2.2);
+      n.x += (o.x - n.x) * k; n.u += (o.u - n.u) * k; n.D += (o.D - n.D) * ease(z2 && o.D > n.D ? 6 : 2.2); // out quicker than in
+      if (z2) { const h = z2.cars; n.D = Math.max(n.D, h.dw, h.dh); n.x = TT.clamp(n.x, h.a - h.tx * n.D, h.b + h.tx * n.D); n.u = TT.clamp(n.u, h.e - h.up * n.D, h.f + h.dn * n.D); } // both cars stay in shot, whatever the easing says
+      v.close = z2 ? n.D / q.D : 1;
+      v.shake *= Math.exp(-dt * 7); const j = still.matches ? 0 : v.shake * v.close, jx = (Math.random() - .5) * j, jz = (Math.random() - .5) * j;
+      // back from camera axes to the world: up = (0, c, -s), away = (0, -s, -c)
+      const y = n.u * q.c + n.D * q.s, z = -n.u * q.s + n.D * q.c; v.cam.position.set(n.x + jx, y, z + jz); v.cam.lookAt(n.x + jx, y - q.s, z + jz - q.c);
     }
     v.resize = () => { const W = canvas.clientWidth, H = canvas.clientHeight; r.setSize(W, H, false); const F = H * (1 - v.foot); v.cam.aspect = W / Math.max(1, F); v.cam.setViewOffset(W, F, 0, 0, W, H); }; addEventListener('resize', v.resize); v.resize();
     v.render = () => r.render(s, v.cam);
