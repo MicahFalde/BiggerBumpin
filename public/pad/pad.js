@@ -71,7 +71,7 @@
 
   // ---------- connection ----------
   const tx = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
-  const join = () => tx({ t: 'join', room, token: myTok(), was: store.get('was', -1), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
+  const join = again => tx({ t: 'join', again: !!again, room, token: myTok(), was: store.get('was', -1), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
   function link() { // the strip at the bottom of the controller when something is wrong with the line
     const up = ws && ws.readyState === 1 && seat >= 0;
     body.classList.toggle('cut', !up || !hostUp);
@@ -82,7 +82,7 @@
     clearTimeout(retry); if (stop || !room) return;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/pad'); } catch { return later(); }
     const me = ws;
-    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(); else tx({ t: 'check', room }); };
+    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(true); else tx({ t: 'check', room }); };
     me.onmessage = e => { if (me === ws) { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
     me.onclose = e => {
       if (me !== ws) return; seat = -1; link();
@@ -94,7 +94,7 @@
   const later = () => { clearTimeout(retry); retry = setTimeout(open, Math.min(3000, 250 * 2 ** tries++)); };
   function hear(m) {
     if (m.t === 'pong') { lastPong = performance.now(); rtt = lastPong - m.n; return; }
-    if (m.t === 'ok') { if (m.back) { want = true; return join(); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
+    if (m.t === 'ok') { if (m.back) { want = true; return join(true); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
     if (m.t === 'no') {
       if (m.why === 'room') { stop = true; ws.close(); return askRoom('Wrong room'); }
       if (m.why === 'full') return full();
@@ -107,6 +107,7 @@
     if (m.t === 'host') { hostUp = true; return link(); }
     if (m.t === 'nohost') { hostUp = false; release(); return link(); }
     if (m.t === 'kicked') { stop = true; store.set('tok', null); return kickedNote(); }
+    if (m.t === 'out') { seat = -1; want = false; store.set('tok', null); $('go').textContent = 'Join'; show('make'); return link(); } // no seat now: Join puts this phone back in
     if (m.t === 'moved') { stop = true; return note('Playing in another tab', 'Play here', () => { stop = false; want = true; open(); }); }
     if (m.t === 'state') return setState(m);
     if (m.t === 'menu') { menuMsg = m; return paintMenu(); }
@@ -128,6 +129,8 @@
     else if (ws && ws.readyState === 1) join(); else open();
   };
   $('tag').onclick = () => { if (phase === 'play') menu('pause'); };
+  $('mvote').onclick = () => { buzz(8); menu('callvote'); };
+  $('mleave').onclick = () => { buzz(8); tx({ t: 'leave' }); };
   $('mcar').onclick = () => { drawTub(); show('make'); };
 
   // ---------- the menu: what the game screen can do right now, as plain buttons ----------
@@ -141,7 +144,9 @@
     if (m.at !== 'setup') pane = ''; const box = $('mbody'), top = box.scrollTop, kids = [], go = $('mgo'), set = (text, v) => { go.textContent = text || ''; go.onclick = () => { wake(); buzz(8); menu(v); }; };
     const say = (t, cls) => kids.push(el('p', cls || 'mbig', t)); set();
     const list = (l, cur, k) => { const d = el('div', 'words'); l.forEach(([id, name]) => { const b = act(name, k + ':' + id); b.setAttribute('aria-pressed', id === cur); d.append(b); }); kids.push(d); };
-    if (m.at === 'setup' && m.boss) {
+    $('mvote').hidden = !m.vote;
+    if (m.at === 'vote') { kids.push(el('h2', 'mhead', 'Captain')); const d = el('div', 'words vote'); for (const [id, name] of m.names) { const b = act(name, 'vote:' + id); b.setAttribute('aria-pressed', id === m.mine); d.append(b); } kids.push(d); }
+    else if (m.at === 'setup' && m.boss) {
       const nameOf = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1], pic = id => { const i = el('img'); i.src = '/maps/' + id + '.webp'; i.alt = ''; i.width = 400; i.height = 225; return i; }, open = p => () => { buzz(8); pane = p; box.scrollTop = 0; paintMenu(); };
       if (pane) {
         const map = pane === 'map', d = el('div', map ? 'mapgrid' : 'words modes'); kids.push(el('h2', 'mhead', map ? 'Map' : 'Game'));

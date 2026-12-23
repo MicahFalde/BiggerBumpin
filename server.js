@@ -96,6 +96,7 @@ function onHost(ws) {
   ws.on('message', d => { const m = parse(d); if (!m) return;
     const i = seatNo(m.seat); if (i === null) return;
     if (m.t === 'pad' && m.m && typeof m.m === 'object') { if (i === -1) seats.forEach(s => s && send(s.ws, m.m)); else if (seats[i]) send(seats[i].ws, m.m); }
+    if (m.t === 'release') seats.forEach((s, k) => { if (s && (i === -1 || i === k)) { seats[k] = null; send(s.ws, { t: 'out' }); } });
     if (m.t === 'kick' && i >= 0 && seats[i]) { const s = seats[i]; seats[i] = null; kicked.add(s.token); if (s.ws) { send(s.ws, { t: 'kicked' }); s.ws.close(4003, 'kicked'); } send(host, { t: 'left', seat: i }); }
   });
   ws.on('close', () => { if (host === ws) { host = null; seats.forEach(s => s && send(s.ws, { t: 'nohost' })); } });
@@ -115,12 +116,12 @@ function onPad(ws) {
       return send(ws, { t: 'ok', host: !!host, back: mine, full: !mine && !free() });
     }
     if (m.t === 'join') {
-      if (seat >= 0) return;
+      if (seat >= 0 && seats[seat] && seats[seat].ws === ws) return;
       if ((typeof m.room === 'string' ? m.room : '').toUpperCase() !== ROOM) return send(ws, { t: 'no', why: 'room' });
       const tok = typeof m.token === 'string' ? m.token.slice(0, 64) : '';
       if (tok && kicked.has(tok)) return send(ws, { t: 'no', why: 'kicked' });
       let i = tok ? seats.findIndex(s => s && s.token === tok) : -1;
-      const back = i >= 0;
+      const back = i >= 0; if (!back && m.again) return send(ws, { t: 'out' }); // a phone that only reconnected, to a game that no longer has it: its owner joins again by hand
       if (!back) {
         const was = seatNo(m.was); i = was !== null && was >= 0 && !seats[was] ? was : seats.findIndex(s => !s); // after a restart everyone gets the seat they had
         if (i < 0) i = seats.findIndex(s => !s.ws && Date.now() - s.gone > 60000);
@@ -137,7 +138,7 @@ function onPad(ws) {
     if (m.t === 'in') return send(host, { t: 'in', seat, x: num(m.x, 1), z: num(m.z, 1), b: m.b ? 1 : 0, i: m.i ? 1 : 0 });
     if (m.t === 'look') { const s = seats[seat]; s.name = clean(m.name); s.driver = num(m.driver, 99) | 0; s.tub = look(m.tub); return send(host, { t: 'look', ...pub(seat) }); }
     if (m.t === 'ready' || m.t === 'menu') return send(host, { t: m.t, seat, v: String(typeof m.v === 'string' || typeof m.v === 'number' ? m.v : '').slice(0, 24) });
-    if (m.t === 'leave') { seats[seat] = null; send(host, { t: 'left', seat }); seat = -1; ws.close(4002, 'left'); }
+    if (m.t === 'leave') { seats[seat] = null; send(host, { t: 'left', seat }); send(ws, { t: 'out' }); seat = -1; }
   });
   ws.on('close', () => { clearInterval(reset); clearTimeout(early); if (seat >= 0 && seats[seat] && seats[seat].ws === ws) { seats[seat].ws = null; seats[seat].gone = Date.now(); send(host, { t: 'drop', seat }); } });
 }

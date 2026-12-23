@@ -11,6 +11,7 @@
   const out = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
   net.toPad = (seat, m) => out({ t: 'pad', seat, m });
   net.kick = seat => out({ t: 'kick', seat });
+  net.release = seat => { if (seat < 0) net.seats = {}; else delete net.seats[seat]; return out({ t: 'release', seat }); }; // out of the game (-1: every phone); they may join again
   function room() { fetch('/room.json').then(r => r.json()).then(r => { net.room = r.room; net.nets = r.nets; fire('room', r); }).catch(() => setTimeout(room, 2000)); }
   function open() {
     ws = new WebSocket('ws://' + location.host + '/host');
