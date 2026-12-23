@@ -86,8 +86,9 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .caret { display: inline-block; width: .16rem; height: 1.15em; background: currentColor; vertical-align: -.2em; margin-left: .1rem; border-radius: .1rem; }
 .seat .two { display: grid; grid-template-columns: 1fr 1.4fr; gap: .4rem; padding: 0 .5rem .6rem; }
 .seat .two.p { grid-template-columns: 1fr; }
-.seat .rdy { display: flex; align-items: center; justify-content: center; gap: .45rem; }
-.seat .rdy .pad { font-size: .9rem; width: 1.35rem; height: 1.35rem; margin: -.1rem 0; }
+.seat .two button { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.seat .two .pad { font-size: .9rem; width: 1.35rem; height: 1.35rem; margin: -.1rem 0; }
+kbd.pad.x { background: #1f66b5; }
 kbd.pad.y { background: #f2b632; color: var(--ink); }
 .seat .rows:has(+ .two) { padding-bottom: .4rem; }
 .seat .two button, .abc button, .who button { appearance: none; border: 0; border-radius: .45rem; background: rgba(23, 58, 64, .1); padding: .32rem .2rem .42rem; font-size: 1.1rem; line-height: 1.1; cursor: pointer; outline: .17rem solid transparent; }

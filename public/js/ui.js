@@ -427,6 +427,8 @@
   }
   function nav(src, act) {
     au('start'); if (src !== 'kb') lastSrc = src;
+    // Y does all that A does, so a controller with a dead A can play. On your own sign-up card it is Ready up, and X is Name.
+    if (act === 'y') { const i = slotOf(src); if (V || layer || cur !== 'join' || i < 0 || L.slots[i].type) act = 'ok'; }
     // Players are still hammering boost and item when a match ends: the results stay put until they have been seen.
     if ((cur === 'results' || cur === 'board') && src !== 'kb' && (act === 'back' || performance.now() < calm)) return;
     // A spare controller pressing A while somebody's controller is missing carries on for them.
@@ -452,7 +454,6 @@
     if (act === 'back') return back();
     if (act === 'start') { const p = root().querySelector('[data-primary]'); if (p && !p.disabled) activate(p, src); }
     if (act === 'x' && SCR[cur] && SCR[cur].x) SCR[cur].x(src);
-    if (act === 'y' && SCR[cur] && SCR[cur].y) SCR[cur].y(src);
   }
   TT.input.nav(n => nav(n.src, n.act));
   const KEYS = { KeyW: ['k1', 'up'], KeyS: ['k1', 'down'], KeyA: ['k1', 'left'], KeyD: ['k1', 'right'], ShiftLeft: ['k1', 'ok'], KeyQ: ['k1', 'back'],
@@ -533,7 +534,7 @@
         if (!s) {
           const bot = botLeft-- > 0, hint = !bot && !hintShown; if (hint) hintShown = true;
           return `<div class="seat empty ${bot ? 'bot' : ''}" ${st}><header><b class="num">${i + 1}</b><span class="nm">${bot ? esc(plan[i] ? plan[i].name : 'Bot') : ''}</span>${bot ? GLYPH.b : ''}</header>
-            ${bot ? `${plan[i] ? pv('seat' + i, plan[i].driver, plan[i].tub).replace('class="prev', 'class="prev ghost') : ''}<div class="skill">${SKILL[L.skill]}</div>` : hint ? `<div class="keys"><kbd class="pad">A</kbd><kbd>Shift</kbd><kbd>Enter</kbd></div>` : ''}</div>`;
+            ${bot ? `${plan[i] ? pv('seat' + i, plan[i].driver, plan[i].tub).replace('class="prev', 'class="prev ghost') : ''}<div class="skill">${SKILL[L.skill]}</div>` : hint ? `<div class="keys"><kbd class="pad y">Y</kbd><kbd>Shift</kbd><kbd>Enter</kbd></div>` : ''}</div>`;
         }
         const rows = s.kind === 'p' ? '' : `<ul class="rows">${ROWS.map((r, k) => {
           const v = r === 'driver' ? esc(DR[s.driver].name) : r === 'a' || r === 'b' ? `<i class="sw" style="background:${COLORS[s.tub[r]]}"></i>` : esc(r === 'p' ? PATTERNS[s.tub.p] : FLAGS[s.tub.f]);
@@ -543,11 +544,11 @@
         if (s.type && s.type.list) return `<div class="seat typing" ${st}>${head}<div class="who">${[...s.type.list, null].map((n, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="who" data-slot="${i}" data-k="${k}">${n == null ? 'New name' : esc(n)}</button>`).join('')}</div></div>`;
         if (s.type) return `<div class="seat typing" ${st}>${head}<div class="abc">${ABC.map((c, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="letter" data-slot="${i}" data-k="${k}" ${c === ' ' ? 'aria-label="space"' : c === '<' ? 'aria-label="delete"' : ''}>${c === ' ' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M4 10v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '<' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M9 5h11v14H9L3 12zM12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '!' ? 'Done' : c}</button>`).join('')}</div></div>`;
         return `<div class="seat ${s.kind} ${s.off ? 'off' : ''}" ${st}>${head}
-          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
+          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">${s.kind === 'g' ? '<kbd class="pad x">X</kbd>' : ''}Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
       }).join('');
       const wait = L.slots.filter(s => s && !s.ready), sp = spare();
       return `${BUNT()}<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
-          ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}<p class="press">${GLYPH.g}<kbd class="pad">A</kbd></p></section>
+          ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}<p class="press">${GLYPH.g}<kbd class="pad y">Y</kbd></p></section>
         <section class="seats">${cards}</section>
         <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}
           ${allReady() && sp ? btn('next', 'next', `<kbd class="pad y">Y</kbd>Go`, { cls: 'go', attrs: 'data-first data-primary' }) : wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
@@ -562,6 +563,7 @@
       else if (act === 'left' || act === 'right') { if (low) { if (s.kind !== 'g') to(s.row === NAMED ? READY : NAMED); } else changeRow(s, s.row, act === 'left' ? -1 : 1); }
       else if (act === 'ok') { if (s.row === READY) setReady(s); else if (s.row === NAMED) { if (src[0] === 'k') L.type = i; typeOn(i); } else to(lastRow(s)); }
       else if (act === 'back') { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else leave(i); }
+      else if (act === 'x' && s.kind === 'g') { to(NAMED); typeOn(i); }
       else if (act === 'y' || act === 'start' && s.kind !== 'g') setReady(s);
       return true;
     }
@@ -606,7 +608,7 @@
   function pause(src) {
     pausedBy = src || '';
     G.paused = true; TT.talk.stop(); au('sfx', 'back');
-    openLayer({ id: 'pause', cls: 'pause', back: resume, html: () => { const add = M.kind === 'party' && M.opts.seats.some(s => !s.src); return `<div class="halves">${add ? `<div class="in">${qrCode()}<p>${GLYPH.g}<kbd class="pad">A</kbd></p></div>` : ''}<div><h2 class="big">Paused</h2><div class="col">${btn('resume', 'resume', 'Resume', { attrs: 'data-first data-primary' })}${btn('restart', 'restart', 'Restart')}${btn('quit', 'quit', 'Quit')}</div></div></div>`; } }); // a phone that scans, or a controller that presses A, takes over a bot's car
+    openLayer({ id: 'pause', cls: 'pause', back: resume, html: () => { const add = M.kind === 'party' && M.opts.seats.some(s => !s.src); return `<div class="halves">${add ? `<div class="in">${qrCode()}<p>${GLYPH.g}<kbd class="pad y">Y</kbd></p></div>` : ''}<div><h2 class="big">Paused</h2><div class="col">${btn('resume', 'resume', 'Resume', { attrs: 'data-first data-primary' })}${btn('restart', 'restart', 'Restart')}${btn('quit', 'quit', 'Quit')}</div></div></div>`; } }); // a phone that scans, or a controller that presses A, takes over a bot's car
   }
   function resume() { closeLayer(); G.paused = false; }
   function unplugged(s) {
