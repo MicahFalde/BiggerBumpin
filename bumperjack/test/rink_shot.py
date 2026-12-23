@@ -1,4 +1,4 @@
-# Hockey and Beach Ball on the ice, as drawn: one shot each, with a car behind each net.
+# Hockey and Beach Ball on the ice, as drawn: one shot each, with a car inside one goal and behind the other.
 import os, subprocess, time
 from playwright.sync_api import sync_playwright
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':'8814'},stdout=subprocess.DEVNULL); time.sleep(1.2); errs=[]
@@ -11,7 +11,7 @@ try:
       g.click(f'.modes .sign >> text={name}'); time.sleep(.3)
       if mode=='ball': g.click('.arenas .sign >> text=Cold Barge'); time.sleep(.3)
       g.click('[data-f=play]'); g.wait_for_function("TT.game&&TT.game.w&&TT.game.w.phase==='play'"); time.sleep(1.5)
-      g.evaluate("(()=>{const t=TT.game.w.tubs;Object.assign(t[0],{x:-18.8,z:0,vx:0,vz:0});Object.assign(t[1],{x:18.8,z:0,vx:0,vz:0})})()"); time.sleep(.12); g.screenshot(path=os.path.join(R,'test','shots',f'rink_{mode}.png'))
+      g.evaluate("(()=>{const t=TT.game.w.tubs;Object.assign(t[0],{x:-21,z:0,vx:0,vz:0});Object.assign(t[1],{x:25.5,z:0,vx:0,vz:0})})()"); time.sleep(.12); g.screenshot(path=os.path.join(R,'test','shots',f'rink_{mode}.png'))
       g.evaluate('TT.endMatch(TT.game.w, TT.rank(TT.game.w,t=>-t.id))'); g.wait_for_function("TT.ui.state().screen==='results'"); time.sleep(3); g.click('.results .sign >> text=Change')
       time.sleep(.6)
     b.close()

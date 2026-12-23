@@ -2,7 +2,7 @@
 // w.m.goals = [team 0 score, team 1 score] (the HUD reads it); w.m.nets = the two goal mouths.
 // Events: 'goal' {team (that scored), by, x, z}, 'ballOut' {x,z}, 'kick' {id,power,x,z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 30, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8, through: ['crease'] };
+  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 30, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8 };
   // The goal team k defends is goals[k]; the ball beyond its line, inside the mouth, is a goal for the other team.
   function setGoals(w) {
     const gs = K.goals(w).slice(0, 2), ax = (gs[0].axis || 'x') === 'z' ? 'z' : 'x';
@@ -88,7 +88,7 @@
         const ox = own.x - p.x, oz = own.z - p.z, ol = Math.hypot(ox, oz) || 1, k = Math.min(7, ol * .5), s = role % 2 ? 2.5 : -2.5;
         return { x: p.x + ox / ol * k + s * oz / ol, z: p.z + oz / ol * k - s * ox / ol, slow: true };
       }
-      if (aim.depth < 99 && Math.abs(p.x) > Math.abs(aim.x) - 1) return push(t, p, Math.sign(p.x) * (Math.abs(aim.x) - 5), p.z >= 0 ? 7 : -7); // beside or behind a net: bring it round
+      if (aim.depth < 99 && Math.abs(p.x) > Math.abs(aim.x) - 1) return push(t, p, Math.sign(p.x) * (Math.abs(aim.x) - 5), p.z >= 0 ? aim.w / 2 + 4 : -aim.w / 2 - 4); // beside or behind a net: bring it round
       return push(t, p, aim.x, aim.z);
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

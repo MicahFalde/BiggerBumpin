@@ -1,6 +1,6 @@
 // Hockey: two teams, one puck, first to 5 or most goals after two minutes. Level at the end: next goal wins.
 (function (g) {
-  const TT = g.TT, TIME = 120, WIN = 5, PR = .75, PM = .3, TOP = 40;
+  const TT = g.TT, TIME = 120, WIN = 5, PR = .95, PM = .34, TOP = 40;
   function drop(w) { // face-off
     const m = w.m; w.tubs.forEach(t => { if (t.state !== 'out') TT.place(w, t); });
     m.puck = w.addProp({ kind: 'puck', x: 0, z: (w.rnd() - .5) * 2, vx: 0, vz: 0, spin: 0, step: puck }); m.still = 0; m.hold = 0; w.emit('faceoff', { x: 0, z: 0 });
@@ -17,7 +17,7 @@
     const sp = Math.hypot(p.vx, p.vz); if (sp > TOP) { p.vx *= TOP / sp; p.vz *= TOP / sp; }
     p.x += p.vx * dt; p.z += p.vz * dt; p.spin *= Math.exp(-dt);
     for (const s of w.walls) {
-      if (s.kind === 'crease') continue; const dx = s.x2 - s.x1, dz = s.z2 - s.z1, u = TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const dx = s.x2 - s.x1, dz = s.z2 - s.z1, u = TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1);
       let nx = p.x - s.x1 - dx * u, nz = p.z - s.z1 - dz * u; const q = Math.hypot(nx, nz) || 1, need = PR + s.r; if (q >= need) continue;
       nx /= q; nz /= q; p.x += nx * (need - q); p.z += nz * (need - q); const hit = bounce(p, nx, nz, .88, s.vx || 0, s.vz || 0); if (hit > 3) w.emit('puck', { x: p.x, z: p.z, power: hit, by: -1 });
     }
@@ -50,7 +50,7 @@
       if (role === 0) {
         const look = Math.min(.6, far(t) / 22), px = TT.clamp(p.x + p.vx * look, -R.L + 1, R.L - 1), pz = TT.clamp(p.z + p.vz * look, -R.W + 1, R.W - 1);
         const deep = Math.abs(px) > R.GX - .6; // level with or behind a net: bring it round to the front
-        let ax = deep ? Math.sign(px) * (R.GX - 5) - px : s * (R.GX + 1) - px, az = deep ? (pz >= 0 ? 7.5 : -7.5) - pz : -pz * .9; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q;
+        let ax = deep ? Math.sign(px) * (R.GX - 5) - px : s * (R.GX + 1) - px, az = deep ? (pz >= 0 ? R.GOAL + 4 : -R.GOAL - 4) - pz : -pz * .9; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q;
         const along = (px - t.x) * ax + (pz - t.z) * az, off = Math.abs((px - t.x) * az - (pz - t.z) * ax);
         if (along > .5 && off < 1.5) return { x: px + ax * 3, z: pz + az * 3, ram: true };       // lined up: shoot
         const side = (t.z - pz) >= 0 ? 1 : -1; return { x: px - ax * 3.2, z: TT.clamp(pz - az * 3.2 + (along < 0 ? side * 2.6 : 0), -R.W + 1.4, R.W - 1.4) }; // circle round behind it

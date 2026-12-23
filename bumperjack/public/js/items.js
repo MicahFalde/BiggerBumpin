@@ -49,7 +49,7 @@
 
   // Pointless on a floor that is already slippery (ice).
   TT.item({ id: 'soap', name: 'Soap Trail', weight: 1, power: .2,
-    fits: w => { for (const t of w.tubs) if (t.state === 'drive') { const f = w.floorAt(t.x, t.z); if (f) return (f.slip || 0) < .6; } return true; },
+    fits: w => { for (const t of w.tubs) if (t.state === 'drive') { const f = w.floorAt(t.x, t.z); if (f) return (f.slip || 0) < .3; } return true; },
     use(w, t) { t.fx.soaping = IT.soap.time; t.soapNext = 0; } });
 
   TT.item({ id: 'spring', name: 'Spring Bumper', weight: 1, power: .9,
