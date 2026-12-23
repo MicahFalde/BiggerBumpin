@@ -63,7 +63,7 @@ Most testing uses simulated phones and controllers.
 
 ## Announcers
 
-Their script is `tools/lines.txt`. After changing it, run `python tools/voices.py <model folder>` to record the new lines; the top of that file says what it needs. The voices are free stock ones, mixed and shaped, and not recordings of anyone.
+Their script is `tools/lines.txt`. After changing it, run `ELEVENLABS_API_KEY=... python3 tools/voices.py` to record the new lines (needs ffmpeg; only new or changed lines are paid for). The voices were designed and generated with [ElevenLabs](https://elevenlabs.io) and are not recordings of anyone.
 
 ## Code
 

@@ -2,3 +2,5 @@ node_modules/
 *.log
 test/shots/
 .room-*
+tools/raw/
+__pycache__/
