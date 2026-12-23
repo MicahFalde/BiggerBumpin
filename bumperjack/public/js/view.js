@@ -70,6 +70,7 @@
       for (const t of L) { x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); z0 = Math.min(z0, t.z); z1 = Math.max(z1, t.z); }
       if (!L.length) { x0 = z0 = -8; x1 = z1 = 8; }
       const F = w.arena.frame; if (F) { x0 = -F.x; x1 = F.x; z0 = -F.z; z1 = F.z; } // arenas with goals stay fully in shot
+      else if (w.m.nets) { for (const q of w.m.nets) { x0 = Math.min(x0, q.x - 1); x1 = Math.max(x1, q.x + 1); z0 = Math.min(z0, q.z - q.w / 2); z1 = Math.max(z1, q.z + q.w / 2); } const b = w.m.ball; if (b) { z0 = Math.min(z0, b.z - 2); z1 = Math.max(z1, b.z + 2); } } // both goals and the ball too
       const want = Math.max(24, Math.min(62, Math.max((x1 - x0 + 9) / v.cam.aspect, (z1 - z0 + 9) * .92) / (2 * Math.tan(v.cam.fov * Math.PI / 360)) + 9)), k = 1 - Math.exp(-dt * 2.2);
       v.focus.x += ((x0 + x1) / 2 - v.focus.x) * k; v.focus.z += ((z0 + z1) / 2 - v.focus.z) * k; v.dist += (want - v.dist) * k;
       v.shake *= Math.exp(-dt * 7); const q = still.matches ? 0 : v.shake;

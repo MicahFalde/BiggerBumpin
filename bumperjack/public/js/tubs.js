@@ -101,11 +101,12 @@
   }
 
   // ---------- the bumper car ----------
-  // Seen from above the car is a rounded square: never wider than the collision circle (radius 1) once the bumper is on.
-  const plan = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = r / Math.pow(Math.pow(Math.abs(c), 2.7) + Math.pow(Math.abs(s), 2.7), 1 / 2.7); return [c * k, s * k]; };
+  // Seen from above the car is a rounded square: longer than it is wide, matching the collision shape in sim.js once the bumper is on.
+  const LONG = 1.43;
+  const plan = (a, r) => { const c = Math.cos(a), s = Math.sin(a), k = r / Math.pow(Math.pow(Math.abs(c), 2.7) + Math.pow(Math.abs(s), 2.7), 1 / 2.7); return [c * k * LONG, s * k * .97]; };
   function loft(rings, seg = 48) { // rings: [y, radius, squareness 0..1]
     const pos = [], uv = [], idx = [], top = rings[rings.length - 1][0], low = rings[0][0];
-    rings.forEach(([y, r, sq]) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, [px, pz] = plan(a, r), q = sq == null ? 1 : sq; pos.push(px * q + Math.cos(a) * r * (1 - q), y, pz * q + Math.sin(a) * r * (1 - q)); uv.push(i / seg, (y - low) / (top - low || 1)); } });
+    rings.forEach(([y, r, sq]) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, [px, pz] = plan(a, r), q = sq == null ? 1 : sq; pos.push(px * q + Math.cos(a) * r * LONG * (1 - q), y, pz * q + Math.sin(a) * r * (1 - q)); uv.push(i / seg, (y - low) / (top - low || 1)); } });
     for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
   }
@@ -115,14 +116,14 @@
     p.add('shell', loft([[.14, .7], [.3, .78], [.56, .82], [.74, .8], [.86, .74, .8], [.88, .68, .3]]));      // skirt up to the cockpit lip
     p.add('floor', loft([[.86, .66, .2], [.2, .56, 0], [.18, .001, 0]]));                                 // inside
     p.add('chrome', hoop(.815, .66, .022, 6));                                                          // trim line
-    p.add('shell', sph(.42, 20, 10, 0, Math.PI / 2), [.5, .76, 0], null, [.78, .52, 1.25]);               // bonnet
-    p.add('pb', box(.3, .03, .1), [.63, .955, 0], [0, 0, -.42]);                                        // bonnet stripe: marks the front
-    for (const s of [-1, 1]) { p.add('chrome', cyl(.125, .1, .14, 16), [.76, .84, s * .33], [0, 0, -Math.PI / 2]); p.add('lamp', sph(.105, 14, 10), [.82, .84, s * .33], null, [.6, 1, 1]); }
+    p.add('shell', sph(.42, 20, 10, 0, Math.PI / 2), [.86, .78, 0], null, [.88, .5, 1.3]); p.add('shell', sph(.42, 20, 10, 0, Math.PI / 2), [-.9, .78, 0], null, [.72, .36, 1.3]); // bonnet and boot               // bonnet
+    p.add('pb', box(.3, .03, .1), [1.0, .965, 0], [0, 0, -.4]);                                        // bonnet stripe: marks the front
+    for (const s of [-1, 1]) { p.add('chrome', cyl(.125, .1, .14, 16), [1.14, .84, s * .36], [0, 0, -Math.PI / 2]); p.add('lamp', sph(.105, 14, 10), [1.2, .84, s * .36], null, [.6, 1, 1]); }
     // padded seat back wrapped round the driver
     p.add('pad', cyl(.7, .64, .42, 24, true, Math.PI * 1.17, Math.PI * .66), [0, 1.0, 0]); p.add('padDark', new T.CylinderGeometry(.62, .58, .42, 24, 1, true, Math.PI * .17, Math.PI * .66).scale(-1, 1, 1), [0, 1.0, 0]);
     p.add('pb', tor(.665, .06, 8, 24, Math.PI * .66), [0, 1.21, 0], [Math.PI / 2, 0, Math.PI * .67]);
     // power pole and its contact shoe
-    p.add('chrome', cyl(.028, .034, 1.5, 8), [-.8, 1.5, 0]); p.add('rubber', cyl(.075, .09, .16, 10), [-.8, .84, 0]); p.add('brass', box(.26, .05, .12), [-.8, 2.26, 0]);
+    p.add('chrome', cyl(.028, .034, 1.5, 8), [-1.0, 1.5, 0]); p.add('rubber', cyl(.075, .09, .16, 10), [-1.0, .92, 0]); p.add('brass', box(.26, .05, .12), [-1.0, 2.26, 0]);
     return p;
   }
   function bumperParts(p) { p.add('rubber', hoop(.835, .42, .135, 12)); p.add('pb', hoop(.955, .42, .032, 6)); return p; }
@@ -349,9 +350,9 @@
     const g = new T.Group(), pivot = grp(g);
     put(kit, 'car', () => carBody(parts()), pivot, over);
     const ring = grp(pivot); put(kit, 'bumper', () => bumperParts(parts()), ring, over);
-    const spark = grp(pivot, [-.8, 2.3, 0]); put(kit, 'spark', () => sparkParts(parts()), spark, over, false); spark.visible = false;
+    const spark = grp(pivot, [-1.0, 2.3, 0]); put(kit, 'spark', () => sparkParts(parts()), spark, over, false); spark.visible = false;
     const wheel = grp(pivot, [.5, 1.06, 0], [0, 0, .5]); put(kit, 'wheel', () => wheelParts(parts()), wheel, over);
-    let flag = null; if (FLAGS[P.f]) { flag = grp(pivot, [-.8, 2.0, 0]); put(kit, 'flag' + P.f, () => FLAGS[P.f](parts()), flag, over); }
+    let flag = null; if (FLAGS[P.f]) { flag = grp(pivot, [-1.0, 2.0, 0]); put(kit, 'flag' + P.f, () => FLAGS[P.f](parts()), flag, over); }
     const body = grp(pivot); body.scale.setScalar(1.12); const rig = { root: grp(body), head: null, anim: null }; DRIVERS[drv.id](kit, rig, over);
     const u = { time: id * 1.7, dt: 0, om: 0, speed: 0, boost: 0, hit: 0, cheer: 0, fall: 0, puff: 0, look: 0, lastA: null, hitT: null, hits: null, lift: 0 };
     g.userData.driver = drv.id; g.userData.rig = rig;

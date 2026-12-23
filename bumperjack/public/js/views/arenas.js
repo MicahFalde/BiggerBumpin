@@ -128,7 +128,7 @@
       K.paint((c, b, i) => Math.hypot(c.x, c.z) < IN ? plank(i, b) : [plank(i, b), P.mustard, .4]);
       // The turning ring: painted bands that ride round with it.
       const dec = [];
-      for (let s = 0; s < 24; s++) for (const r of [10.1, 12.1, 14.1, 16.1]) dec.push({ r, a: (s + .5) / 24 * TAU, len: 1.9, wd: r * TAU / 24 * .24, c: s % 2 ? P.coral : P.rail, tan: false });
+      if (w.mode.id !== 'paint') for (let s = 0; s < 24; s++) for (const r of [10.1, 12.1, 14.1, 16.1]) dec.push({ r, a: (s + .5) / 24 * TAU, len: 1.9, wd: r * TAU / 24 * .24, c: s % 2 ? P.coral : P.rail, tan: false });
       for (let s = 0; s < 60; s++) dec.push({ r: 17.75, a: s / 60 * TAU, len: 17.75 * TAU / 60 + .03, wd: .34, c: P.coral, tan: true });
       for (let s = 0; s < 36; s++) dec.push({ r: 9.15, a: s / 36 * TAU, len: 9.15 * TAU / 36 + .03, wd: .26, c: P.rail, tan: true });
       K.ring = dec; K.ringMesh = K.dyn('box', dec.length); dec.forEach((d, i) => K.ringMesh.tint(i, d.c));
@@ -424,7 +424,8 @@
     ownWalls: true,
     build(v, w) {
       const K = v.ak = kit(v, w), J = w.a.jets, rnd = seeded(53);
-      K.paint((c) => { const d = Math.hypot(c.x, c.z); return d < 4.5 ? [P.coral, P.deck[0], .35] : Math.max(Math.abs(c.x), Math.abs(c.z)) > 12 ? [P.coral, P.deck[0], .62] : (c.i + c.k) & 1 ? [P.deck[0], P.seaLight, .5] : [P.deck[0], P.rail, .42]; });
+      const plain = w.mode.id === 'paint'; // coral paving would read as player 1's paint
+      K.paint((c) => { const d = plain ? 9 : Math.hypot(c.x, c.z); return d < 4.5 ? [P.coral, P.deck[0], .35] : !plain && Math.max(Math.abs(c.x), Math.abs(c.z)) > 12 ? [P.coral, P.deck[0], .62] : (c.i + c.k) & 1 ? [P.deck[0], P.seaLight, .5] : [P.deck[0], P.rail, .42]; });
       // The basin: a stone bowl on a stem in a round pool, water spilling over the lip.
       K.put('cyl', [P.rail, P.haze, .4], 0, .42, 0, 2.45, .84, 2.45); K.put('ring', [P.rail, P.deck[0], .2], 0, .84, 0, 2.38, 2.38, 2, 0, Math.PI / 2);
       K.put('cyl', [P.rail, P.haze, .4], 0, 1.35, 0, .42, 1.6, .42); K.put('bowl', [P.rail, P.haze, .3], 0, 2.15, 0, 1.25, .55, 1.25); K.put('cyl', [P.rail, P.haze, .3], 0, 2.6, 0, .18, .9, .18); K.put('ball', P.mustard, 0, 3.1, 0, .26);

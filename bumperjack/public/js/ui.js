@@ -52,7 +52,7 @@
 
   // ---------- lobby ----------
   const ROWS = ['driver', 'a', 'b', 'p', 'f'];
-  const L = { slots: Array(8).fill(null), total: store.get('tt.total', 8), skill: store.get('tt.skill', 1), net: 0 };
+  const L = { slots: Array(8).fill(null), total: store.get('tt.total', 8), skill: store.get('tt.skill', 1), games: store.get('tt.games', 5), net: 0 };
   const slotOf = src => L.slots.findIndex(s => s && s.src === src);
   const players = () => L.slots.filter(Boolean).length;
   const unlocked = k => SEASON ? SEASON.list(k) : (k === 'c' ? COLORS : k === 'p' ? PATTERNS : FLAGS).map((_, i) => i);
@@ -74,7 +74,17 @@
     const src = 'p' + m.seat; let i = slotOf(src);
     if (i < 0) { i = freeSlot(m.seat); if (i < 0) return; L.slots[i] = { src, kind: 'p' }; au('sfx', 'join', { n: i }); L.total = Math.max(L.total, players()); }
     const s = L.slots[i], d = (m.driver | 0) % DR.length; Object.assign(s, { name: m.name || DR[d].name, driver: d, tub: m.tub || { a: i % COLORS.length, b: 6, p: 0, f: 0 }, off: m.on === false });
-    TT.net.toPad(m.seat, { t: 'state', s: inMatch() ? 'play' : 'lobby', color: seatCol(i), score: 0, place: 0 });
+    const j = sitIn(i); TT.net.toPad(m.seat, { t: 'state', s: inMatch() && j >= 0 ? 'play' : 'lobby', color: seatCol(j >= 0 ? j : i), score: 0, place: 0 });
+    delete sent[m.seat]; tellPhones();
+  }
+  // Someone who joins while a match is on takes over a bot's car. Returns their slot, or -1 when there is no car for them yet.
+  function sitIn(i) {
+    if (!inMatch() || M.kind !== 'party') return -1;
+    const me = L.slots[i], S = M.opts.seats, had = S.find(x => x.src === me.src); if (had) return had.slot;
+    let k = S.findIndex(x => !x.src && x.slot === i); if (k < 0) k = S.findIndex(x => !x.src && !L.slots[x.slot]); if (k < 0) return -1;
+    const s = S[k]; s.src = me.src; s.name = me.name; if (s.slot !== i) { L.slots[i] = null; L.slots[s.slot] = me; }
+    const nm = M.cards[k].el.querySelector('.nm'); nm.innerHTML = `<span class="nt">${esc(s.name)}</span>`; M.tags[k].querySelector('span').textContent = s.name;
+    return s.slot;
   }
   function changeRow(s, row, dir) {
     const cyc = (list, v) => { const i = list.indexOf(v); return list[((i < 0 ? 0 : i) + dir + list.length) % list.length]; };
@@ -90,10 +100,28 @@
     L.slots.forEach((s, i) => { if (s) { out.push({ slot: i, name: s.name, driver: s.driver, tub: s.tub, src: s.src }); used.add(s.driver); } });
     let bots = Math.max(0, Math.min(8, L.total) - out.length), d = 0;
     for (let i = 0; i < 8 && bots > 0; i++) if (!L.slots[i]) {
-      while (used.has(d % DR.length) && used.size < DR.length) d++; const dv = d % DR.length; used.add(dv); d++;
+      while (used.has(d % DR.length) && used.size < DR.length) d++; const old = party() && P.rows[i], same = old && DR[old.driver] && old.name === DR[old.driver].name && !out.some(x => x.driver === old.driver); // a bot stays itself for the whole party
+      const dv = same ? old.driver : d % DR.length; used.add(dv); if (!same) d++;
       const l = unlocked('c'); out.push({ slot: i, name: DR[dv].name, driver: dv, bot: L.skill, tub: { a: l[(i + 2) % l.length], b: l[(i + 4) % l.length], p: i % PATTERNS.length, f: i % FLAGS.length } }); bots--;
     }
     return out.sort((a, b) => a.slot - b.slot);
+  }
+
+  // ---------- a party: a set number of games, points for every place, then the leaderboard ----------
+  const POINTS = SEASON.points; let P = null; // {of, i: games played, done, rows: {slot: {slot, name, driver, tub, pts, wins}}}
+  const party = () => (P && !P.done ? P : null);
+  const keep = () => { try { sessionStorage.setItem('tt.party', JSON.stringify({ P, slots: L.slots.map(s => (s && s.kind !== 'p' ? s : null)) })); } catch (e) { /* private window: a refresh starts over */ } };
+  function scoreParty(rank, pl) {
+    const gained = {}; P.i++;
+    for (const r of rank) {
+      const s = M.opts.seats[r.id], e = P.rows[s.slot] || (P.rows[s.slot] = { slot: s.slot, pts: 0, wins: 0 });
+      gained[r.id] = POINTS[pl[r.id]] || 0; Object.assign(e, { name: s.name, driver: s.driver, tub: s.tub }); e.pts += gained[r.id]; if (pl[r.id] === 0) e.wins++;
+    }
+    keep(); return { gained, table: standings() };
+  }
+  function standings() {
+    const t = Object.values(P ? P.rows : {}).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.slot - b.slot);
+    t.forEach((e, i) => { const q = t[i - 1]; e.place = q && q.pts === e.pts && q.wins === e.wins ? q.place : i; }); return t;
   }
 
   // ---------- matches ----------
@@ -157,7 +185,7 @@
       if (!s.src) return; if (pl[i] === 0) TT.input.rumble(s.src, .7);
       if (s.src[0] === 'p') { const p = +s.src.slice(1); if (pl[i] === 0) TT.net.toPad(p, { t: 'fx', k: 'win' }); TT.net.toPad(p, { t: 'state', s: 'over', score: hudVal(w, w.tubs[i]), place: pl[i] + 1, color: seatCol(s.slot) }); }
     });
-    if (M.kind === 'season') M.season = SEASON.record(rank);
+    if (M.kind === 'season') M.season = SEASON.record(rank); else if (P) M.set = scoreParty(rank, pl);
     setTimeout(() => { if (M && M.done && cur === 'play') go('results'); }, 2800);
   }
   const hudVal = (w, t) => { try { return w.mode.hud && !(w.mode.teams && w.m.goals) ? w.mode.hud(w, t) : t.score; } catch (e) { return t.score; } };
@@ -168,8 +196,8 @@
     const w = G.w, S = M.opts.seats, max = w.mode.max | 0, lives = Math.min(9, w.mode.lives | 0);
     hudEl.innerHTML = `<div class="hclock">${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[0]}">0</b>` : ''}<b class="clock"></b>${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[1]}">0</b>` : ''}<span class="rnd"></span></div><div class="feed"></div><div class="ban"></div>
       <div class="cards">${w.tubs.map((t, i) => `<div class="pc" data-i="${i}" style="--s:${seatCol(S[i].slot)};--si:${inkOn(seatCol(S[i].slot))}${w.mode.teams ? `;--t:${TEAM()[t.team] || 'transparent'}` : ''}">
-        <b class="num">${S[i].slot + 1}</b><span class="nm"><span class="nt">${esc(S[i].name)}</span>${S[i].src ? '' : GLYPH.b}${lives ? `<span class="lv">${'<i></i>'.repeat(lives)}</span>` : ''}</span>
-        <span class="sc">${max && max <= 7 ? `<span class="pips">${'<i></i>'.repeat(max)}</span>` : '<b>0</b>'}</span>
+        <b class="num">${S[i].slot + 1}</b><span class="nm"><span class="nt">${esc(S[i].name)}</span>${S[i].src ? '' : GLYPH.b}</span>
+        <span class="sc">${max && max <= 7 ? `<span class="pips">${'<i></i>'.repeat(max)}</span>` : '<b>0</b>'}${lives ? `<span class="lv">${'<i></i>'.repeat(lives)}</span>` : ''}</span>
         <span class="it"></span><span class="bst"><i></i></span></div>`).join('')}</div>`;
     M.cards = [...hudEl.querySelectorAll('.pc')].map(el => ({ el, sc: el.querySelector('.sc b'), pips: [...el.querySelectorAll('.pips i')], lv: [...el.querySelectorAll('.lv i')], l: -1, it: el.querySelector('.it'), bst: el.querySelector('.bst i'), v: null, item: undefined, b: -1, st: '' }));
     M.clock = hudEl.querySelector('.clock'); M.rnd = hudEl.querySelector('.rnd'); M.big = hudEl.querySelector('.ban'); M.feedEl = hudEl.querySelector('.feed'); M.tg = [...hudEl.querySelectorAll('.tg')]; M.tgv = [];
@@ -200,7 +228,7 @@
     M.clock.classList.toggle('late', left != null && left <= 10);
     const gl = teamGoals(w); if (gl) M.tg.forEach((el, k) => { if (M.tgv[k] !== gl[k]) { M.tgv[k] = gl[k]; el.textContent = gl[k]; } });
     if (gl && w.m.sudden && M.clock.textContent !== '0:00') M.clock.textContent = '0:00';
-    const rt = max || w.round > 1 ? 'Round ' + w.round : ''; if (M.rnd.textContent !== rt) M.rnd.textContent = rt;
+    const rt = max || w.round > 1 ? 'Round ' + w.round + (w.mode.rounds ? '/' + w.mode.rounds : '') : ''; if (M.rnd.textContent !== rt) M.rnd.textContent = rt;
     if (w.phase === 'count') { const n = Math.ceil(w.phaseT); if (n !== M.count && n <= 3 && n > 0) { M.count = n; banner(String(n), null, .9); au('sfx', 'count', { n }); } } else M.count = 0;
     au('urgency', left != null ? Math.max(0, Math.min(1, 1 - left / 30)) : (max && w.tubs.some(t => hudVal(w, t) >= max - 1) ? .5 : 0));
     w.tubs.forEach((t, i) => {
@@ -265,6 +293,8 @@
   }
   function nav(src, act) {
     au('start'); if (src !== 'kb') lastSrc = src;
+    // Players are still hammering boost and item when a match ends: the results stay put until they have been seen.
+    if ((cur === 'results' || cur === 'board') && src !== 'kb' && (act === 'back' || performance.now() < calm)) return;
     if (cur === 'join' && !layer && SCR.join.nav(src, act)) return;
     if (cur === 'play' && !layer) { if (act === 'start' || (src === 'kb' && act === 'back')) pause(); return; }
     if (cur === 'play' && layer && act === 'start') { if (layer.back) layer.back(); return; }
@@ -317,22 +347,24 @@
     cur = name; layer = null; layerEl.innerHTML = ''; layerEl.className = '';
     if (SCR[name].enter) SCR[name].enter(arg, was);
     render();
+    tellPhones();
     if (name !== 'play') { hudEl.hidden = true; tagsEl.innerHTML = ''; }
     if (!['play', 'results'].includes(name)) { au('music', 'menu'); for (const k in TT.net.seats) TT.net.toPad(+k, { t: 'state', s: 'lobby', color: seatCol(Math.max(0, slotOf('p' + k))), score: 0, place: 0 }); }
   }
   function render() {
     const s = SCR[cur]; ui.className = 'scr-' + cur; focusEl = null;
-    ui.innerHTML = s.html(); mountPv(); restoreFocus();
+    ui.innerHTML = s.html(); mountPv(); restoreFocus(); tellPhones();
   }
-  function openLayer(l) { layer = l; layerEl.className = 'on ' + (l.cls || ''); layerEl.innerHTML = `<div class="panel">${l.html()}</div>`; restoreFocus(); }
-  function closeLayer() { layer = null; layerEl.className = ''; layerEl.innerHTML = ''; restoreFocus(); }
+  function openLayer(l) { layer = l; layerEl.className = 'on ' + (l.cls || ''); layerEl.innerHTML = `<div class="panel">${l.html()}</div>`; restoreFocus(); tellPhones(); }
+  function closeLayer() { layer = null; layerEl.className = ''; layerEl.innerHTML = ''; restoreFocus(); tellPhones(); }
 
   // Title
   SCR.title = {
-    enter(arg, was) { if (!M || M.kind !== 'bg' || G.w.phase === 'over') startBg(); },
+    enter(arg, was) { P = null; if (!M || M.kind !== 'bg' || G.w.phase === 'over') startBg(); },
     html: () => `${BUNT()}<h1 class="word" style="--n:${Math.max(6, NAME.length)}">${esc(NAME)}</h1>
-      <nav class="menu">${btn('party', 'party', 'Party', { attrs: 'data-first data-primary' })}${btn('season', 'season', 'Season')}${btn('settings', 'settings', 'Settings', { cls: 'small' })}</nav>`
+      <nav class="menu">${qrCode()}${btn('party', 'party', 'Party', { attrs: 'data-first data-primary' })}${btn('season', 'season', 'Season')}${btn('settings', 'settings', 'Settings', { cls: 'small' })}</nav>`
   };
+  const qrCode = () => { const n = TT.net.nets || [], x = n[Math.min(L.net, n.length - 1)]; return x ? `<div class="code">${x.qr}</div>` : ''; };
   ACT.party = () => go('join'); ACT.season = () => go('season'); ACT.settings = () => go('settings');
 
   // Join
@@ -395,11 +427,11 @@
     back: () => go('join'),
     html() {
       const m = TT.modes[pick.mode], ar = arenasFor(m);
-      return `<div class="pickhead"><h2 class="big">${esc(m.name)}</h2></div>
+      return `<div class="pickhead"><h2 class="big">${esc(m.name)}${party() && P.i ? ` <span>${P.i + 1}/${P.of}</span>` : ''}</h2></div>
         <section class="board">
           <div class="row modes">${modeList().map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === pick.mode ? 'sel' : '', attrs: `data-id="${x.id}" data-onfocus="mode" ${x.id === pick.mode ? 'data-first' : ''}` })).join('')}</div>
           <div class="row arenas">${ar.map(a => btn('a-' + a.id, 'arena', esc(a.name), { cls: a.id === pick.arena ? 'sel' : '', attrs: `data-id="${a.id}" data-onfocus="arena"` })).join('')}</div>
-          <div class="row end">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${btn('play', 'play', 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
+          <div class="row end">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${btn('play', 'play', 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
         </section>`;
     }
   };
@@ -407,7 +439,8 @@
   ON.arena = el => { if (pick.arena === el.dataset.id) return; pick.arena = el.dataset.id; store.set('tt.pick', pick); ui.querySelectorAll('.arenas .sign').forEach(b => b.classList.toggle('sel', b === el)); preview(); };
   ACT.mode = () => move('down');
   ACT.arena = () => setFocus(ui.querySelector('[data-f="play"]'));
-  ACT.play = () => { fixPick(); if (run('party', { mode: pick.mode, arena: pick.arena, seats: partySeats() })) go('play'); };
+  LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
+  ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {} }; keep(); if (run('party', { mode: pick.mode, arena: pick.arena, seats: partySeats() })) go('play'); };
 
   // Match
   SCR.play = { html: () => '', back() {} };
@@ -421,32 +454,46 @@
     openLayer({ id: 'unplug', cls: 'pause', pad: n, back: resume, html: () => `<h2 class="big">${chip(s.slot, s.name)}</h2><p class="lost">${GLYPH.g}<span>Controller unplugged</span></p><div class="col">${btn('resume', 'resume', 'Bot drives', { attrs: 'data-first data-primary' })}${btn('quit', 'quit', 'Quit')}</div>` });
     s.src = null; M.unplugged = { slot: s.slot, pad: n, seat: s };
   }
-  addEventListener('gamepadconnected', e => { if (M && M.unplugged && M.unplugged.pad === e.gamepad.index) { M.unplugged.seat.src = 'g' + e.gamepad.index; M.unplugged = null; if (layer && layer.id === 'unplug') resume(); } });
+  addEventListener('gamepadconnected', e => { if (M && M.unplugged && M.unplugged.pad === e.gamepad.index && !M.unplugged.seat.src) { M.unplugged.seat.src = 'g' + e.gamepad.index; M.unplugged = null; if (layer && layer.id === 'unplug') resume(); } });
   ACT.resume = () => resume();
   ACT.restart = () => { closeLayer(); if (M) { const o = M.opts, k = M.kind; if (k === 'season' && SEASON.run()) run('season', SEASON.match()); else run(k, Object.assign({}, o, { seats: o.seats.map(s => Object.assign({}, s)) })); } };
-  ACT.quit = () => { closeLayer(); G.paused = false; const k = M && M.kind; M = null; startBg(); go(k === 'season' ? 'season' : 'title'); };
+  ACT.quit = () => { closeLayer(); G.paused = false; const k = M && M.kind; if (k === 'party' && party() && P.i) return ACT.finish(); M = null; P = null; keep(); startBg(); go(k === 'season' ? 'season' : 'title'); };
 
   // Results
   SCR.results = {
-    enter() { au('music', 'results'); },
+    enter() { au('music', 'results'); settle(); },
     back() { ACT.change(); },
     html() {
-      const w = G.w, rank = M.rank, pl = M.places, S = M.opts.seats, sea = M.kind === 'season' ? M.season : null;
+      const w = G.w, rank = M.rank, pl = M.places, S = M.opts.seats, sea = M.kind === 'season' ? M.season : null, set = sea || M.set;
       const rows = rank.map(r => { const s = S[r.id], t = w.tubs[r.id];
-        return `<li class="${pl[r.id] === 0 ? 'top' : ''}${w.mode.teams ? ' team' : ''}" style="--s:${seatCol(s.slot)}${w.mode.teams ? ';--t:' + (TEAM()[t.team] || 'transparent') : ''}"><b class="pl">${pl[r.id] + 1}</b>${chip(s.slot, s.name)}<span class="v">${esc(hudVal(w, t))}</span><span class="st"><em>${t.hits}</em> ${t.hits === 1 ? 'hit' : 'hits'} <em>${t.outs}</em> ${t.outs === 1 ? 'dip' : 'dips'}</span>${sea ? `<span class="gain">+${sea.gained[r.id]}</span>` : ''}</li>`; }).join('');
-      const table = sea ? `<ol class="table">${sea.table.map(e => `<li>${chip(S[e.id].slot, S[e.id].name)}<b>${e.pts}</b></li>`).join('')}</ol>` : '';
+        return `<li class="${pl[r.id] === 0 ? 'top' : ''}${w.mode.teams ? ' team' : ''}" style="--s:${seatCol(s.slot)}${w.mode.teams ? ';--t:' + (TEAM()[t.team] || 'transparent') : ''}"><b class="pl">${pl[r.id] + 1}</b>${chip(s.slot, s.name)}<span class="v">${esc(hudVal(w, t))}</span><span class="st"><em>${t.hits}</em> ${t.hits === 1 ? 'hit' : 'hits'} <em>${t.outs}</em> ${t.outs === 1 ? 'dip' : 'dips'}</span>${set ? `<span class="gain">+${set.gained[r.id]}</span>` : ''}</li>`; }).join('');
+      const table = set ? `<ol class="table">${set.table.map(e => `<li>${sea ? chip(S[e.id].slot, S[e.id].name) : chip(e.slot, e.name)}<b>${e.pts}</b></li>`).join('')}</ol>` : '';
       const acts = sea ? (sea.done ? btn('cupend', 'cupend', 'Cup result', { cls: 'go', attrs: 'data-first data-primary' }) : btn('nextmatch', 'nextmatch', 'Next match', { cls: 'go', attrs: 'data-first data-primary' }) + btn('quit', 'quit', 'Season'))
-        : btn('rematch', 'rematch', 'Rematch', { cls: 'go', attrs: 'data-first data-primary' }) + btn('change', 'change', 'Change') + btn('players', 'players', 'Players') + btn('title', 'title', 'Title', { cls: 'small' });
+        : P.i >= P.of ? btn('finish', 'finish', 'Leaderboard', { cls: 'go', attrs: 'data-first data-primary' }) : btn('nextgame', 'nextgame', 'Next game', { cls: 'go', attrs: 'data-first data-primary' }) + btn('change', 'change', 'Change') + btn('finish', 'finish', 'Finish');
       const gl = teamGoals(w), tline = gl ? `<p class="tline"><b class="tg" style="--t:${TEAM()[0]}">${gl[0]}</b><b class="tg" style="--t:${TEAM()[1]}">${gl[1]}</b></p>` : '';
-      const head = sea ? `${esc(SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].name)} <span>${(SEASON.run() ? SEASON.run().i : SEASON.cups[sea.result.cup].m.length)}/${SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].m.length}</span>` : esc(w.mode.name);
+      const head = sea ? `${esc(SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].name)} <span>${(SEASON.run() ? SEASON.run().i : SEASON.cups[sea.result.cup].m.length)}/${SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].m.length}</span>` : `${esc(w.mode.name)} <span>${P.i}/${P.of}</span>`;
       return `<section class="results"><h2 class="big">${head}</h2>${tline}<div class="cols"><ol class="rank">${rows}</ol>${table}</div><nav class="menu">${acts}</nav></section>`;
     }
   };
-  ACT.rematch = () => { const o = M.opts; if (run('party', { mode: o.mode, arena: o.arena, seats: partySeats() })) go('play'); };
+  // The end of a party: the top three on the podium, everyone else beside it.
+  let calm = 0; const settle = () => { calm = performance.now() + 2500; setTimeout(tellPhones, 2550); };
+  SCR.board = {
+    enter() { P.done = true; keep(); au('music', 'results'); settle(); },
+    back() { ACT.title(); },
+    html() {
+      const t = standings(), top = [t[1], t[0], t[2]].filter(Boolean), rest = t.slice(3);
+      return `${BUNT()}<section class="podium">${top.map(e => `<div class="stand s${t.indexOf(e)}" style="--s:${seatCol(e.slot)};--si:${inkOn(seatCol(e.slot))}">${pv('top' + e.slot, e.driver, e.tub)}<div class="block"><b class="num">${e.place + 1}</b><span class="nm">${esc(e.name)}</span><span class="pts">${e.pts}</span></div></div>`).join('')}</section>
+        ${rest.length ? `<ol class="rest">${rest.map(e => `<li><b class="pl">${e.place + 1}</b>${chip(e.slot, e.name)}<b class="v">${e.pts}</b></li>`).join('')}</ol>` : ''}
+        <footer class="bar">${btn('again', 'again', 'Play again', { cls: 'go', attrs: 'data-first data-primary' })}${btn('change', 'change', 'Change')}${btn('title', 'title', 'Title', { cls: 'small' })}</footer>`;
+    }
+  };
+  ACT.finish = () => { M = null; startBg(pick.mode, pick.arena); go('board'); };
+  ACT.again = () => { P = null; ACT.play(); };
+  ACT.nextgame = () => { const o = M.opts; if (run('party', { mode: o.mode, arena: o.arena, seats: partySeats() })) go('play'); };
   ACT.change = () => { startBg(pick.mode, pick.arena); go('pick'); };
   ACT.players = () => { startBg(); go('join'); };
-  ACT.title = () => { startBg(); go('title'); };
-  ACT.nextmatch = () => { const m = SEASON.match(); if (m && run('season', m)) go('play'); };
+  ACT.title = () => { P = null; keep(); startBg(); go('title'); };
+  ACT.nextmatch = () => { P = null; const m = SEASON.match(); if (m && run('season', m)) go('play'); };
   ACT.cupend = () => go('cup', M.season.result);
 
   // Season
@@ -510,12 +557,48 @@
   addEventListener('fullscreenchange', () => { if (cur === 'settings') render(); });
 
   // ---------- phones ----------
-  TT.net.on('room', () => { if (cur === 'join') render(); });
-  TT.net.on('seats', () => { Object.values(TT.net.seats).forEach((s, k) => {}); for (const k in TT.net.seats) seatPhone(Object.assign({ seat: +k }, TT.net.seats[k])); if (cur === 'join') render(); });
-  for (const t of ['joined', 'look', 'back']) TT.net.on(t, m => { seatPhone(m); if (cur === 'join') render(); });
-  TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i].off = true; if (cur === 'join') render(); } });
-  TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (cur === 'join') render(); } });
-  TT.net.on('menu', m => { const i = slotOf('p' + m.seat); if (i < 0) return; const map = { up: 'up', down: 'down', left: 'left', right: 'right', ok: 'ok', back: 'back', start: 'start', pause: 'start' }; if (map[m.v]) nav('p' + m.seat, map[m.v]); });
+  TT.net.on('room', () => { if (cur === 'join' || cur === 'title') render(); });
+  TT.net.on('seats', () => { L.slots.forEach(s => { if (s && s.kind === 'p' && !TT.net.seats[+s.src.slice(1)]) s.off = true; }); for (const k in TT.net.seats) seatPhone(Object.assign({ seat: +k }, TT.net.seats[k])); if (cur === 'join') render(); else if (cur === 'title' && L.slots.some(s => s && s.kind === 'p' && !s.off)) go('join'); });
+  for (const t of ['joined', 'look', 'back']) TT.net.on(t, m => { seatPhone(m); if (cur === 'join') render(); else if (cur === 'title') go('join'); });
+  TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i].off = true; if (cur === 'join') render(); tellPhones(); } });
+  TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (cur === 'join') render(); tellPhones(); } });
+  // Phones steer cars with the stick and buttons, and steer the menus only through plain named buttons on their own menu
+  // screen. The first connected phone holds those buttons; anyone may pause and resume.
+  const sent = {}; let tellT = 0;
+  const lead = () => L.slots.findIndex(s => s && s.kind === 'p' && !s.off);
+  const inSetup = () => !layer && ['title', 'join', 'pick'].includes(cur);
+  function menuFor(i) {
+    const s = L.slots[i], boss = i === lead(), by = lead() >= 0 ? L.slots[lead()].name : '', seated = M && M.opts.seats.some(x => x.src === s.src), base = { t: 'menu', boss, by };
+    if (cur === 'play') return Object.assign(base, { at: layer ? 'paused' : seated ? 'play' : 'next' });
+    if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of });
+    if (cur === 'board') { const e = standings().find(x => x.slot === i); return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'board', place: e ? e.place + 1 : 0, pts: e ? e.pts : 0 }); }
+    if (!inSetup()) return Object.assign(base, { at: 'away' });
+    const names = l => l.map(x => [x.id, x.name]);
+    return Object.assign(base, { at: 'setup', mode: pick.mode, arena: pick.arena, modes: names(modeList()), arenas: names(arenasFor(TT.modes[pick.mode])), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
+  }
+  function tellPhones() {
+    clearTimeout(tellT); tellT = setTimeout(() => {
+      keep(); L.slots.forEach((s, i) => { if (!s || s.kind !== 'p' || s.off) return; const n = +s.src.slice(1), m = menuFor(i), k = JSON.stringify(m); if (sent[n] !== k && TT.net.toPad(n, m)) sent[n] = k; });
+    }, 30);
+  }
+  TT.net.on('down', () => { for (const k in sent) delete sent[k]; });
+  TT.net.on('menu', m => {
+    const i = slotOf('p' + m.seat); if (i < 0) return; const [a, v] = String(m.v).split(':'); au('start');
+    if (a === 'pause') { if (cur === 'play' && !layer && inMatch() && M.opts.seats.some(x => x.src === 'p' + m.seat)) pause(); return; }
+    if (a === 'resume') { if (cur === 'play' && layer && layer.back) layer.back(); return; }
+    if (i !== lead()) return;
+    if (a === 'quit') { if (cur === 'play' && layer) ACT.quit(); return; }
+    if (inSetup()) {
+      if (a === 'play') return ACT.play();
+      if (a === 'total' || a === 'skill' || a === 'games') return LR[a](null, v === '-1' ? -1 : 1);
+      if (a === 'mode' && modeList().some(x => x.id === v)) pick.mode = v; else if (a === 'arena' && arenasFor(TT.modes[pick.mode]).some(x => x.id === v)) pick.arena = v; else return;
+      fixPick(); store.set('tt.pick', pick); au('sfx', 'move'); if (cur === 'pick') { render(); preview(); } else go('pick');
+      return;
+    }
+    if (performance.now() < calm) return;
+    if (cur === 'results' && M.kind === 'party') { if (a === 'next') P.i >= P.of ? ACT.finish() : ACT.nextgame(); else if (a === 'change' && P.i < P.of) ACT.change(); else if (a === 'finish') ACT.finish(); }
+    else if (cur === 'board') { if (a === 'again') ACT.again(); else if (a === 'change') ACT.change(); }
+  });
 
   // ---------- frame loop for the shell ----------
   let last = performance.now();
@@ -530,6 +613,13 @@
   // ---------- boot ----------
   document.title = NAME; G.boot(document.getElementById('c')); TT.net.open();
   document.fonts && document.fonts.ready.then(() => { if (cur && cur !== 'play') { const f = focusEl && focusEl.dataset.f; render(); } });
-  startBg(); go('title');
-  TT.ui = { go, nav, state: () => ({ screen: cur, layer: layer && layer.id, focus: focusEl && focusEl.dataset.f, slots: L.slots.map(s => s && { src: s.src, name: s.name, driver: s.driver, tub: s.tub, row: s.row }), total: L.total, skill: L.skill, pick: Object.assign({}, pick), match: M && { kind: M.kind, done: !!M.done } }) };
+  // The TV must not go to sleep while everyone is on phones: to the laptop, that looks like nobody is there.
+  const awake = () => { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
+  document.addEventListener('visibilitychange', awake); awake();
+  // A refresh in the middle of a party comes back to the same players and points, ready to go on.
+  let was = null; try { was = JSON.parse(sessionStorage.getItem('tt.party')); } catch (e) { /* nothing kept */ }
+  if (was && Array.isArray(was.slots)) was.slots.forEach((s, i) => { if (s && i < 8) L.slots[i] = s; });
+  if (was && was.P && !was.P.done && was.P.i < was.P.of) { P = was.P; startBg(pick.mode, pick.arena); go(P.i ? 'pick' : 'join'); }
+  else { startBg(); go('title'); }
+  TT.ui = { go, nav, state: () => ({ screen: cur, layer: layer && layer.id, focus: focusEl && focusEl.dataset.f, slots: L.slots.map(s => s && { src: s.src, name: s.name, driver: s.driver, tub: s.tub, row: s.row }), total: L.total, skill: L.skill, games: L.games, party: P, pick: Object.assign({}, pick), match: M && { kind: M.kind, done: !!M.done } }) };
 })();

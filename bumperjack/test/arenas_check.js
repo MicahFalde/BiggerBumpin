@@ -26,10 +26,10 @@ for (const arena of Object.values(TT.arenas)) {
   }
   // overboard fairness
   const place = Array(8).fill(0), lens = []; let rounds = 0;
-  for (let seed = +(process.env.S0 || 1); seed < +(process.env.S0 || 1) + 30; seed++) {
+  for (let seed = +(process.env.S0 || 1); seed < +(process.env.S0 || 1) + (A.only && !A.only.includes('overboard') ? 0 : 30); seed++) {
     const o = TT.createWorld({ arena: A.id, mode: 'overboard', seed, seats: Array.from({ length: 8 }, (_, i) => ({ name: 'B' + i, bot: 1 })) });
     let order = 0, rs = 0;
-    while (o.phase !== 'over' && o.t < 900) { TT.step(o, TT.CONFIG.step); for (const e of o.events) { if (e.t === 'splash') place[e.id] += order++; if (e.t === 'go') rs = o.t; if (e.t === 'roundEnd' || e.t === 'over') { lens.push(o.t - rs); rounds++; o.tubs.forEach(t => { if (t.state !== 'out') place[t.id] += 7; }); order = 0; } } o.events.length = 0; }
+    while (o.phase !== 'over' && o.t < 900) { TT.step(o, TT.CONFIG.step); for (const e of o.events) { if (e.t === 'splash' && o.tubs[e.id].state === 'out') place[e.id] += order++; if (e.t === 'go') rs = o.t; if (e.t === 'roundEnd' || e.t === 'over') { lens.push(o.t - rs); rounds++; o.tubs.forEach(t => { if (t.state !== 'out') place[t.id] += 7; }); order = 0; } } o.events.length = 0; }
   }
   const err = spErr || (falls ? 'fell from closed deck x' + falls : '') || (worst > 6 ? 'stuck ' + worst.toFixed(1) : '') || (cells < 120 ? 'only ' + cells + ' hatches' : '') || (!A.frame && maxR > 21.01 ? 'radius ' + maxR.toFixed(1) : '');
   if (err) bad++;

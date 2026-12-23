@@ -6,8 +6,9 @@
   const SEATS = ['#e4572e', '#2a7de1', '#f2b632', '#2f9e5b', '#e86fa4', '#7b4b2a', '#f4f1e6', '#173a40']; // TT.PAL.seats
   const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('tt.' + k)); return v == null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tt.' + k, JSON.stringify(v)); } catch {} } };
   const pick = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0;
+  const any = (v, n) => (v == null ? Math.floor(Math.random() * n) : v); // a first visit rolls a driver, so a room full of new phones is not all one car
   const saved = store.get('look', {}), st = saved.tub || {};
-  const look = { name: typeof saved.name === 'string' ? saved.name : '', driver: pick(saved.driver, DRIVERS.length), tub: { a: pick(st.a, COLORS.length), b: pick(st.b == null ? 6 : st.b, COLORS.length), p: pick(st.p, PATTERNS.length), f: pick(st.f, FLAGS.length) } };
+  const look = { name: typeof saved.name === 'string' ? saved.name : '', driver: pick(any(saved.driver, DRIVERS.length), DRIVERS.length), tub: { a: pick(any(st.a, 5), COLORS.length), b: pick(st.b == null ? 6 : st.b, COLORS.length), p: pick(st.p, PATTERNS.length), f: pick(st.f, FLAGS.length) } };
   let room = ((location.search.slice(1).match(/[a-z]{4}/i) || [''])[0]).toUpperCase();
   const myTok = () => { const t = store.get('tok', null); return t && t.room === room ? t.token : undefined; };
 
@@ -70,7 +71,7 @@
 
   // ---------- connection ----------
   const tx = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
-  const join = () => tx({ t: 'join', room, token: myTok(), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
+  const join = () => tx({ t: 'join', room, token: myTok(), was: store.get('was', -1), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
   function link() { // the strip at the bottom of the controller when something is wrong with the line
     const up = ws && ws.readyState === 1 && seat >= 0;
     body.classList.toggle('cut', !up || !hostUp);
@@ -101,13 +102,14 @@
     }
     if (m.t === 'seat') {
       seat = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = true;
-      paintSeat(); show('drive'); link(); flush(true); return;
+      store.set('was', seat); $('go').textContent = 'Done'; paintSeat(); if (body.dataset.s !== 'menu') show('drive'); link(); flush(true); return;
     }
     if (m.t === 'host') { hostUp = true; return link(); }
     if (m.t === 'nohost') { hostUp = false; release(); return link(); }
     if (m.t === 'kicked') { stop = true; store.set('tok', null); return kickedNote(); }
     if (m.t === 'moved') { stop = true; return note('Playing in another tab', 'Play here', () => { stop = false; want = true; open(); }); }
     if (m.t === 'state') return setState(m);
+    if (m.t === 'menu') { menuMsg = m; return paintMenu(); }
     if (m.t === 'fx') return fx(m);
   }
   function full() { note('Game is full'); clearTimeout(fullT); fullT = setTimeout(() => { if (ws && ws.readyState === 1) tx({ t: 'check', room }); else open(); }, 3000); }
@@ -122,24 +124,55 @@
   $('go').onclick = () => {
     look.name = look.name.trim(); store.set('look', look); nameEl.blur(); want = true; wake();
     if (document.documentElement.requestFullscreen && !document.fullscreenElement && matchMedia('(pointer: coarse)').matches) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
-    if (seat >= 0) { tx({ t: 'look', name: look.name || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub }); paintSeat(); show('drive'); }
+    if (seat >= 0) { tx({ t: 'look', name: look.name || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub }); paintSeat(); show('drive'); paintMenu(); }
     else if (ws && ws.readyState === 1) join(); else open();
   };
-  $('tag').onclick = () => { if (phase !== 'play') { drawTub(); show('make'); } else menu('pause'); };
+  $('tag').onclick = () => { if (phase === 'play') menu('pause'); };
+  $('mcar').onclick = () => { drawTub(); show('make'); };
+
+  // ---------- the menu: what the game screen can do right now, as plain buttons ----------
+  let menuMsg = null;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const act = (text, v, cls) => { const b = el('button', cls, text); b.onclick = () => { buzz(8); menu(v); }; return b; };
+  function paintMenu() {
+    const m = menuMsg; if (!m || seat < 0) return;
+    if (m.at === 'play' || m.at === 'hold') { if (body.dataset.s === 'menu') show('drive'); return; }
+    if (body.dataset.s !== 'make') show('menu');
+    const box = $('mbody'), top = box.scrollTop, kids = [], go = $('mgo'), set = (text, v) => { go.textContent = text || ''; go.onclick = () => { wake(); buzz(8); menu(v); }; };
+    const say = (t, cls) => kids.push(el('p', cls || 'mbig', t)); set();
+    const list = (l, cur, k) => { const d = el('div', 'words'); l.forEach(([id, name]) => { const b = act(name, k + ':' + id); b.setAttribute('aria-pressed', id === cur); d.append(b); }); kids.push(d); };
+    if (m.at === 'setup' && m.boss) {
+      list(m.modes, m.mode, 'mode'); if (m.arenas.length > 1) list(m.arenas, m.arena, 'arena');
+      const steps = el('div', 'steps');
+      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]])) {
+        const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
+        less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
+        d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);
+      }
+      kids.push(steps); set(m.game ? 'Play ' + m.game + '/' + m.of : 'Play', 'play');
+    } else if (m.at === 'setup') { const f = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1]; say(f(m.modes, m.mode)); say(f(m.arenas, m.arena), 'mline'); say(m.by + ' starts the game', 'mline'); }
+    else if (m.at === 'results') { if (lastPlace) say(ORD(lastPlace), 'mplace'); if (m.boss) { set(m.last ? 'Leaderboard' : 'Next game', 'next'); if (!m.last) { const d = el('div', 'words two'); d.append(act('Change game', 'change'), act('Finish', 'finish')); kids.push(d); } } }
+    else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
+    else if (m.at === 'paused') { say('Paused'); set('Resume', 'resume'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
+    else if (m.at === 'next') say("You're in the next game"); else say('Use the laptop');
+    $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
+  }
 
   function paintSeat() {
     const c = SEATS[seat] || COLORS[look.tub.a], r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
     body.style.setProperty('--seat', c); body.style.setProperty('--seatInk', (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#173a40' : '#f4f1e6');
-    $('num').textContent = seat + 1; $('me').textContent = look.name || DRIVERS[look.driver].name; drawTub();
+    $('num').textContent = seat + 1; $('me').textContent = $('mme').textContent = look.name || DRIVERS[look.driver].name; $('mnum').textContent = seat + 1; drawTub();
     document.querySelector('meta[name=theme-color]').content = c;
   }
   const ORD = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  let lastPlace = 0;
   function setState(m) {
+    if (m.s === 'over') lastPlace = m.place | 0;
     phase = ['lobby', 'play', 'over'].includes(m.s) ? m.s : phase;
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; paintSeat(); }
-    body.classList.toggle('edit', phase !== 'play'); body.classList.toggle('over', phase === 'over' && m.place > 0);
+    body.classList.toggle('over', phase === 'over' && m.place > 0);
     if (phase === 'over') { $('place').textContent = m.place > 0 ? ORD(m.place | 0) : ''; $('score').textContent = Number.isFinite(m.score) ? m.score : ''; if (m.place === 1) buzz([40, 60, 40, 60, 160]); }
-    if (phase === 'play') { setItem(null); if (body.dataset.s === 'make') show('drive'); }
+    if (phase === 'play') { setItem(null); if (body.dataset.s !== 'drive') show('drive'); }
   }
   function setItem(id) {
     const held = $('held'), item = $('item'); held.innerHTML = '';
@@ -185,18 +218,13 @@
     place(t.ox, t.oy, dx, dy);
     const n = m / r, DZ = .12, s = n < DZ ? 0 : Math.min(1, (n - DZ) / (1 - DZ - .04)) / (n || 1);
     out.x = Math.round(dx / r * s * 50) / 50; out.z = Math.round(dy / r * s * 50) / 50;
-    // a flick of the stick moves through the laptop's menus once, then waits for the thumb to come back
-    const ax = Math.abs(out.x), az = Math.abs(out.z);
-    if (!flick && Math.max(ax, az) > .7) { flick = 1; menu(ax > az ? (out.x > 0 ? 'right' : 'left') : (out.z > 0 ? 'down' : 'up')); }
-    else if (Math.max(ax, az) < .35) flick = 0;
   }
-  let flick = 0;
-  const menu = v => tx({ t: 'menu', v }); // the laptop decides whether a menu is open
+  const menu = v => tx({ t: 'menu', v }); // the laptop decides whether it applies right now
   const centre = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
   function nearest(x, y) { const a = centre(boost), b = centre(item); return Math.hypot(x - a[0], y - a[1]) <= Math.hypot(x - b[0], y - b[1]) * 1.15 ? 'b' : 'i'; }
   function buttons() {
     let b = 0, i = 0; touches.forEach(t => { if (t.kind === 'btn') { if (t.on === 'b') b = 1; else i = 1; } });
-    if (b && !out.b) { buzz(8); menu('ok'); } if (i && !out.i) { buzz(8); menu('back'); }
+    if (b && !out.b || i && !out.i) buzz(8);
     out.b = b; out.i = i; boost.classList.toggle('down', !!b); item.classList.toggle('down', !!i);
   }
   function start(id, x, y) {
@@ -208,7 +236,7 @@
   function move(id, x, y) { const t = touches.get(id); if (!t) return; if (t.kind === 'stick') { t.x = x; t.y = y; moveStick(t); } else { const o = nearest(x, y); if (o !== t.on) { t.on = o; buttons(); } } flush(); }
   function end(id) {
     const t = touches.get(id); if (!t) return; touches.delete(id);
-    if (t.kind === 'stick') { stickId = null; flick = 0; out.x = out.z = 0; rest(); }
+    if (t.kind === 'stick') { stickId = null; out.x = out.z = 0; rest(); }
     buttons(); flush();
   }
   function release() { touches.clear(); stickId = null; out.x = out.z = out.b = out.i = 0; boost.classList.remove('down'); item.classList.remove('down'); rest(); flush(); }
@@ -234,7 +262,7 @@
   addEventListener('resize', () => { if (stickId === null) rest(); });
   // No zoom, no long-press menu, no double-tap, no drag-select.
   ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (!(e.target.tagName === 'INPUT' && t === 'selectstart')) e.preventDefault(); }, opt));
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.pick')) e.preventDefault(); }, opt);
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.pick, #mbody')) e.preventDefault(); }, opt);
 
   // ---------- keep the screen on ----------
   // The Wake Lock API needs https (or localhost), and the game is plain http on the local network. So: use it when it is
@@ -248,6 +276,6 @@
 
   TT.pad = { get out() { return Object.assign({}, out); }, get seat() { return seat; }, get rtt() { return rtt; }, get touches() { return touches.size; } }; // for tests
   document.title = (TT.CONFIG && TT.CONFIG.name) || document.title;
-  setItem(null); rest(); body.classList.add('edit');
+  setItem(null); rest();
   if (!room) askRoom('Room code'); else { show(myTok() ? 'wait' : 'make'); open(); }
 })();

@@ -51,6 +51,8 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .scr-title .word { position: fixed; left: 0; right: 0; top: 7vh; text-align: center; font-size: min(12.5vw, calc(135vw / var(--n, 9)), 24vh); line-height: .95; color: var(--paper); text-shadow: .04em .05em 0 var(--ink); letter-spacing: .02em;
    padding: 0 4vw; pointer-events: none !important; }
 .scr-title .menu { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); display: flex; gap: 1rem; align-items: center; }
+.scr-title .menu .code { width: 15rem; aspect-ratio: 1; background: #fff; border-radius: .9rem; overflow: hidden; margin-right: 1rem; }
+.scr-title .menu .code svg { width: 100%; height: 100%; display: block; }
 .scr-title .menu .sign:not(.small) { font-size: 2rem; padding: .8rem 2.6rem 1rem; }
 
 /* join */
@@ -213,6 +215,20 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .cupend .big { font-size: 4rem; line-height: 1; }
 .cupend .place { font-family: Striper, Pilcrow, sans-serif; font-weight: normal; font-size: 8rem; line-height: 1; }
 .cupend .place.p0 { color: var(--sun); text-shadow: .04em .045em 0 var(--ink); }
+/* the end of a party */
+.scr-board { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; gap: 1.6rem 2.4rem; padding: 4.6rem 5vw 1.8rem; }
+.scr-board .podium { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 17rem); justify-content: center; gap: .8rem; min-height: 0; }
+.stand { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-height: 0; }
+.stand .prev { width: 100%; min-height: 0; align-self: end; height: min(100%, 17rem); margin-bottom: -3.3rem; }
+.stand .nm { font-size: 1.6rem; max-width: 100%; padding: 0 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stand .block { width: 100%; border-radius: .9rem; background: var(--s); color: var(--si); display: grid; align-content: start; justify-items: center; gap: .3rem; padding-top: 1.4rem; box-shadow: var(--edge); }
+.stand .pts { font-size: 2.2rem; }
+.stand .num { font-size: 5rem; line-height: 1; }
+.stand.s0 .block { height: 40vh; } .stand.s1 .block { height: 30vh; } .stand.s2 .block { height: 26vh; }
+.rest { align-self: end; list-style: none; margin: 0; background: var(--paper); border-radius: .9rem; padding: .9rem 1.2rem; display: grid; gap: .5rem; min-width: 19rem; font-size: 1.4rem; box-shadow: var(--edge); }
+.rest li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: .8rem; align-items: center; }
+.rest .pl, .rest .v { font-family: Striper, Pilcrow, sans-serif; font-weight: normal; font-size: 1.8rem; }
+.scr-board .bar { grid-column: 1 / 3; display: flex; justify-content: center; align-items: center; gap: 1rem; }
 .unl { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.2rem; align-items: start; }
 .unl li { display: grid; justify-items: center; align-items: center; grid-template-rows: 8rem 1.6rem; gap: .3rem; font-size: 1.1rem; }
 .unl li .prev { width: 8rem; height: 8rem; }

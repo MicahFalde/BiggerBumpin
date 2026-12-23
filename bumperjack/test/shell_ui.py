@@ -17,7 +17,7 @@ try:
     g = b.new_page(viewport={'width': W, 'height': H}); g.add_init_script(PADS)
     g.on('console', lambda m: (m.type == 'error' or 'WebGL' in m.text or 'context' in m.text.lower()) and errs.append(m.type + ': ' + m.text)); g.on('pageerror', lambda e: errs.append(str(e)))
     g.goto('http://localhost:' + PT); g.wait_for_function('window.TT && TT.ui'); time.sleep(1.5)
-    st = lambda: g.evaluate('TT.ui.state()')
+    g.set_default_timeout(8000); st = lambda: g.evaluate('TT.ui.state()')
     shot = lambda n: g.screenshot(path=f'{S}/shell_{tag}_{n}.png')
     def tap(btn, i=0):
       g.evaluate(f'__pads[{i}].buttons[{btn}].pressed=true'); time.sleep(.07); g.evaluate(f'__pads[{i}].buttons[{btn}].pressed=false'); time.sleep(.07)
@@ -77,7 +77,7 @@ try:
     over = [m for m in msgs if m.get('s') == 'over']; print('phone over msg', over[-1:])
     check(('state', 'lobby') in kinds and ('state', 'play') in kinds and ('state', 'over') in kinds, 'phone gets lobby/play/over states')
     check(over and over[-1].get('place') == 1 and over[-1].get('color', '').startswith('#'), 'over message has place and colour')
-    tap(RIGHT); tap(A); time.sleep(.5); check(st()['screen'] == 'pick', 'results Change by pad: ' + st()['screen'])
+    tap(A); check(st()['screen'] == 'results', 'a boost press right after the match does not skip the results'); time.sleep(1); tap(RIGHT); tap(A); time.sleep(.5); check(st()['screen'] == 'pick', 'results Change by pad: ' + st()['screen'])
     if 'hockey' in modes:
       g.click('.modes .sign >> text=Hockey'); time.sleep(.3); g.click('[data-f=play]'); time.sleep(6.5); shot('9b_hockey')
       g.evaluate('(()=>{const w=TT.game.w;w.m.goals=[5,3];TT.endMatch(w, TT.rank(w, t=>w.m.goals[t.team]*100+t.score))})()'); time.sleep(5); shot('9c_hockey_results')

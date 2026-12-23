@@ -120,7 +120,7 @@ const plain = TT.bot; TT.bot = (w, t, dt) => { const b = t.brain, due = (b.next 
     while (w.phase !== 'over' && w.t < 400) {
       TT.step(w, DT);
       for (const e of w.events) { if (e.t === 'use') uses++; if (e.t === 'get') { gotN++; rolled[e.item] = 1; } if (e.t === 'spawn') { spawns++; if (Math.abs(e.x) > R.L || Math.abs(e.z) > R.W) outside++; } } w.events.length = 0;
-      w.tubs.forEach((t, i) => { if (Math.abs(t.x) > R.L + .2 || Math.abs(t.z) > R.W + .2) outside++; const mouth = Math.abs(t.x) > R.L - 3 && Math.abs(t.z) < R.GOAL + 1; still[i] = mouth && Math.hypot(t.vx, t.vz) < .3 && w.phase === 'play' && t.fx.anchor ? still[i] + DT : 0; stuck = Math.max(stuck, still[i]); });
+      w.tubs.forEach((t, i) => { if (Math.abs(t.x) > R.L + .2 || Math.abs(t.z) > R.W + .2) outside++; const mouth = Math.abs(t.x) > R.GX - 3 && Math.abs(t.z) < R.GOAL + 1; still[i] = mouth && Math.hypot(t.vx, t.vz) < .3 && w.phase === 'play' && t.fx.anchor ? still[i] + DT : 0; stuck = Math.max(stuck, still[i]); });
     }
   }
   ok(spawns > 5 && gotN > 3 && uses > 3, 'hockey: ' + spawns + ' pickups, ' + gotN + ' collected, ' + uses + ' used');
