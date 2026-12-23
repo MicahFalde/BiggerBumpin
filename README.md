@@ -1,17 +1,59 @@
-# Bump Day
+# BiggerBumpin
 
-An original couch bumper-car game for 1 to 4 players. Ram your friends off the deck of a county fair after closing time, in a bathtub, a feed trough, a washing machine, or a hay wagon.
+An original bumper-car party game for up to 8 cars on one screen. Phones, Xbox controllers and the keyboard all work as controllers, and bots fill the empty cars.
 
-It runs in a browser on a computer plugged into the TV. Phones are the controllers: scan the QR code and drive.
+## Run it
 
-**Status:** early prototype. The code isn't in this repo yet.
+Needs [Node.js](https://nodejs.org) (written on version 22).
 
-**Working now:** driving, ramming, boost, phone and keyboard controls.
-**In progress:** cheese hockey, with pickups that change the puck.
+```
+git clone https://github.com/MicahFalde/BiggerBumpin.git
+cd BiggerBumpin
+npm install
+node server.js --open
+```
 
-| Keyboard | Join and boost | Drive |
-|---|---|---|
-| Player 1 | Left Shift | W A S D |
-| Player 2 | Right Shift | Arrow keys |
+On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scanning the QR code on the same Wi-Fi.
 
-Built with [Three.js](https://threejs.org), [Rapier](https://rapier.rs), and [Vite](https://vite.dev).
+| | Join | Drive | Boost | Item |
+|---|---|---|---|---|
+| Phone | Scan the code, tap Join | Left thumb | Boost | Item |
+| Xbox controller | A | Left stick | A or right trigger | B or X |
+
+On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow keys.
+
+## What works
+
+Fourteen games on seven maps:
+
+| Game | Aim |
+|---|---|
+| Overboard | The floor falls away; stay on deck |
+| Hockey | Ice, a puck, and goals you can drive into |
+| Pearl Rush | Carry the most pearls |
+| Beach Ball | Knock the ball into their goal |
+| Fresh Paint | Paint the most deck |
+| Gull Trouble | Bump for points, dodge the gull |
+| Own the Puck | The puck takes your colour; hold it longest in five minutes |
+| King of the Hill | Hold the ring |
+| Capture the Flag | Bring their flag home |
+| Wreckers | Break the other cars; they come back, you score |
+| Scrap | No coming back: last car running, with saws out of the walls |
+| Short Fuse | Pass the bomb |
+| Rust | Stay clean |
+| Live Wire | Charge up, then park on the light |
+
+- Own the Puck, King of the Hill, Wreckers, Scrap and Live Wire can be played solo or in teams
+- Mix: every game of the party is a different one
+- Pickups, including a magnet that pulls the puck and a shield that knocks it away
+- Long, box-shaped cars that steer from the front: the nose leads, and the tail whips round to hit things
+- Parties of 1 to 10 games that end on a leaderboard, run from the TV or from a phone
+- Eight drivers, paint, patterns, flags and items
+- A solo season of five cups
+- Music and sound, all generated in the browser
+
+Most testing uses simulated phones and controllers.
+
+## Code
+
+Plain JavaScript with no build step. `public/js/sim.js` is the physics and runs in Node as well as the browser, so `node test/sim.test.js` plays whole bot matches without a screen. Three.js r128 (MIT) is in `public/lib`.
