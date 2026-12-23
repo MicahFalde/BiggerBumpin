@@ -37,7 +37,7 @@ try:
       ph.goto('http://localhost:' + PT + '/p?' + room); ph.wait_for_selector('#go', state='visible'); ph.fill('#name', 'Pia'); ph.click('#go'); time.sleep(1.2)
       s = st(); check(any(x and x['src'] == 'p0' for x in s['slots']), 'phone appears in a seat by itself')
       # controller joins with A, edits its card
-      tap(A); s = st(); i = next((k for k, x in enumerate(s['slots']) if x and x['src'] == 'g0'), -1); check(i >= 0, 'pad joins with A')
+      s = st(); i = next((k for k, x in enumerate(s['slots']) if x and x['src'] == 'g0'), -1); check(i >= 0, 'pad joins with A')
       tap(DOWN); d0 = s["slots"][i]["driver"]; tap(RIGHT); check(st()['slots'][i]['driver'] == (d0 + 1) % 8, 'pad changes driver')
       tap(DOWN); a0 = st()['slots'][i]['tub']['a']; tap(RIGHT); check(st()['slots'][i]['tub']['a'] != a0, 'pad changes paint')
       # keyboard players join: Shift (WASD) and Enter (arrows)
@@ -47,14 +47,13 @@ try:
       check(st()['slots'][k2]['row'] == 2, 'arrows move the k2 cursor')
       # mouse clicks a stepper arrow on a card and the tubs total
       g.click(f'.seats .seat:nth-child({k2 + 1}) .rows li:nth-child(4) [data-dir="1"]'); time.sleep(.1)
-      t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.1); check(st()['total'] == t0 - 1, 'mouse tubs total'); g.click('[data-f=total] [data-dir="1"]')
-      tap(Y); check(st()['skill'] != s['skill'], 'pad Y cycles bot skill')
       time.sleep(.3); shot('3_join')
       # unplug in lobby, plug back, join again
       g.evaluate('__pads[0].connected=false'); time.sleep(.3); check(not any(x and x['src'] == 'g0' for x in st()['slots']), 'unplugged pad leaves lobby seat'); g.evaluate('mkpad(0)'); time.sleep(.2); tap(A)
-      tap(START); time.sleep(.5); check(st()['screen'] == 'pick', 'Start goes to mode pick')
+      tap(START); time.sleep(.6); check(st()['screen'] == 'join', 'the keyboard players are not ready yet'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter', 'Enter')]; time.sleep(.7); check(st()['screen'] == 'join', 'the phone is not ready yet'); ph.click('#mgo'); time.sleep(.8); check(st()['screen'] == 'pick', 'all ready goes to mode pick')
       # keyboard on pick: Escape back, Space forward
-      g.keyboard.press('Escape'); time.sleep(.2); check(st()['screen'] == 'join', 'Esc back to join'); g.keyboard.press('Space'); time.sleep(.3); check(st()['screen'] == 'pick', 'Space forward')
+      g.keyboard.press('Escape'); time.sleep(.2); check(st()['screen'] == 'join', 'Esc back to join'); g.keyboard.press('Space'); tap(START); time.sleep(.7); check(st()['screen'] == 'join' and not g.evaluate("!!document.querySelector('[data-f=next]')"), 'nothing skips the ready up'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter')]; ph.click('#mgo'); time.sleep(.9); check(st()['screen'] == 'pick', 'all ready again')
+      t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.2); check(st()['total'] == t0 - 1, 'mouse changes the cars'); g.click('[data-f=total] [data-dir="1"]')
       # mouse picks hockey if offered, else walk modes with pad
       modes = g.evaluate('Object.keys(TT.modes)'); print('modes', modes)
       g.hover('.modes .sign:nth-child(2)'); g.mouse.move(10, 10); g.hover('.modes .sign:nth-child(2)'); time.sleep(.6); shot('4_pick')

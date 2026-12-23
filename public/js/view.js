@@ -26,8 +26,8 @@
     v.cam = new T.PerspectiveCamera(38, 1, .5, 400);
     s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .75));
     const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1840);
-    Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 36, bottom: -32, // every deck and the scenery beside it, seen from the sun
-      near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
+    Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 42, bottom: -40, // every deck and the scenery beside it, seen from the sun
+      near: 2, far: 120 }); sun.shadow.bias = -.0006; s.add(sun);
     const sea = v.sea = new T.Mesh(new T.PlaneGeometry(420, 420, 70, 70), TT.mat(PAL.sea, { roughness: .35, flatShading: true })); sea.rotation.x = -Math.PI / 2; sea.position.y = -8; s.add(sea);
     v.arena = new T.Group(); v.fx = new T.Group(); v.actors = new T.Group(); s.add(v.arena, v.fx, v.actors);
 
@@ -86,7 +86,7 @@
     // For a fixed tilt the closest camera that keeps every point inside the frame has an exact answer, so nothing is guessed.
     const still = matchMedia('(prefers-reduced-motion: reduce)'), C2 = TT.CELL / 2;
     function outline(w) { // points that must stay in shot: the farthest deck in 16 directions, floor and car height
-      const F = w.arena.frame, at = []; if (F) for (const sx of [-1, 1]) for (const sz of [-1, 1]) at.push([sx * F.x, sz * F.z]);
+      const F = !(w.arena.plain && w.mode.openEdge) && w.arena.frame, at = []; if (F) for (const sx of [-1, 1]) for (const sz of [-1, 1]) at.push([sx * F.x, sz * F.z]);
       else {
         const best = Array(16).fill(-1e9); for (const c of w.cells.values()) if (c.state !== 'gone') for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = c.x * Math.cos(a) + c.z * Math.sin(a); if (q > best[k]) { best[k] = q; at[k] = [c.x + Math.sign(Math.round(Math.cos(a) * 9)) * C2, c.z + Math.sign(Math.round(Math.sin(a) * 9)) * C2]; } }
         for (const t of w.tubs) if (t.state === 'drive') at.push([t.x, t.z]);

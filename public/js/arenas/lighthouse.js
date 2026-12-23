@@ -35,7 +35,7 @@
     return out;
   }
   TT.arena({
-    id: 'lighthouse', name: 'Lighthouse Rock', size: 13, radius: RX, half: { x: RX, z: RZ },
+    id: 'lighthouse', old: true, name: 'Lighthouse Rock', size: 13, radius: RX, half: { x: RX, z: RZ },
     has: (x, z) => (x / RX) * (x / RX) + (z / RZ) * (z / RZ) < 1,
     walls: open => open ? cliffs() : cliffs().concat(rim()),
     goals: () => [{ x: -(RX - 1.1), z: 0, w: MOUTH * 2, axis: 'x' }, { x: RX - 1.1, z: 0, w: MOUTH * 2, axis: 'x' }],

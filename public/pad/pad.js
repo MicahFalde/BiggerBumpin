@@ -146,6 +146,7 @@
     const list = (l, cur, k) => { const d = el('div', 'words'); l.forEach(([id, name]) => { const b = act(name, k + ':' + id); b.setAttribute('aria-pressed', id === cur); d.append(b); }); kids.push(d); };
     $('mvote').hidden = !m.vote;
     if (m.at === 'vote') { kids.push(el('h2', 'mhead', 'Captain')); const d = el('div', 'words vote'); for (const [id, name] of m.names) { const b = act(name, 'vote:' + id); b.setAttribute('aria-pressed', id === m.mine); d.append(b); } kids.push(d); }
+    else if (m.at === 'lobby') { const d = el('div', 'crew'); for (const [name, ok] of m.crew) d.append(el('p', ok ? 'ok' : '', name)); kids.push(d); set(m.ready ? 'Ready' : 'Ready up', 'ready'); }
     else if (m.at === 'setup' && m.boss) {
       const nameOf = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1], pic = id => { const i = el('img'); i.src = '/maps/' + id + '.webp'; i.alt = ''; i.width = 400; i.height = 225; return i; }, open = p => () => { buzz(8); pane = p; box.scrollTop = 0; paintMenu(); };
       if (pane) {
@@ -167,7 +168,7 @@
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
     else if (m.at === 'paused') { say('Paused'); if (m.go) set('Resume', 'resume'); else say(m.by + ' can resume', 'mline'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
     else if (m.at === 'next') say("You're in the next game"); else say('Use the laptop');
-    $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
+    go.classList.toggle('yes', m.at === 'lobby' && m.ready); $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
   }
 
   function paintSeat() {

@@ -12,7 +12,7 @@
   }
   const hurt = (w, t, n, by) => { if (K.hurt(w, t, n)) gone(w, t, by); };
   TT.mode({
-    id: 'scrap', name: 'Scrap', home: 'sawmill', either: true, openEdge: false, hp: FULL, last: true, goal: 'Be the last car running', hurt,
+    id: 'scrap', name: 'Scrap', either: true, openEdge: false, hp: FULL, last: true, goal: 'Be the last car running', hurt,
     init(w) { w.m = { out: [], people: w.tubs.some(t => t.bot == null) }; for (const t of w.tubs) t.hp = FULL; },
     step(w, dt) {
       const m = w.m; if (TT.saws) TT.saws.wild(w, dt, Math.max(1.6, 6.5 - w.clock * .11));

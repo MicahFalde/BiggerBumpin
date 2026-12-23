@@ -24,6 +24,7 @@
       nx /= q; nz /= q; p.x += nx * (need - q); p.z += nz * (need - q); const hit = bounce(p, nx, nz, .88, s.vx || 0, s.vz || 0); if (hit > 3) w.emit('puck', { x: p.x, z: p.z, power: hit, by: -1 });
     }
     if (Math.abs(p.x) > R.GX + PR && Math.abs(p.x) < R.GX + R.D && Math.abs(p.z) < R.GOAL) return goal(w, p.x > 0 ? 0 : 1, p);
+    const under = w.floorAt(p.x, p.z); if (under) { p.vx += (under.gx || 0) * dt * .6; p.vz += (under.gz || 0) * dt * .6; } else if (Math.abs(p.x) < R.L - 1 && Math.abs(p.z) < R.W - 1) { p.dead = true; m.puck = null; m.hold = 1; w.emit('ballOut', { x: p.x, z: p.z }); return; } // down a pit
     // Frozen against the boards or lost: new face-off.
     if (Math.hypot(p.x - (m.sx || 0), p.z - (m.sz || 0)) > 1.6) { m.sx = p.x; m.sz = p.z; m.still = 0; } else if ((m.still += dt) > 5 && w.clock > 6) { p.dead = true; m.puck = null; m.hold = .8; }
     if (Math.abs(p.x) > R.L + 1 || Math.abs(p.z) > R.W + 1) { p.dead = true; m.puck = null; m.hold = .8; }
@@ -35,7 +36,7 @@
   }
   const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team]));
   TT.mode({
-    id: 'hockey', name: 'Hockey', teams: true, puck: true, openEdge: false, arenas: ['barge'], goal: 'Put the puck in their net', time: TIME, win: WIN,
+    id: 'hockey', name: 'Hockey', teams: true, puck: true, openEdge: false, rink: true, goal: 'Put the puck in their net', time: TIME, win: WIN,
     init(w) { w.m = { left: TIME, goals: [0, 0], touch: [-1, -1], at: [-99, -99], last: -1, hold: 0, still: 0, end: 0, extra: 0, sudden: false }; drop(w); },
     step(w, dt) {
       const m = w.m; if (m.end) { m.end -= dt; if (m.end <= 0) finish(w); return; }
@@ -44,7 +45,7 @@
       m.left = Math.max(0, m.left - dt); if (m.left === 0 && !m.sudden) { if (m.goals[0] !== m.goals[1]) finish(w); else { m.sudden = true; w.emit('sudden', {}); } }
     },
     hud: (w, t) => w.m.goals[t.team],
-    botGoal(w, t) { return w.arena.route(t, plan(w, t)); }
+    botGoal(w, t) { const o = plan(w, t); return w.arena.route ? w.arena.route(t, o) : o; }
   });
   function plan(w, t) {
       const p = w.m.puck, R = w.arena.rink, s = t.team ? -1 : 1, own = -s * R.GX; if (!p) return { x: own * .5, z: t.z * .5 };

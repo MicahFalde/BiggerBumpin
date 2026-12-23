@@ -60,16 +60,17 @@
   function lookFor(src, slot) {
     const saved = store.get('tt.look.' + src, null), l = unlocked('c');
     const d = saved || { driver: slot % DR.length, tub: { a: l[slot % l.length], b: l[(slot + 3) % l.length], p: slot % 2, f: 0 } };
-    return { driver: d.driver % DR.length, tub: fixLook(d.tub), own: typeof d.own === 'string' ? d.own.slice(0, 12) : '' };
+    return { driver: d.driver % DR.length, tub: fixLook(d.tub), own: typeof d.own === 'string' && !L.slots.some(s => s && s.own === d.own) ? d.own.slice(0, 12) : '' };
   }
   function freeSlot(want) { if (want != null && !L.slots[want]) return want; const phones = new Set(Object.keys(TT.net.seats).map(Number)); let i = L.slots.findIndex((s, k) => !s && !phones.has(k)); if (i < 0) i = L.slots.findIndex(s => !s); return i; }
   function join(src) {
     const i = freeSlot(); if (i < 0) { au('sfx', 'back'); return; }
     const k = src[0], lk = lookFor(src, i);
-    L.slots[i] = { src, kind: k, driver: lk.driver, tub: lk.tub, own: lk.own, name: lk.own || DR[lk.driver].name, row: READY };
+    L.slots[i] = { src, kind: k, driver: lk.driver, tub: lk.tub, own: lk.own, name: lk.own || DR[lk.driver].name, row: lk.own || k === 'k' ? READY : NAMED };
+    if (cur === 'join') nameList(L.slots[i]);
     L.total = Math.max(L.total, players()); au('sfx', 'join', { n: i }); if (k === 'g') TT.input.rumble(src, .4); if (cur === 'join') render(); else tellPhones(); return i;
   }
-  function leave(i) { const s = L.slots[i]; if (!s) return; if (s.kind === 'p') TT.net.release(+s.src.slice(1)); if (L.type === i) L.type = null; L.slots[i] = null; au('sfx', 'leave'); render(); }
+  function leave(i) { const s = L.slots[i]; if (!s) return; if (s.kind === 'p') TT.net.release(+s.src.slice(1)); if (L.type === i) L.type = null; L.slots[i] = null; au('sfx', 'leave'); render(); goOn(); }
   // ---------- the captain ----------
   // One person runs the menus: the first controller to sit down, or whoever was voted in. A keyboard player, then a phone, only when nobody has a controller.
   // The laptop's own mouse, Esc and Space always work.
@@ -91,7 +92,7 @@
   capEl.addEventListener('click', e => { if (e.target.closest('button')) callVote(); });
   function notYou() { au('sfx', 'back'); capEl.classList.remove('nudge'); void capEl.offsetWidth; capEl.classList.add('nudge'); }
   function callVote() {
-    if (!canVote()) return; const again = layer && layer.id === 'pause' ? layer : null; V = { at: {}, in: {}, left: 20, won: null, again }; humans().forEach(s => { V.at[s.src] = captain().src; });
+    if (!canVote()) return; const again = layer && layer.id === 'pause' ? layer : null; V = { at: {}, in: {}, left: 12, won: null, again }; humans().forEach(s => { V.at[s.src] = captain().src; });
     au('sfx', 'ok'); showVote();
   }
   function showVote() {
@@ -106,7 +107,7 @@
     else if (act === 'ok') { castVote(src, V.at[src] || h[0].src); return; } else if (act === 'back') { delete V.in[src]; au('sfx', 'back'); } else return;
     showVote();
   }
-  function castVote(src, to) { if (!V || V.won || !humans().some(s => s.src === to)) return; V.in[src] = to; V.at[src] = to; au('sfx', 'ok'); showVote(); if (humans().every(s => V.in[s.src])) V.left = Math.min(V.left, .7); }
+  function castVote(src, to) { if (!V || V.won || !humans().some(s => s.src === to)) return; V.in[src] = to; V.at[src] = to; au('sfx', 'ok'); showVote(); const h = humans(), n = h.filter(s => V.in[s.src] === to).length; if (n * 2 > h.length || h.every(s => V.in[s.src])) V.left = Math.min(V.left, .7); } // more than half for one person settles it: nobody has to wait for the rest
   function countVote() { // most votes wins; a tie leaves the captain as is, unless the captain is not in it
     const n = {}, h = humans(); for (const s of h) if (V.in[s.src]) n[V.in[s.src]] = (n[V.in[s.src]] || 0) + 1; const max = Math.max(0, ...Object.values(n)), top = h.filter(s => max && n[s.src] === max), c = captain();
     const won = !top.length || top.includes(c) ? c : top[Math.random() * top.length | 0]; if (!won) return endVote(null); L.cap = won.src; L.voted = true; V.won = won; V.left = 1.9; au('sfx', 'join', { n: L.slots.indexOf(won) }); showVote();
@@ -115,20 +116,40 @@
 
   // A controller nobody has seen yet presses A anywhere but the sign-up screen: it gets a seat, and in a match a bot's car.
   function lateJoin(src) {
-    if (M && M.kind === 'season' && (cur === 'play' || cur === 'results')) return false; const i = join(src); if (i == null) return true; const j = cur === 'play' ? sitIn(i) : -1, k = j >= 0 ? j : i, s = L.slots[k];
-    const el = document.createElement('div'); el.className = 'hello'; el.innerHTML = chip(k, s.name); document.body.append(el); setTimeout(() => el.remove(), 2400); return true;
+    if (M && M.kind === 'season' && (cur === 'play' || cur === 'results')) return false; const i = join(src); if (i == null) return true; const j = cur === 'play' ? sitIn(i) : -1, k = j >= 0 ? j : i; hello(L.slots[k]); return true;
   }
+  function hello(s) { const el = document.createElement('div'); el.className = 'hello'; el.innerHTML = chip(L.slots.indexOf(s), s.name); document.body.append(el); setTimeout(() => el.remove(), 2400); }
   // Names: every card has its own letters, so several people can type at once.
   const ABC = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ' ', '<', '!'], KC = 6; // < deletes, ! is Done and two wide
-  const saveLook = s => store.set('tt.look.' + s.src, { driver: s.driver, tub: s.tub, own: s.own || '' });
-  function typeOn(i) { const s = L.slots[i]; if (!s || s.kind === 'p') return; s.ready = false; s.type = { at: 0 }; s.own = s.own || ''; au('sfx', 'move'); render(); }
-  function typeOff(s) { s.own = (s.own || '').trim(); s.name = s.own || DR[s.driver].name; s.type = null; s.row = READY; saveLook(s); if (L.type != null && L.slots[L.type] === s) L.type = null; au('sfx', 'ok'); render(); }
+  const saveLook = s => { const l = { driver: s.driver, tub: s.tub, own: s.own || '' }; store.set('tt.look.' + s.src, l); if (s.own) store.set('tt.who.' + s.own.toLowerCase(), l); };
+  // Names used before are picked from a list, on any controller, and bring their car along. Newest first; the last line types a new one.
+  const known = () => { const l = store.get('tt.names', []); return Array.isArray(l) ? l.filter(n => typeof n === 'string' && n) : []; };
+  const remember = n => { if (n) store.set('tt.names', [n, ...known().filter(q => q.toLowerCase() !== n.toLowerCase())].slice(0, 8)); };
+  function nameList(s) { const taken = L.slots.filter(q => q && q !== s).map(q => (q.name || '').toLowerCase()), list = known().filter(n => !taken.includes(n.toLowerCase())); if (!list.length) return false; s.type = { list, at: Math.max(0, list.indexOf(s.own)) }; return true; }
+  // A name just taken leaves everyone else's open list.
+  function relist(s) {
+    for (const q of L.slots) {
+      if (!q || !q.type || !q.type.list) continue; if (q !== s && q.own && q.own === s.own) { q.own = ''; q.name = DR[q.driver].name; }
+      const n = q.type.list[q.type.at]; if (!nameList(q)) { q.type = null; continue; }
+      if (n == null) q.type.at = q.type.list.length; else if (q.type.list.includes(n)) q.type.at = q.type.list.indexOf(n);
+    }
+  }
+  function pickName(s) {
+    const n = s.type.list[s.type.at]; if (n == null) { s.own = ''; s.type = { at: 0 }; if (s.src[0] === 'k') L.type = L.slots.indexOf(s); au('sfx', 'move'); return render(); }
+    const l = store.get('tt.who.' + n.toLowerCase(), null); if (l && l.tub) { s.driver = (l.driver | 0) % DR.length; s.tub = fixLook(l.tub); } s.own = n; typeOff(s);
+  }
+  function typeOn(i) { const s = L.slots[i]; if (!s || s.kind === 'p') return; s.ready = false; if (!nameList(s)) { s.type = { at: 0 }; s.own = s.own || ''; } au('sfx', 'move'); render(); }
+  function typeOff(s) { s.own = (s.own || '').trim(); s.name = s.own || DR[s.driver].name; s.type = null; s.row = READY; saveLook(s); remember(s.own); relist(s); if (L.type != null && L.slots[L.type] === s) L.type = null; au('sfx', 'ok'); render(); }
   function letter(s, ch) {
     if (ch === '!') return typeOff(s);
     if (ch === '<') s.own = s.own.slice(0, -1); else if (s.own.length < 12 && !(ch === ' ' && (!s.own || s.own.endsWith(' ')))) s.own += !s.own || s.own.endsWith(' ') ? ch : ch.toLowerCase();
     au('sfx', 'move'); render();
   }
   function typeNav(s, act) {
+    if (s.type.list) {
+      const q = s.type, m = q.list.length + 1; if (act === 'ok') return pickName(s); if (act === 'back' || act === 'start') return typeOff(s);
+      if (act === 'up') q.at = (q.at + m - 1) % m; else if (act === 'down') q.at = (q.at + 1) % m; else return; au('sfx', 'move'); return render();
+    }
     const k = s.type, n = ABC.length - 1; let c = k.at % KC, r = Math.floor(k.at / KC);
     if (act === 'ok') return letter(s, ABC[k.at]); if (act === 'start') return typeOff(s);
     if (act === 'back' || act === 'x') { if (act === 'back' && !s.own) return typeOff(s); return letter(s, '<'); }
@@ -136,15 +157,17 @@
     else if (act === 'up') k.at = Math.min(n, ((r + 4) % 5) * KC + c); else if (act === 'down') k.at = Math.min(n, ((r + 1) % 5) * KC + c); else return;
     au('sfx', 'move'); render();
   }
-  // Everyone at a controller or keyboard ready, and no controller still waiting for a seat: on to the games.
+  // Everyone readies up, phones too, and nothing goes on before that. A connected controller nobody sat down with holds it as well, until the captain presses A once more.
+  const allReady = () => players() > 0 && L.slots.every(q => !q || q.ready || (q.off && party())), spare = () => pads().filter(p => slotOf(p.src) < 0).length;
   function setReady(s) {
-    if (s.ready) return isCap(s.src) ? ACT.next() : undefined; s.ready = true; s.row = READY; au('sfx', 'ok'); render();
-    if (L.slots.every(q => !q || q.kind === 'p' || q.ready) && pads().every(p => slotOf(p.src) >= 0)) setTimeout(() => { if (cur === 'join' && L.slots.every(q => !q || q.kind === 'p' || q.ready)) ACT.next(); }, 450);
+    if (s.ready) return isCap(s.src) && allReady() ? ACT.next() : undefined; s.ready = true; s.row = READY; au('sfx', 'ok'); render();
+    goOn();
   }
+  const goOn = () => setTimeout(() => { if (cur === 'join' && !layer && allReady() && !spare()) ACT.next(); }, 450);
   function seatPhone(m) {
     const src = 'p' + m.seat; let i = slotOf(src);
     if (i < 0) { i = freeSlot(m.seat); if (i < 0) return; L.slots[i] = { src, kind: 'p' }; au('sfx', 'join', { n: i }); L.total = Math.max(L.total, players()); }
-    const s = L.slots[i], d = (m.driver | 0) % DR.length; Object.assign(s, { name: m.name || DR[d].name, driver: d, tub: m.tub || { a: i % COLORS.length, b: 6, p: 0, f: 0 }, off: m.on === false });
+    const s = L.slots[i], d = (m.driver | 0) % DR.length; Object.assign(s, { name: m.name || DR[d].name, driver: d, tub: m.tub || { a: i % COLORS.length, b: 6, p: 0, f: 0 }, off: m.on === false }); if (m.name && !DR.some(q => q.name === m.name)) remember(m.name.slice(0, 12));
     const j = sitIn(i); TT.net.toPad(m.seat, { t: 'state', s: inMatch() && j >= 0 ? 'play' : 'lobby', color: seatCol(j >= 0 ? j : i), score: 0, place: 0 });
     delete sent[m.seat]; tellPhones();
   }
@@ -375,9 +398,9 @@
     const list = stops(); if (!list.length) return;
     if (!focusEl || !list.includes(focusEl)) { setFocus(list[0]); return; }
     const r = focusEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let best = null, bs = 1e9;
+    let best = null, bs = 1e9; const pane = dir === 'up' || dir === 'down' ? focusEl.closest('.pane') : null; // up and down stay in their own panel, left and right cross over
     for (const el of list) {
-      if (el === focusEl) continue; const q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
+      if (el === focusEl || pane && !pane.contains(el)) continue; const q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
       const along = dir === 'right' ? q.left - r.right + 1 : dir === 'left' ? r.left - q.right + 1 : dir === 'down' ? q.top - r.bottom + 1 : r.top - q.bottom + 1;
       const dAlong = dir === 'right' ? x - cx : dir === 'left' ? cx - x : dir === 'down' ? y - cy : cy - y;
       if (dAlong <= 4 || along < -(dir === 'left' || dir === 'right' ? Math.min(r.width, q.width) : Math.min(r.height, q.height)) / 2) continue;
@@ -388,6 +411,7 @@
     // Coming into a row of choices lands on the one already chosen, so passing through never changes it.
     const row = best && best.closest('.row, .modes, .arenas'), sel = row && row !== focusEl.closest('.row, .modes, .arenas') && row.querySelector('.sel'); if (sel && list.includes(sel)) best = sel;
     // Left and right change a stepper's value, so on the bottom row Down walks along it instead: every control there is reachable without changing anything.
+    const opts = focusEl.closest('.opts'); if (!best && dir === 'up' && opts) best = ui.querySelector('.arenas .sel') || ui.querySelector('.modes .sel');
     const end = !best && dir === 'down' && focusEl.closest('.end'); if (end) { const q = list.filter(e => end.contains(e)); best = q[(q.indexOf(focusEl) + 1) % q.length]; }
     if (best) setFocus(best);
   }
@@ -404,10 +428,13 @@
     au('start'); if (src !== 'kb') lastSrc = src;
     // Players are still hammering boost and item when a match ends: the results stay put until they have been seen.
     if ((cur === 'results' || cur === 'board') && src !== 'kb' && (act === 'back' || performance.now() < calm)) return;
+    // A spare controller pressing A while somebody's controller is missing carries on for them.
+    if (act === 'ok' && src[0] === 'g' && slotOf(src) < 0) { const lost = L.slots.filter(s => s && s.kind === 'g' && !padOn(+s.src.slice(1))), s = lost.find(q => layer && layer.id === 'unplug' && q.src === 'g' + layer.pad) || lost[0]; if (s) { TT.input.take(src, s.src); if (cur !== 'title') { au('sfx', 'join', { n: L.slots.indexOf(s) }); if (cur === 'join') render(); else hello(s); return; } src = s.src; } }
     if (V) return voteNav(src, act);
     if (act === 'view') { if (slotOf(src) >= 0) callVote(); return; }
     if (cur === 'join' && !layer && SCR.join.nav(src, act)) return;
     if (src[0] === 'g' && act === 'ok' && ['pick', 'play', 'results', 'board'].includes(cur) && slotOf(src) < 0 && !(M && M.opts.seats.some(x => x.src === src)) && !(layer && layer.id === 'unplug') && lateJoin(src)) return;
+    if (cur === 'play' && act === 'ok' && src[0] === 'g' && slotOf(src) >= 0 && inMatch() && M.kind === 'party' && !M.opts.seats.some(x => x.src === src || x.lost === src)) { const k = sitIn(slotOf(src)); if (k >= 0) { hello(L.slots[k]); return; } } // signed up, but the match began without them
     if (cur === 'play' && !layer) { if (act === 'start' || (src === 'kb' && act === 'back')) pause(src); return; }
     if (cur === 'play' && layer && act === 'start' && (src === pausedBy || mayRun(src))) { if (layer.back) layer.back(); return; }
     if (!mayRun(src) && src === pausedBy && layer && layer.id === 'pause' && (act === 'ok' || act === 'back')) return layer.back(); // whoever paused may carry on, and nothing more
@@ -420,6 +447,7 @@
     if (act === 'tab' || act === 'untab') { const l = stops(), i = l.indexOf(f); if (l.length) setFocus(l[(i + (act === 'tab' ? 1 : -1) + l.length) % l.length]); return; }
     if (act === 'ok' && cur === 'pick' && !layer && f && f.classList.contains('sel')) return setFocus(f.dataset.act === 'mode' && ui.querySelector('.arenas .sel') || ui.querySelector('[data-f="play"]')); // OK on what is already chosen moves on
     if (act === 'ok') { if (!f) return restoreFocus(); if (cur === 'title' && f.dataset.act === 'party' && src[0] === 'g') { activate(f, src); if (slotOf(src) < 0) join(src); return; } return activate(f, src); }
+    if (act === 'back' && src !== 'kb' && cur === 'pick' && !layer && f && f.closest('.opts') && f.dataset.act !== 'back') { au('sfx', 'back'); return setFocus(ui.querySelector('.arenas .sel') || ui.querySelector('.modes .sel')); } // B steps back out of the options first
     if (act === 'back') return back();
     if (act === 'start') { const p = root().querySelector('[data-primary]'); if (p && !p.disabled) activate(p, src); }
     if (act === 'x' && SCR[cur] && SCR[cur].x) SCR[cur].x(src);
@@ -431,7 +459,7 @@
     Escape: ['kb', 'back'], Space: ['kb', 'start'], Tab: ['kb', 'tab'] };
   // A name opened by mouse or by a keyboard player is typed on the real keys.
   function typed(e) {
-    const s = cur === 'join' && !layer && L.type != null ? L.slots[L.type] : null; if (!s || !s.type || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const s = cur === 'join' && !layer && L.type != null ? L.slots[L.type] : null; if (s && s.type && s.type.list && e.code === 'Escape') { typeOff(s); e.preventDefault(); return true; } if (!s || !s.type || s.type.list || e.ctrlKey || e.metaKey || e.altKey) return false;
     if (/^Key[A-Z]$/.test(e.code) && /^[a-z]$/i.test(e.key)) letter(s, e.key.toUpperCase()); else if (e.code === 'Space') letter(s, ' '); else if (e.code === 'Backspace') letter(s, '<'); else if (/Enter|Escape/.test(e.code)) { if (!e.repeat) typeOff(s); } else return /^Shift/.test(e.code);
     e.preventDefault(); return true;
   }
@@ -510,18 +538,18 @@
           const v = r === 'driver' ? esc(DR[s.driver].name) : r === 'a' || r === 'b' ? `<i class="sw" style="background:${COLORS[s.tub[r]]}"></i>` : esc(r === 'p' ? PATTERNS[s.tub.p] : FLAGS[s.tub.f]);
           return `<li class="${k === s.row ? 'on' : ''}" data-lr="seat" data-slot="${i}" data-row="${k}"><button type="button" tabindex="-1" data-dir="-1" aria-label="previous">${ARW(-1)}</button><span>${v}</span><button type="button" tabindex="-1" data-dir="1" aria-label="next">${ARW(1)}</button></li>`;
         }).join('')}</ul>`;
-        const head = `<header><b class="num">${i + 1}</b>${s === captain() ? CROWN : ''}<span class="nm">${s.type ? esc(s.own) + '<i class="caret"></i>' : esc(s.name)}</span>${GLYPH[s.kind]}<button type="button" tabindex="-1" class="out" data-act="kick" data-slot="${i}" aria-label="Remove ${esc(s.name)}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></header>`;
+        const head = `<header><b class="num">${i + 1}</b>${s === captain() ? CROWN : ''}<span class="nm">${s.type && !s.type.list ? esc(s.own) + '<i class="caret"></i>' : esc(s.name)}</span>${GLYPH[s.kind]}<button type="button" tabindex="-1" class="out" data-act="kick" data-slot="${i}" aria-label="Remove ${esc(s.name)}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></header>`;
+        if (s.type && s.type.list) return `<div class="seat typing" ${st}>${head}<div class="who">${[...s.type.list, null].map((n, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="who" data-slot="${i}" data-k="${k}">${n == null ? 'New name' : esc(n)}</button>`).join('')}</div></div>`;
         if (s.type) return `<div class="seat typing" ${st}>${head}<div class="abc">${ABC.map((c, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="letter" data-slot="${i}" data-k="${k}" ${c === ' ' ? 'aria-label="space"' : c === '<' ? 'aria-label="delete"' : ''}>${c === ' ' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M4 10v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '<' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M9 5h11v14H9L3 12zM12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '!' ? 'Done' : c}</button>`).join('')}</div></div>`;
         return `<div class="seat ${s.kind} ${s.off ? 'off' : ''}" ${st}>${head}
-          ${pv('seat' + i, s.driver, s.tub)}${rows}${s.kind === 'p' ? '' : `<div class="two"><button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">Name</button><button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">Ready</button></div>`}</div>`;
+          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
       }).join('');
-      const g = pads().length > 0, key = k => (g ? `<kbd class="pad">${k}</kbd>` : '');
+      const wait = L.slots.filter(s => s && !s.ready), sp = spare();
       return `${BUNT()}<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
           ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}<p class="press">${GLYPH.g}<kbd class="pad">A</kbd></p></section>
         <section class="seats">${cards}</section>
         <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}
-          ${step('total', 'total', key('X') + 'Cars', Math.min(8, L.total))}${step('skill', 'skill', key('Y') + 'Bots', SKILL[L.skill], bots ? '' : 'dim')}
-          ${btn('next', 'next', (g ? MENU : '') + 'Next', { cls: 'go', attrs: `data-first data-primary ${p ? '' : 'disabled'}` })}</footer>`;
+          ${allReady() && sp ? btn('next', 'next', `<kbd class="pad">A</kbd>Go`, { cls: 'go', attrs: 'data-first data-primary' }) : wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
     },
     nav(src, act) {
       if (src === 'kb') return false;
@@ -533,22 +561,19 @@
       else if (act === 'left' || act === 'right') { if (low) to(s.row === NAMED ? READY : NAMED); else changeRow(s, s.row, act === 'left' ? -1 : 1); }
       else if (act === 'ok') { if (s.row === READY) setReady(s); else if (s.row === NAMED) { if (src[0] === 'k') L.type = i; typeOn(i); } else to(READY); }
       else if (act === 'back') { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else leave(i); }
-      else if (act === 'start') { if (isCap(src)) ACT.next(); else if (!s.ready) setReady(s); }
-      else if ((act === 'x' || act === 'y') && !isCap(src)) notYou();
-      else if (act === 'x') LR.total(null, 1);
-      else if (act === 'y') LR.skill(null, 1);
+      else if (act === 'start') { setReady(s); }
       return true;
-    },
-    x: () => LR.total(null, 1), y: () => LR.skill(null, 1)
+    }
   };
   ACT.back = () => back();
   ACT.kick = el => leave(+el.dataset.slot);
   ACT.type = el => { const i = +el.dataset.slot; if (L.type != null && L.type !== i && L.slots[L.type] && L.slots[L.type].type) typeOff(L.slots[L.type]); L.type = i; typeOn(i); };
+  ACT.who = el => { const i = +el.dataset.slot, s = L.slots[i]; if (s && s.type && s.type.list) { s.type.at = +el.dataset.k; if (s.type.at === s.type.list.length) L.type = i; pickName(s); } };
   ACT.letter = el => { const s = L.slots[+el.dataset.slot]; if (s && s.type) { s.type.at = +el.dataset.k; letter(s, ABC[s.type.at]); } };
   ACT.ready = el => { const s = L.slots[+el.dataset.slot]; if (s) setReady(s); };
   ACT.net = el => { L.net = +el.dataset.i; render(); };
-  ACT.next = () => { if (!players()) { au('sfx', 'back'); return; } go('pick'); };
-  LR.total = (el, d) => { const min = Math.max(2, players()), full = L.total >= 8; L.total = Math.max(min, Math.min(8, (L.total > 8 ? 8 : L.total) + d)); if (!el && d > 0 && full) L.total = min; /* X goes round */ store.set('tt.total', L.total); render(); };
+  ACT.next = () => { if (!allReady()) { au('sfx', 'back'); return; } go('pick'); };
+  LR.total = (el, d) => { const min = Math.max(2, players()); L.total = Math.max(min, Math.min(8, (L.total > 8 ? 8 : L.total) + d)); store.set('tt.total', L.total); render(); if (cur === 'pick') preview(); };
   LR.skill = (el, d) => { L.skill = (L.skill + d + 3) % 3; store.set('tt.skill', L.skill); render(); };
   LR.seat = (el, d) => { const s = L.slots[+el.dataset.slot]; if (!s || s.kind === 'p') return; s.row = +el.dataset.row; changeRow(s, s.row, d); };
 
@@ -564,7 +589,7 @@
         <section class="board">
           <div class="pane"><h3 class="big">Game</h3><div class="modes">${[{ id: 'mix', name: 'Mix' }, ...modeList()].map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === on ? 'sel' : '', attrs: `data-id="${x.id}" ${x.id === on ? 'data-first' : ''}` })).join('')}</div></div>
           <div class="pane maps"><h3 class="big">Map</h3><div class="arenas">${ar.map(a => btn('a-' + a.id, 'arena', `<img src="maps/${a.id}.webp" alt="" width="400" height="225"><span>${esc(a.name)}</span>`, { cls: !mix && a.id === pick.arena ? 'sel' : '', attrs: `data-id="${a.id}"${mix ? ' disabled' : ''}` })).join('')}</div></div>
-          <div class="row end">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
+          <div class="pane opts end">${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('back', 'back', 'Back')}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
         </section>`;
     }
   };
@@ -586,9 +611,13 @@
   function unplugged(s) {
     G.paused = true; TT.talk.stop(); au('sfx', 'back'); const n = +s.src.slice(1);
     openLayer({ id: 'unplug', cls: 'pause', pad: n, back: resume, html: () => `<h2 class="big">${chip(s.slot, s.name)}</h2><p class="lost">${GLYPH.g}<span>Controller unplugged</span></p><div class="col">${btn('resume', 'resume', 'Bot drives', { attrs: 'data-first data-primary' })}${btn('quit', 'quit', 'Quit')}</div>` });
-    s.src = null; M.unplugged = { slot: s.slot, pad: n, seat: s };
+    s.lost = s.src; s.src = null;
   }
-  TT.input.onPad(e => { if (e.on && M && M.unplugged && 'g' + M.unplugged.pad === e.src && !M.unplugged.seat.src) { M.unplugged.seat.src = e.src; M.unplugged = null; if (layer && layer.id === 'unplug') resume(); } });
+  TT.input.onPad(e => { // back again: the same seat, and if two dropped out the other one is asked for next
+    if (cur === 'join') return render(); const s = e.on && M && M.opts.seats.find(q => q.lost === e.src && !q.src); if (!s) return;
+    s.src = s.lost; s.lost = null; if (layer && layer.id === 'unplug' && 'g' + layer.pad === e.src) resume();
+  });
+  TT.input.owns(src => slotOf(src) >= 0 || !!(M && M.opts.seats.some(s => s.src === src || s.lost === src)));
   ACT.resume = () => resume();
   ACT.restart = () => { closeLayer(); if (M) { const o = M.opts, k = M.kind; if (k === 'season' && SEASON.run()) run('season', SEASON.match()); else run(k, Object.assign({}, o, { seats: o.seats.map(s => Object.assign({}, s)) })); } };
   ACT.quit = () => { closeLayer(); G.paused = false; const k = M && M.kind; if (k === 'party' && party() && P.i) return ACT.finish(); M = null; P = null; keep(); startBg(); go(k === 'season' ? 'season' : 'title'); };
@@ -700,8 +729,8 @@
   TT.net.on('seats', () => { if (first) { first = false; if (!party()) { dropPhones(); return; } } L.slots.forEach(s => { if (s && s.kind === 'p' && !TT.net.seats[+s.src.slice(1)]) s.off = true; }); for (const k in TT.net.seats) seatPhone(Object.assign({ seat: +k }, TT.net.seats[k])); if (cur === 'join') render(); else if (cur === 'title' && L.slots.some(s => s && s.kind === 'p' && !s.off)) go('join'); });
   for (const t of ['joined', 'look', 'back']) TT.net.on(t, m => { seatPhone(m); if (cur === 'join') render(); else if (cur === 'title') go('join'); });
   TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i < 0) return; const s = L.slots[i]; s.off = true; if (cur === 'join') render(); tellPhones();
-    setTimeout(() => { if (L.slots[i] === s && s.off && !party()) { L.slots[i] = null; TT.net.release(m.seat); if (cur === 'join') render(); } }, 8000); }); // gone for good before a party starts: the seat is free again
-  TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (cur === 'join') render(); tellPhones(); } });
+    setTimeout(() => { if (L.slots[i] === s && s.off && !party()) { L.slots[i] = null; TT.net.release(m.seat); if (cur === 'join') { render(); goOn(); } } }, 8000); }); // gone for good before a party starts: the seat is free again
+  TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (cur === 'join') { render(); goOn(); } tellPhones(); } });
   // Phones steer cars with the stick and buttons, and steer the menus only through plain named buttons on their own menu
   // screen, and only the captain's phone has them; anyone may pause, and whoever paused may resume.
   const sent = {}; let tellT = 0;
@@ -714,6 +743,7 @@
     if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of });
     if (cur === 'board') { const e = standings().find(x => x.slot === i); return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'board', place: e ? e.place + 1 : 0, pts: e ? e.pts : 0 }); }
     if (!inSetup()) return Object.assign(base, { at: 'away' });
+    if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
     return Object.assign(base, { at: 'setup', mode: pick.mix ? 'mix' : pick.mode, arena: pick.arena, modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names(arenasFor(TT.modes[pick.mode])), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
   }
@@ -728,6 +758,7 @@
     if (a === 'pause') { if (cur === 'play' && !layer && inMatch() && M.opts.seats.some(x => x.src === 'p' + m.seat)) pause('p' + m.seat); return; }
     if (a === 'callvote') return callVote(); if (a === 'vote') { if (V) castVote('p' + m.seat, v); return; } if (V) return;
     if (a === 'resume') { if (cur === 'play' && layer && layer.back && mayResume('p' + m.seat)) layer.back(); return; }
+    if (a === 'ready') { const s = L.slots[i]; if (cur === 'join' && !layer) { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else setReady(s); } return; }
     if (i !== lead()) return;
     if (a === 'quit') { if (cur === 'play' && layer) ACT.quit(); return; }
     if (inSetup()) {
@@ -750,7 +781,7 @@
     if (cur === 'play' && !G.paused) { tickHud(dt); if (M && M.kind !== 'bg') TT.talk.step(dt, G.w); }
     if (V) { V.left -= dt; if (V.left <= 0) V.won ? endVote() : countVote(); }
     if (cur === 'join' && !V) { // a controller that vanished in the lobby gives its seat back
-      L.slots.forEach((s, i) => { if (s && s.kind === 'g' && !padOn(+s.src.slice(1))) { L.slots[i] = null; render(); } });
+      L.slots.forEach((s, i) => { if (s && s.kind === 'g' && !padOn(+s.src.slice(1))) { L.slots[i] = null; render(); goOn(); } });
     }
   })(last);
 

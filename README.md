@@ -22,6 +22,8 @@ On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scannin
 
 On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow keys.
 
+Pick a car and a name, then Ready up. The party goes on once everyone is ready, and the captain picks the game, map, cars and bots.
+
 ## What works
 
 Eighteen games on seven maps:

@@ -24,10 +24,11 @@ try:
     see=lambda f: f.evaluate("[document.body.dataset.s, document.getElementById('mgo').textContent, document.getElementById('mbody').innerText.replace(/\\n+/g,' | ')]")
     wait(lambda: st()['screen']=='join','TV shows the lobby once a phone joins'); wait(lambda: see(A)[0]=='menu','lead phone gets the menu'); h.screenshot(path=SH+'2_lobby.png')
     fits=lambda f:f.evaluate("(()=>{const b=document.getElementById('mbody');return b.scrollHeight<=b.clientHeight+1})()")
+    ck(see(A)[1]=='Ready up' and 'Ben' in see(A)[2],'phones show Ready up and who is in '+str(see(A))); B.click('#mgo'); A.click('#mgo'); wait(lambda: see(A)[1]=='Ready','a phone shows it is ready'); time.sleep(.7); ck(st()['screen']=='join','two of three ready: still waiting'); A.screenshot(path=SH+'2_ready_phone.png'); B.screenshot(path=SH+'2_ready_wide.png'); h.screenshot(path=SH+'2_ready.png'); B.click('#mgo'); wait(lambda: see(B)[1]=='Ready up','and can take it back'); C.click('#mgo'); time.sleep(.7); ck(st()['screen']=='join','so it still waits'); B.click('#mgo'); wait(lambda: st()['screen']=='pick','everyone ready: on to the games'); A.wait_for_selector('.pgame')
     ck(fits(A),'phone menu fits upright'); A.set_viewport_size({'width':844,'height':340}); time.sleep(.2); ck(fits(A),'phone menu fits sideways'); A.set_viewport_size({'width':390,'height':664})
     ck(see(B)[1]=='' and 'Ana' in see(B)[2],'other phones see who starts: '+str(see(B)))
     A.click('.pgame'); A.click('text=Pearl Rush'); wait(lambda: st()['pick']['mode']=='pearls' and st()['screen']=='pick','phone picks the mode')
-    A.click('.pmap'); A.click('text=Fish Market'); wait(lambda: st()['pick']['arena']=='market','phone picks the arena')
+    A.click('.pmap'); A.click('text=Pinball'); wait(lambda: st()['pick']['arena']=='pinball','phone picks the arena')
     g=st()['games']; 
     while st()['games']>2:
       n=st()['games']; A.click('[aria-label="less Games"]'); t0=time.time()

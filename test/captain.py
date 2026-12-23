@@ -20,12 +20,12 @@ try:
     for nm in ('Pia','Quin'):
       c=b.new_context(viewport={'width':390,'height':664},has_touch=True,is_mobile=True); a=c.new_page(); a.on('pageerror',lambda e:errs.append(str(e))); a.goto(url); a.wait_for_selector('#go',state='visible'); a.fill('#name',nm); a.click('#go'); time.sleep(.6); ph.append(a)
     boss=lambda a:a.evaluate("!!document.querySelector('.pgame')"); cap=lambda:g.evaluate("(document.querySelector('#cap .chip span')||{}).textContent")
-    ck(cap()=='Pia' and boss(ph[0]) and not boss(ph[1]),'phones only: the first phone runs things')
-    tap(5,A); time.sleep(.4); n5=dict(who())['g1']; ck(cap()==n5 and not boss(ph[0]),'a controller joins and becomes captain, the phone loses the menu '+str(cap())); tap(2,A); time.sleep(.3); ck(cap()==n5,'the next controller does not take over')
-    ph[0].evaluate("TT.pad&&0"); g.screenshot(path=SH+'cap_join.png'); tap(5,MENU); time.sleep(.6); ck(st()['screen']=='pick','captain goes on'); g.screenshot(path=SH+'cap_pick.png'); ph[1].screenshot(path=SH+'cap_phone.png')
+    ck(cap()=='Pia','phones only: the first phone runs things')
+    tap(5,A); time.sleep(.4); n5=dict(who())['g1']; ck(cap()==n5,'a controller joins and becomes captain '+str(cap())); tap(2,A); time.sleep(.3); ck(cap()==n5,'the next controller does not take over')
+    ph[0].evaluate("TT.pad&&0"); g.screenshot(path=SH+'cap_join.png'); tap(5,MENU); tap(2,MENU); [a.click('#mgo') for a in ph]; time.sleep(1); ck(st()['screen']=='join','a controller nobody picked up yet holds it'); g.screenshot(path=SH+'cap_go.png'); tap(5,A); time.sleep(.4); ck(st()['screen']=='pick' and not boss(ph[0]),'all ready goes on, and the phones do not run it'); g.screenshot(path=SH+'cap_pick.png'); ph[1].screenshot(path=SH+'cap_phone.png')
     # a vote: called by a phone, won by the other controller
     ph[1].click('#mvote'); time.sleep(.4); ck(st()['layer']=='vote','a phone can call a vote'); w=dict(who()); n2=w['g0']
-    ph[0].screenshot(path=SH+'vote_phone.png'); ph[0].click(f'#mbody button:has-text("{n2}")'); ph[1].click(f'#mbody button:has-text("{n2}")'); time.sleep(.2); tap(5,RIGHT); time.sleep(.1); g.screenshot(path=SH+'vote.png'); tap(5,A)
+    ph[0].screenshot(path=SH+'vote_phone.png'); ph[0].click(f'#mbody button:has-text("{n2}")'); ph[1].click(f'#mbody button:has-text("{n2}")'); time.sleep(.3); g.screenshot(path=SH+'vote.png')  # the old captain never votes: three of four are enough
     for _ in range(4):
       if g.evaluate("s=>{const c=[...document.querySelectorAll('.cand')].find(c=>c.querySelector('.nm').textContent===s);return !!c&&[...c.querySelectorAll('.votes b')].some(b=>!b.classList.contains('in'))}",n2): break
       tap(2,RIGHT)

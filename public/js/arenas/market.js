@@ -15,7 +15,7 @@
   }
   function hopper(w, c) { const b = BELTS[c.belt]; c.x = b.v > 0 ? b.x0 + 1.2 : b.x1 - 1.2; c.z = (b.z0 + b.z1) / 2; c.vx = b.v * .5; c.vz = 0; c.y = 0; c.vy = 0; c.state = 'ride'; c.spin = (w.rnd() - .5) * .3; }
   TT.arena({
-    id: 'market', name: 'Fish Market', size: 12, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ },
+    id: 'market', old: true, name: 'Fish Market', size: 12, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ },
     has: (x, z) => Math.abs(x) < HX && Math.abs(z) < HZ,
     walls(open) {
       // Two ice tables on the middle walk stay put in every mode.

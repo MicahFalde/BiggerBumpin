@@ -5,7 +5,7 @@
   const credit = (w, t, by) => { if (by == null || by < 0) by = w.t - t.lastHitT < 3 ? t.lastHit : -1; if (by < 0 || by === t.id || w.tubs[by].team === t.team) return -1; w.tubs[by].score++; if (w.m.goals) w.m.goals[w.tubs[by].team]++; return by; };
   function hurt(w, t, n, by) { if (K.hurt(w, t, n)) { t.state = 'wait'; t.wait = 2.4; w.emit('wreck', { id: t.id, by: credit(w, t, by), x: t.x, z: t.z }); } }
   TT.mode({
-    id: 'wreck', name: 'Wreckers', home: 'sawmill', either: true, openEdge: false, hp: FULL, goal: 'Break the other cars', time: TIME, hurt,
+    id: 'wreck', name: 'Wreckers', either: true, openEdge: false, hp: FULL, goal: 'Break the other cars', time: TIME, hurt,
     init(w) { w.m = {}; if (w.mode.teams) w.m.goals = [0, 0]; for (const t of w.tubs) t.hp = FULL; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; for (const t of w.tubs) if (t.state === 'drive' && t.hp <= 0) t.hp = FULL;

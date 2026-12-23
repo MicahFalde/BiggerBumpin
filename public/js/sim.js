@@ -8,12 +8,12 @@
   TT.item = d => (TT.items[d.id] = d);
 
   // An arena may limit itself with only:[mode ids]; a mode may limit itself with arenas:[ids]. Menus and tests ask here.
-  TT.fits = (m, a) => (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink
+  TT.fits = (m, a) => !a.old && (!m.rink || !!a.rink) && (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink; rink: it needs one; old: a map no longer offered
 
   const CELL = TT.CELL = 2;                 // deck hatch size
   const P = TT.PHYS = {
-    accel: 37, boostAccel: 72, drag: 1.7, grip: 9, turn: 11, swing: 11, slap: 1.8, whack: 1.7, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
-    lead: 1.35, whip: 75, settle: 53, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
+    accel: 48, boostAccel: 88, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
+    lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
     botPace: [.82, .93, 1], botShove: [.55, .78, .95], botGive: [1.35, 1.14, 1.05], // bots by level: how fast they drive, how hard they shove people, how far people shove them
     boostDrain: 0.75, boostFill: 0.26, boostMin: 0.25, stunPer: 0.035, stunMax: 0.7, outDepth: -9, respawn: 1.6
@@ -36,7 +36,7 @@
     w.cellAt = (x, z) => w.cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
     w.floorAt = (x, z) => {
       const c = w.cellAt(x, z);
-      if (!c || c.state === 'gone') return null;
+      if (!c) return arena.solid && arena.solid(w, x, z) ? arena.floor ? arena.floor(w, x, z, c) : FLAT : null; if (c.state === 'gone') return null;
       return arena.floor ? arena.floor(w, x, z, c) : FLAT;
     };
     w.addProp = p => { p.id = w.nextId++; p.age = 0; w.props.push(p); return p; };

@@ -6,10 +6,10 @@ try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']); g=b.new_page(viewport={'width':1366,'height':768}); g.set_default_timeout(8000)
     g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:m.type=='error' and errs.append(m.text)); g.goto('http://localhost:8814'); g.wait_for_function('window.TT&&TT.ui'); time.sleep(1)
-    g.click('[data-f=party]'); time.sleep(.3); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); time.sleep(.2); g.click('[data-f=next]'); time.sleep(.4); print(g.evaluate('TT.ui.state().screen'))
+    g.click('[data-f=party]'); time.sleep(.3); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); g.wait_for_function("TT.ui.state().screen=='pick'"); time.sleep(.2); print(g.evaluate('TT.ui.state().screen'))
     for name,mode in (('Hockey','hockey'),('Beach Ball','ball')):
       g.click(f'.modes .sign >> text={name}'); time.sleep(.3)
-      if mode=='ball': g.click('.arenas .sign >> text=Cold Barge'); time.sleep(.3)
+      if mode=='ball': g.click('.arenas .sign >> text=Slab'); time.sleep(.3)
       g.click('[data-f=play]'); g.wait_for_function("TT.game&&TT.game.w&&TT.game.w.phase==='play'"); time.sleep(1.5)
       g.evaluate("(()=>{const t=TT.game.w.tubs;Object.assign(t[0],{x:-21,z:0,vx:0,vz:0});Object.assign(t[1],{x:25.5,z:0,vx:0,vz:0})})()"); time.sleep(.12); g.screenshot(path=os.path.join(R,'test','shots',f'rink_{mode}.png'))
       g.evaluate('TT.endMatch(TT.game.w, TT.rank(TT.game.w,t=>-t.id))'); g.wait_for_function("TT.ui.state().screen==='results'"); time.sleep(3); g.click('.results .sign >> text=Change')

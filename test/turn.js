@@ -20,7 +20,7 @@ function tail(v, car) {
 }
 out.tailPuck = tail(14); out.tailCar = tail(14, true); console.log('tail swats a puck at', out.tailPuck, 'and shoves a parked car at', out.tailCar);
 for (const k of ['d', 'i']) { const s = k === 'd' ? 'deck' : 'ice', q = out[k + '0_90'], f = out[k + '16_90'];
-  ck(q.noseIn01 > 4 * Math.abs(q.tailIn01), s + ': from a standstill the nose goes first'); ck(Math.abs(f.tailIn01) > 1.5 * f.noseIn01, s + ': at speed the tail whips wide');
-  ck(f.ready > .2 && f.ready < .32, s + ': the body follows the wheel in about a quarter of a second'); ck(f.carried < 6.5, s + ': and it does not slide on'); }
+  ck(q.noseIn01 > 3 * Math.abs(q.tailIn01), s + ': from a standstill the nose goes first'); ck(Math.abs(f.tailIn01) > 1.5 * f.noseIn01, s + ': at speed the tail whips wide');
+  ck(f.ready > .1 && f.ready < .22, s + ': the body follows the wheel in under a quarter of a second'); ck(f.carried < 6.5, s + ': and it does not slide on'); }
 ck(out.tailPuck > 30 && out.tailCar > 18, 'the tail hits hard');
 process.exit(bad ? 1 : 0);

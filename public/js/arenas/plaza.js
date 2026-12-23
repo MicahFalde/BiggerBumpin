@@ -12,7 +12,7 @@
     return [s(-X, -Z, X, -Z), s(-X, Z, X, Z), s(-X, -Z, -X, -MOUTH), s(-X, -MOUTH, -X, MOUTH, { mouth: 0 }), s(-X, MOUTH, -X, Z), s(X, -Z, X, -MOUTH), s(X, -MOUTH, X, MOUTH, { mouth: 1 }), s(X, MOUTH, X, Z)];
   }
   TT.arena({
-    id: 'plaza', name: 'Fountain Plaza', size: 12, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ },
+    id: 'plaza', old: true, name: 'Fountain Plaza', size: 12, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ },
     has: (x, z) => Math.abs(x) < HX && Math.abs(z) < HZ,
     walls(open) { const out = [{ x1: 0, z1: 0, x2: 0, z2: 0, r: 2.4, bounce: .9, kind: 'basin' }]; return open ? out : out.concat(rim()); },
     goals: () => [{ x: -(HX - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: HX - E, z: 0, w: MOUTH * 2, axis: 'x' }],

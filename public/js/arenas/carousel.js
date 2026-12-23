@@ -5,7 +5,7 @@
   // mirror pairs, so a symmetric deck gives every tub an equal start; odd seats fall back to unique slots.
   const ang = (i, n, team) => { const side = team === 0 || team === 1 ? team : i % 2, pair = side === i % 2, k = pair ? Math.ceil(n / 2) : n, f = -Math.PI / 2 + Math.PI * ((pair ? i >> 1 : i) + .5) / k; return side ? f : Math.PI - f; };
   TT.arena({
-    id: 'carousel', name: 'Carousel Deck', size: 12, radius: R, inner: IN,
+    id: 'carousel', old: true, name: 'Carousel Deck', size: 12, radius: R, inner: IN,
     has: (x, z) => Math.hypot(x, z) < R,
     walls(open) {
       const out = [{ x1: 0, z1: 0, x2: 0, z2: 0, r: 2, bounce: 1.1, kind: 'hub' }]; if (open) return out;

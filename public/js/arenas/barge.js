@@ -4,7 +4,7 @@
   const ICE = { h: 0, vx: 0, vz: 0, gx: 0, gz: 0, slip: .35, trac: 1 }; // slip: 0 holds like a normal deck, .9 is a loose skid
   const inNet = (e, x, z, m) => x * e > GX - m && x * e < GX + D + m && Math.abs(z) < GOAL + m;
   TT.arena({
-    id: 'barge', name: 'Cold Barge', size: 15, radius: 26, only: ['hockey', 'ball'], rink: { L, W, C, GOAL, GX, D, NC }, frame: { x: L + .6, z: W + .4 },
+    id: 'barge', old: true, name: 'Cold Barge', size: 15, radius: 26, only: ['hockey', 'ball'], rink: { L, W, C, GOAL, GX, D, NC }, frame: { x: L + .6, z: W + .4 },
     has: (x, z) => Math.abs(x) < L + 1.5 && Math.abs(z) < W + 1.5,
     floor: () => ICE,
     goals: () => [{ x: -GX, z: 0, w: GOAL * 2, axis: 'x', depth: D }, { x: GX, z: 0, w: GOAL * 2, axis: 'x', depth: D }],

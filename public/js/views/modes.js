@@ -136,7 +136,7 @@
   // ---------- Fresh Paint ----------
   TT.views.modes.paint = {
     build(v, w) {
-      const seat = w.tubs.map(t => TT.col(P.seats[t.id % 8])), wood = P.deck.map(h => TT.col(h)), seen = new Int16Array(w.cells.size).fill(-2), tmp = new T.Color();
+      const seat = w.tubs.map(t => TT.col(P.seats[t.id % 8])), wood = (w.arena.plain ? Array(3).fill(w.arena.plain.floor) : P.deck).map(h => TT.col(h)), seen = new Int16Array(w.cells.size).fill(-2), tmp = new T.Color();
       v.paintCell = (c, i, boards) => {
         if (v.w.mode.id !== 'paint') { v.paintCell = null; return; } // a later match in another mode
         if (seen[i] === c.owner) return; seen[i] = c.owner;
