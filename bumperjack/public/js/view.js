@@ -80,13 +80,27 @@
       const s = Math.sin(el), c = Math.cos(el), ty = Math.tan(v.cam.fov * Math.PI / 360), tx = ty * v.cam.aspect * .965, up = ty * .8, dn = ty * .95; // room for the clock above
       let a = -1e9, b = 1e9, e = -1e9, f = 1e9; // camera axes: x right, u up the screen, d away from the camera
       for (const [x, z] of pts) for (const y of [0, 1.9]) { const u = y * c - z * s, d = -y * s - z * c; a = Math.max(a, x - tx * d); b = Math.min(b, x + tx * d); e = Math.max(e, u - up * d); f = Math.min(f, u + dn * d); }
-      const dw = (a - b) / (2 * tx), dh = (e - f) / (up + dn), D = Math.max(20, dw, dh); return { dw, dh, D, x: (a + b) / 2, u: (e - up * D + f + dn * D) / 2, s, c };
+      const dw = (a - b) / (2 * tx), dh = (e - f) / (up + dn), D = Math.max(20, dw, dh); return { dw, dh, D, a, b, e, f, tx, up, dn, x: (a + b) / 2, u: (e - up * D + f + dn * D) / 2, s, c };
+    }
+    // Knockout games, two cars left: move in on the pair, closer as they close in and back out as they part. Never wider than the whole map.
+    const NEAR = 18.5; // closest the camera gets
+    function duel(w, all) {
+      if (still.matches || !(w.mode.last || w.mode.lives) || w.phase === 'count') return null;
+      const left = w.tubs.filter(t => t.state !== 'out'); if (!left.length || left.length > 2 || left.some(t => t.state === 'wait')) return null; // someone is coming back: show the map
+      const gap = left[1] ? Math.hypot(left[0].x - left[1].x, left[0].z - left[1].z) : 0, ROOM = 3.5 + gap * .32; // floor kept in view round each car
+      const at = []; for (const t of left) { for (const [x, z] of [[-ROOM, 0], [ROOM, 0], [0, -ROOM], [0, ROOM]]) at.push([t.x + x, t.z + z]); for (const p of w.props || []) if (p.kind === 'saw' && Math.hypot(p.x - t.x, p.z - t.z) < 9) at.push([p.x, p.z]); }
+      const q = fit(at, v.tilt), D = Math.max(q.dw, q.dh, NEAR + gap * .6); if (D >= all.D) return null;
+      const g = TT.clamp((D / all.D - .8) / .2, 0, 1), u = (q.e - q.up * D + q.f + q.dn * D) / 2; // the last fifth slides over to the full shot, so nothing jumps
+      return { x: q.x + (all.x - q.x) * g, u: u + (all.u - u) * g, D, cars: fit(left.map(t => [t.x, t.z]).flatMap(([x, z]) => [[x - 2, z - 2], [x + 2, z + 2]]), v.tilt) };
     }
     function camera(w, dt) {
       const pts = outline(w); if (!pts.length) return;
       if (v.tiltFor !== w || v.tiltAsp !== v.cam.aspect) { v.tiltFor = w; v.tiltAsp = v.cam.aspect; v.tilt = .8; for (let el = .8; el <= 1.13; el += .03) { const q = fit(pts, el); if (q.dh > q.dw) break; v.tilt = el; } v.now = null; } // wide maps are seen from higher up, so they fill the height too
-      const q = fit(pts, v.tilt), n = v.now || (v.now = { x: q.x, u: q.u, D: q.D }), k = 1 - Math.exp(-dt * 2.2); n.x += (q.x - n.x) * k; n.u += (q.u - n.u) * k; n.D += (q.D - n.D) * k;
-      v.shake *= Math.exp(-dt * 7); const j = still.matches ? 0 : v.shake, jx = (Math.random() - .5) * j, jz = (Math.random() - .5) * j;
+      const q = fit(pts, v.tilt), z2 = duel(w, q), o = z2 || q, n = v.now || (v.now = { x: q.x, u: q.u, D: q.D }), ease = r => 1 - Math.exp(-dt * r), k = ease(z2 ? 4 : 2.2);
+      n.x += (o.x - n.x) * k; n.u += (o.u - n.u) * k; n.D += (o.D - n.D) * ease(z2 && o.D > n.D ? 6 : 2.2); // out quicker than in
+      if (z2) { const h = z2.cars; n.D = Math.max(n.D, h.dw, h.dh); n.x = TT.clamp(n.x, h.a - h.tx * n.D, h.b + h.tx * n.D); n.u = TT.clamp(n.u, h.e - h.up * n.D, h.f + h.dn * n.D); } // both cars stay in shot, whatever the easing says
+      v.close = z2 ? n.D / q.D : 1;
+      v.shake *= Math.exp(-dt * 7); const j = still.matches ? 0 : v.shake * v.close, jx = (Math.random() - .5) * j, jz = (Math.random() - .5) * j;
       // back from camera axes to the world: up = (0, c, -s), away = (0, -s, -c)
       const y = n.u * q.c + n.D * q.s, z = -n.u * q.s + n.D * q.c; v.cam.position.set(n.x + jx, y, z + jz); v.cam.lookAt(n.x + jx, y - q.s, z + jz - q.c);
     }
