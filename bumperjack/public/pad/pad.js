@@ -1,0 +1,253 @@
+// Phone controller. Make a tub, then drive: floating stick on the left half, boost and item on the right half.
+// Talks to server.js over /pad: join, in {x,z,b,i}, look, ping. Hears seat, fx, state, host, nohost, kicked, no.
+(function () {
+  const TT = window.TT || {}, $ = id => document.getElementById(id), body = document.body;
+  const DRIVERS = TT.DRIVERS || [{ name: 'Driver' }], COLORS = TT.COLORS || ['#e4572e'], PATTERNS = TT.PATTERNS || ['Plain'], FLAGS = TT.FLAGS || ['None'];
+  const SEATS = ['#e4572e', '#2a7de1', '#f2b632', '#2f9e5b', '#e86fa4', '#7b4b2a', '#f4f1e6', '#173a40']; // TT.PAL.seats
+  const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('tt.' + k)); return v == null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tt.' + k, JSON.stringify(v)); } catch {} } };
+  const pick = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0;
+  const saved = store.get('look', {}), st = saved.tub || {};
+  const look = { name: typeof saved.name === 'string' ? saved.name : '', driver: pick(saved.driver, DRIVERS.length), tub: { a: pick(st.a, COLORS.length), b: pick(st.b == null ? 6 : st.b, COLORS.length), p: pick(st.p, PATTERNS.length), f: pick(st.f, FLAGS.length) } };
+  let room = ((location.search.slice(1).match(/[a-z]{4}/i) || [''])[0]).toUpperCase();
+  const myTok = () => { const t = store.get('tok', null); return t && t.room === room ? t.token : undefined; };
+
+  let ws = null, seat = -1, want = false, stop = false, hostUp = true, phase = 'lobby', tries = 0, everUp = false, retry = 0, fullT = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
+  const show = s => { if (body.dataset.s !== s) { release(); body.dataset.s = s; } };
+
+  // ---------- the tub preview (top-down) ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  function patternSvg(p, a, b, r) {
+    const k = [];
+    if (p === 1) for (let i = 0; i < 12; i += 2) { const a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6; k.push(`<path d="M0 0L${r * Math.cos(a0)} ${r * Math.sin(a0)}A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)}Z" fill="${b}"/>`); }
+    if (p === 2) k.push(`<circle r="${r * .72}" fill="none" stroke="${b}" stroke-width="${r * .16}"/><circle r="${r * .34}" fill="none" stroke="${b}" stroke-width="${r * .16}"/>`);
+    if (p === 3) for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; k.push(`<circle cx="${r * Math.cos(t)}" cy="${r * Math.sin(t)}" r="${r * .28}" fill="${b}"/>`); }
+    if (p === 4) { const s = r / 2.5; for (let x = -3; x < 4; x++) for (let y = -4; y < 4; y++) if ((x + y) & 1) k.push(`<rect x="${x * s}" y="${y * s}" width="${s}" height="${s}" fill="${b}"/>`); }
+    if (p === 5) [[0, 0], [.55, .2], [-.5, .35], [.15, -.6], [-.35, -.45], [.3, .62], [-.7, -.05], [.7, -.35]].forEach(([x, y]) => k.push(`<circle cx="${x * r}" cy="${y * r}" r="${r * .15}" fill="${b}"/>`));
+    return k.join('');
+  }
+  // Top-down bumper car, nose up: rubber bumper all round, painted body, seat, wheel, pole at the back.
+  function drawTub() {
+    const a = COLORS[look.tub.a], b = COLORS[look.tub.b], f = look.tub.f, svg = $('tub'), INK = '#173a40', CREAM = '#f4f1e6';
+    let flag = '';
+    if (f) { // the flag flies from the pole at the back, in the trim colour
+      const shapes = ['', `<path d="M0 0H26L0 12Z"/>`, `<path d="M0 0H24L22 5L24 10H0Z"/><path d="M8 0V10M16 0V10" stroke="${CREAM}" stroke-width="2"/>`, `<path d="M0 6C8 -2 18 -2 26 6C18 14 8 14 0 6Z"/><circle cx="20" cy="5" r="1.8" fill="${INK}"/>`, `<path d="M6 6L6 -6A12 12 0 0 1 18 6ZM6 6L18 6A12 12 0 0 1 6 18Z" transform="translate(-6 -6)"/>`, `<rect x="0" y="-2" width="14" height="18" rx="5"/><rect x="4" y="2" width="6" height="10" rx="3" fill="#f2b632"/>`];
+      flag = `<g transform="translate(4 31) scale(.8)" fill="${b}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${shapes[f] || ''}</g>`;
+    }
+    svg.innerHTML = `<defs><clipPath id="body"><rect x="-33" y="-42" width="66" height="84" rx="24"/></clipPath></defs>
+      <rect x="-41" y="-47" width="82" height="100" rx="32" fill="${INK}" opacity=".16"/>
+      <rect x="-41" y="-50" width="82" height="100" rx="32" fill="${INK}"/>
+      <rect x="-37" y="-46" width="74" height="92" rx="28" fill="none" stroke="#2f5c63" stroke-width="2"/>
+      <g clip-path="url(#body)"><rect x="-33" y="-42" width="66" height="84" fill="${a}"/>${patternSvg(look.tub.p, a, b, 40)}</g>
+      <rect x="-33" y="-42" width="66" height="84" rx="24" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="2"/>
+      <rect x="-18" y="0" width="36" height="25" rx="10" fill="${b}" stroke="${INK}" stroke-width="2.5"/>
+      <rect x="-14" y="18" width="28" height="5" rx="2.5" fill="${INK}" opacity=".3"/>
+      <path d="M0 -4V-10" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cy="-14" r="8" fill="none" stroke="${INK}" stroke-width="3.5"/>
+      <circle cy="36" r="4.5" fill="${INK}"/>${flag}
+      ${seat >= 0 ? `<text y="-32" text-anchor="middle" dominant-baseline="central" font-family="Striper" font-size="22" fill="${CREAM}" stroke="${INK}" stroke-width="4" paint-order="stroke">${seat + 1}</text>` : ''}`;
+    $('who').textContent = DRIVERS[look.driver].name; $('face').src = face(look.driver);
+  }
+  // portraits rendered from the real cars by test/pad_portraits.py
+  function face(i) { return '/pad/drivers/' + encodeURIComponent((DRIVERS[i] && DRIVERS[i].id) || 'x') + '.webp'; }
+  function group(id, n, label, cls, onPick, current, paint) {
+    const el = $(id); el.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', label(i)); b.dataset.i = i;
+      paint(b, i); b.onclick = () => { onPick(i); [...el.children].forEach(c => c.setAttribute('aria-checked', c === b)); drawTub(); store.set('look', look); };
+      b.setAttribute('aria-checked', i === current()); el.appendChild(b);
+    }
+  }
+  group('drivers', DRIVERS.length, i => DRIVERS[i].name, '', i => (look.driver = i), () => look.driver, (b, i) => { const im = new Image(192, 192); im.src = face(i); im.alt = ''; im.onerror = () => im.remove(); const n = document.createElement('span'); n.textContent = DRIVERS[i].name; b.append(im, n); });
+  group('paint', COLORS.length, i => 'Paint ' + (i + 1), '', i => (look.tub.a = i), () => look.tub.a, (b, i) => b.style.setProperty('--c', COLORS[i]));
+  group('trim', COLORS.length, i => 'Trim ' + (i + 1), '', i => (look.tub.b = i), () => look.tub.b, (b, i) => b.style.setProperty('--c', COLORS[i]));
+  group('pattern', PATTERNS.length, i => PATTERNS[i], '', i => (look.tub.p = i), () => look.tub.p, (b, i) => (b.innerHTML = `<svg viewBox="-20 -20 40 40"><defs><clipPath id="pc${i}"><circle r="17"/></clipPath></defs><circle r="17" fill="#e4572e"/><g clip-path="url(#pc${i})">${patternSvg(i, '#e4572e', '#f2b632', 17)}</g></svg>`));
+  group('flag', FLAGS.length, i => FLAGS[i], '', i => (look.tub.f = i), () => look.tub.f, (b, i) => (b.textContent = FLAGS[i]));
+  const nameEl = $('name'); nameEl.value = look.name;
+  nameEl.oninput = () => { look.name = nameEl.value.replace(/[^\p{L}\p{N} '._-]/gu, '').slice(0, 12); if (look.name !== nameEl.value) nameEl.value = look.name; store.set('look', look); };
+  nameEl.onkeydown = e => { if (e.key === 'Enter') nameEl.blur(); };
+  drawTub();
+
+  // ---------- connection ----------
+  const tx = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
+  const join = () => tx({ t: 'join', room, token: myTok(), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
+  function link() { // the strip at the bottom of the controller when something is wrong with the line
+    const up = ws && ws.readyState === 1 && seat >= 0;
+    body.classList.toggle('cut', !up || !hostUp);
+    $('link').textContent = !up ? 'Reconnecting' : !hostUp ? 'Game screen closed' : '';
+  }
+  function note(say, act, fn, ask) { $('say').textContent = say; $('act').textContent = act || ''; $('act').onclick = fn || null; body.classList.toggle('ask', !!ask); show('note'); }
+  function open() {
+    clearTimeout(retry); if (stop || !room) return;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/pad'); } catch { return later(); }
+    const me = ws;
+    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(); else tx({ t: 'check', room }); };
+    me.onmessage = e => { if (me === ws) { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
+    me.onclose = e => {
+      if (me !== ws) return; seat = -1; link();
+      if (e.code === 4001 || e.code === 4003 || stop) return;
+      if (!everUp && tries > 3) note("Can't reach the game");
+      later();
+    };
+  }
+  const later = () => { clearTimeout(retry); retry = setTimeout(open, Math.min(3000, 250 * 2 ** tries++)); };
+  function hear(m) {
+    if (m.t === 'pong') { lastPong = performance.now(); rtt = lastPong - m.n; return; }
+    if (m.t === 'ok') { if (m.back) { want = true; return join(); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
+    if (m.t === 'no') {
+      if (m.why === 'room') { stop = true; ws.close(); return askRoom('Wrong room'); }
+      if (m.why === 'full') return full();
+      if (m.why === 'kicked') return kickedNote();
+    }
+    if (m.t === 'seat') {
+      seat = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = true;
+      paintSeat(); show('drive'); link(); flush(true); return;
+    }
+    if (m.t === 'host') { hostUp = true; return link(); }
+    if (m.t === 'nohost') { hostUp = false; release(); return link(); }
+    if (m.t === 'kicked') { stop = true; store.set('tok', null); return kickedNote(); }
+    if (m.t === 'moved') { stop = true; return note('Playing in another tab', 'Play here', () => { stop = false; want = true; open(); }); }
+    if (m.t === 'state') return setState(m);
+    if (m.t === 'fx') return fx(m);
+  }
+  function full() { note('Game is full'); clearTimeout(fullT); fullT = setTimeout(() => { if (ws && ws.readyState === 1) tx({ t: 'check', room }); else open(); }, 3000); }
+  function kickedNote() { stop = true; seat = -1; store.set('tok', null); note('Removed from the game', 'Join again', () => { stop = false; want = false; tries = 0; show('make'); open(); }); }
+  function askRoom(say) {
+    note(say, 'Join', () => { const c = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length !== 4) return $('code').focus(); room = c; history.replaceState(null, '', '/p?' + c); stop = false; tries = 0; open(); }, true);
+    $('code').value = '';
+  }
+  $('code').oninput = () => { const c = $('code'); c.value = c.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); };
+
+  // Drive: join (first time) or send the new look (coming back from the tub screen).
+  $('go').onclick = () => {
+    look.name = look.name.trim(); store.set('look', look); nameEl.blur(); want = true; wake();
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement && matchMedia('(pointer: coarse)').matches) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+    if (seat >= 0) { tx({ t: 'look', name: look.name || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub }); paintSeat(); show('drive'); }
+    else if (ws && ws.readyState === 1) join(); else open();
+  };
+  $('tag').onclick = () => { if (phase !== 'play') { drawTub(); show('make'); } else menu('pause'); };
+
+  function paintSeat() {
+    const c = SEATS[seat] || COLORS[look.tub.a], r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+    body.style.setProperty('--seat', c); body.style.setProperty('--seatInk', (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#173a40' : '#f4f1e6');
+    $('num').textContent = seat + 1; $('me').textContent = look.name || DRIVERS[look.driver].name; drawTub();
+    document.querySelector('meta[name=theme-color]').content = c;
+  }
+  const ORD = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function setState(m) {
+    phase = ['lobby', 'play', 'over'].includes(m.s) ? m.s : phase;
+    if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; paintSeat(); }
+    body.classList.toggle('edit', phase !== 'play'); body.classList.toggle('over', phase === 'over' && m.place > 0);
+    if (phase === 'over') { $('place').textContent = m.place > 0 ? ORD(m.place | 0) : ''; $('score').textContent = Number.isFinite(m.score) ? m.score : ''; if (m.place === 1) buzz([40, 60, 40, 60, 160]); }
+    if (phase === 'play') { setItem(null); if (body.dataset.s === 'make') show('drive'); }
+  }
+  function setItem(id) {
+    const held = $('held'), item = $('item'); held.innerHTML = '';
+    item.classList.toggle('has', !!id); item.classList.remove('new');
+    if (!id) { held.innerHTML = '<span class="empty">Item</span>'; return item.setAttribute('aria-label', 'Item'); }
+    let icon = null; try { icon = typeof TT.itemIcon === 'function' ? TT.itemIcon(id) : null; } catch {}
+    if (icon instanceof Node) held.appendChild(icon);
+    else if (typeof icon === 'string' && /^\s*<svg[\s>]/i.test(icon)) held.innerHTML = icon;
+    else held.textContent = typeof icon === 'string' && icon ? icon : (TT.items && TT.items[id] && TT.items[id].name) || String(id).slice(0, 14);
+    item.setAttribute('aria-label', held.textContent || 'Item'); void item.offsetWidth; item.classList.add('new');
+  }
+  function fx(m) {
+    const p = Math.max(0, Math.min(40, +m.p || 0));
+    if (m.k === 'hit') buzz(Math.round(18 + p * 4));
+    else if (m.k === 'fall') buzz([70, 50, 140]);
+    else if (m.k === 'win') buzz([40, 60, 40, 60, 160]);
+    else if (m.k === 'item') { setItem(m.item || null); if (m.item) buzz([14, 40, 14]); }
+  }
+
+  // ---------- input ----------
+  const out = { x: 0, z: 0, b: 0, i: 0 }; let sent = '', lastSend = 0, pend = 0, lastPong = 0, rtt = 0;
+  // Send on change, at most one message per 16 ms; anything newer than the last send goes out when the gap is up.
+  function flush(force) {
+    const now = performance.now(), key = out.x + ',' + out.z + ',' + out.b + ',' + out.i;
+    if (!force && key === sent) return;
+    if (!force && now - lastSend < 16) { if (!pend) pend = setTimeout(() => { pend = 0; flush(); }, 16 - (now - lastSend)); return; }
+    if (tx({ t: 'in', x: out.x, z: out.z, b: out.b, i: out.i })) { sent = key; lastSend = now; }
+  }
+  setInterval(() => { if (seat >= 0) { tx({ t: 'ping', n: performance.now() }); if (performance.now() - lastSend > 900) flush(true); } }, 1000); // keepalive, and resend the held state
+
+  const ring = $('ring'), knob = $('knob'), boost = $('boost'), item = $('item');
+  const touches = new Map(); // id -> {kind:'stick'|'btn', ox, oy, x, y, on}
+  let stickId = null;
+  const R = () => ring.offsetWidth / 2 || 70;
+  function rest() { // where the stick waits when no thumb is on it
+    const portrait = innerHeight > innerWidth; ring.classList.remove('on');
+    place(innerWidth * (portrait ? .25 : .22), innerHeight * (portrait ? .7 : .62), 0, 0);
+  }
+  function place(cx, cy, kx, ky) { ring.style.transform = `translate(${cx}px,${cy}px)`; knob.style.transform = `translate(${kx}px,${ky}px)`; }
+  function moveStick(t) {
+    const r = R(); let dx = t.x - t.ox, dy = t.y - t.oy, m = Math.hypot(dx, dy);
+    if (m > r) { t.ox = t.x - dx / m * r; t.oy = t.y - dy / m * r; dx = t.x - t.ox; dy = t.y - t.oy; m = r; } // the ring follows a thumb that runs past the edge
+    place(t.ox, t.oy, dx, dy);
+    const n = m / r, DZ = .12, s = n < DZ ? 0 : Math.min(1, (n - DZ) / (1 - DZ - .04)) / (n || 1);
+    out.x = Math.round(dx / r * s * 50) / 50; out.z = Math.round(dy / r * s * 50) / 50;
+    // a flick of the stick moves through the laptop's menus once, then waits for the thumb to come back
+    const ax = Math.abs(out.x), az = Math.abs(out.z);
+    if (!flick && Math.max(ax, az) > .7) { flick = 1; menu(ax > az ? (out.x > 0 ? 'right' : 'left') : (out.z > 0 ? 'down' : 'up')); }
+    else if (Math.max(ax, az) < .35) flick = 0;
+  }
+  let flick = 0;
+  const menu = v => tx({ t: 'menu', v }); // the laptop decides whether a menu is open
+  const centre = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+  function nearest(x, y) { const a = centre(boost), b = centre(item); return Math.hypot(x - a[0], y - a[1]) <= Math.hypot(x - b[0], y - b[1]) * 1.15 ? 'b' : 'i'; }
+  function buttons() {
+    let b = 0, i = 0; touches.forEach(t => { if (t.kind === 'btn') { if (t.on === 'b') b = 1; else i = 1; } });
+    if (b && !out.b) { buzz(8); menu('ok'); } if (i && !out.i) { buzz(8); menu('back'); }
+    out.b = b; out.i = i; boost.classList.toggle('down', !!b); item.classList.toggle('down', !!i);
+  }
+  function start(id, x, y) {
+    if (body.dataset.s !== 'drive' || touches.has(id)) return;
+    if (x < innerWidth / 2) { if (stickId !== null) return; stickId = id; const t = { kind: 'stick', ox: x, oy: y, x, y }; touches.set(id, t); ring.classList.add('on'); moveStick(t); }
+    else touches.set(id, { kind: 'btn', on: nearest(x, y) });
+    buttons(); flush();
+  }
+  function move(id, x, y) { const t = touches.get(id); if (!t) return; if (t.kind === 'stick') { t.x = x; t.y = y; moveStick(t); } else { const o = nearest(x, y); if (o !== t.on) { t.on = o; buttons(); } } flush(); }
+  function end(id) {
+    const t = touches.get(id); if (!t) return; touches.delete(id);
+    if (t.kind === 'stick') { stickId = null; flick = 0; out.x = out.z = 0; rest(); }
+    buttons(); flush();
+  }
+  function release() { touches.clear(); stickId = null; out.x = out.z = out.b = out.i = 0; boost.classList.remove('down'); item.classList.remove('down'); rest(); flush(); }
+
+  const drive = $('drive'), opt = { passive: false };
+  const isTag = e => e.target && e.target.closest && e.target.closest('#tag'); // the seat tag: change car between matches, pause during one
+  drive.addEventListener('touchstart', e => { if (isTag(e) && e.touches.length === 1) return; e.preventDefault(); for (const t of e.changedTouches) start('t' + t.identifier, t.clientX, t.clientY); }, opt);
+  drive.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY); }, opt);
+  const lift = e => {
+    for (const t of e.changedTouches) end('t' + t.identifier);
+    // Belt and braces: any finger we track that the browser no longer lists is gone (lost events, a call, a swipe from the edge).
+    const live = new Set([...e.touches].map(t => 't' + t.identifier)); [...touches.keys()].forEach(id => id[0] === 't' && !live.has(id) && end(id));
+  };
+  drive.addEventListener('touchend', lift, opt); drive.addEventListener('touchcancel', lift, opt);
+  // Mouse, for trying it on a laptop.
+  drive.addEventListener('mousedown', e => { if (isTag(e) || e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return; start('m', e.clientX, e.clientY); });
+  addEventListener('mousemove', e => move('m', e.clientX, e.clientY)); addEventListener('mouseup', () => end('m'));
+  // Anything that takes the phone away from the player lets go of everything.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); else { wake(); if (!stop && (!ws || ws.readyState > 1)) { tries = 0; open(); } } });
+  addEventListener('pagehide', release); addEventListener('blur', release);
+  addEventListener('pageshow', e => { if (e.persisted && !stop) { tries = 0; open(); } });
+  addEventListener('online', () => { if (!stop && (!ws || ws.readyState > 1)) { tries = 0; open(); } });
+  addEventListener('resize', () => { if (stickId === null) rest(); });
+  // No zoom, no long-press menu, no double-tap, no drag-select.
+  ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (!(e.target.tagName === 'INPUT' && t === 'selectstart')) e.preventDefault(); }, opt));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.pick')) e.preventDefault(); }, opt);
+
+  // ---------- keep the screen on ----------
+  // The Wake Lock API needs https (or localhost), and the game is plain http on the local network. So: use it when it is
+  // there, otherwise play a tiny silent looping video, which phones treat as "something is playing" and stay awake for.
+  let lock = null;
+  function wake() {
+    if (navigator.wakeLock && window.isSecureContext) { if (!lock || lock.released) navigator.wakeLock.request('screen').then(l => (lock = l)).catch(() => {}); return; }
+    const v = $('awake'); if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+  }
+  addEventListener('touchend', wake, { once: true }); addEventListener('click', wake, { once: true });
+
+  TT.pad = { get out() { return Object.assign({}, out); }, get seat() { return seat; }, get rtt() { return rtt; }, get touches() { return touches.size; } }; // for tests
+  document.title = (TT.CONFIG && TT.CONFIG.name) || document.title;
+  setItem(null); rest(); body.classList.add('edit');
+  if (!room) askRoom('Room code'); else { show(myTok() ? 'wait' : 'make'); open(); }
+})();

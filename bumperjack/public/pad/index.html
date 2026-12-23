@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#8fd3e8"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,"><title>Bumperjack</title><link rel="stylesheet" href="/pad/pad.css"></head>
+<body data-s="wait">
+
+<section id="make">
+  <div class="show">
+    <div class="pair"><svg id="tub" viewBox="-60 -60 120 120" aria-hidden="true"></svg><img id="face" alt="" width="192" height="192"></div>
+    <p id="who"></p>
+    <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name" aria-label="Name">
+    <button id="go" class="go">Drive</button>
+  </div>
+  <div class="pick">
+    <div id="drivers" class="words faces" role="radiogroup" aria-label="Driver"></div>
+    <div id="paint" class="swatches" role="radiogroup" aria-label="Paint"></div>
+    <div id="trim" class="swatches rings" role="radiogroup" aria-label="Trim"></div>
+    <div id="pattern" class="tiles" role="radiogroup" aria-label="Pattern"></div>
+    <div id="flag" class="words" role="radiogroup" aria-label="Flag"></div>
+  </div>
+</section>
+
+<section id="drive" aria-label="Controller">
+  <button id="tag" aria-label="Change car"><b id="num"></b><span id="me"></span></button>
+  <p id="link"></p>
+  <div id="ring" aria-hidden="true"><i id="knob"></i></div>
+  <div id="item" class="pad" role="button" aria-label="Item"><span id="held"></span></div>
+  <div id="boost" class="pad" role="button" aria-label="Boost"><span>Boost</span></div>
+  <div id="result" aria-live="polite"><b id="place"></b><span id="score"></span></div>
+</section>
+
+<section id="note">
+  <h1 id="say"></h1>
+  <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Room code">
+  <button id="act" class="go"></button>
+</section>
+
+<video id="awake" muted playsinline loop preload="auto" aria-hidden="true"><source src="/pad/awake.webm" type="video/webm"><source src="/pad/awake.mp4" type="video/mp4"></video>
+
+<script src="/js/config.js"></script><script src="/js/catalog.js"></script>
+<script src="/js/views/items.js"></script>
+<script src="/pad/pad.js"></script>
+</body></html>

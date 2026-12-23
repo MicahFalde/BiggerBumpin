@@ -1,0 +1,161 @@
+// Items: pure logic, runs in Node too. Pickups and item effects live in w.props as {kind:'pickup'|'kelp'|'soap', ...}.
+// Each item: {id, name, weight, power (0..1, how much it helps a trailing tub), fits?(w) (false: never rolled here), use(w, tub)}.
+// Effects ride on t.fx timers (the core counts them down). Mass and size changes are re-derived every step
+// from t.fx, so they always come back when an effect ends, the tub falls out or a round restarts.
+(function (g) {
+  const TT = g.TT = g.TT || {};
+  const IT = TT.ITEM = {
+    gap: [3.5, 6],          // seconds between pickup spawns
+    first: 2.5,             // first spawn after "go"
+    grab: 1.5,              // pickup radius
+    anchor: { time: 5, mass: 2.6 },
+    horn: { reach: 7.5, push: 19, stun: .25, proof: 1.2 },
+    kelp: { speed: 24, fly: .75, life: 6, r: 1.4, tangle: 2.2, proof: 1.6 },
+    bubble: { time: 4, r: 1.25, mass: .8 },
+    soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
+    spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 }
+  };
+  const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
+  const solid = (w, x, z) => { const c = w.cellAt(x, z); return !!c && c.state === 'ok' && !!w.floorAt(x, z); };
+
+  // ---- the six items ----
+  TT.item({ id: 'anchor', name: 'Anchor', weight: 1, power: .5,
+    use(w, t) { t.fx.anchor = IT.anchor.time; } });
+
+  TT.item({ id: 'foghorn', name: 'Foghorn', weight: 1, power: 1,
+    use(w, t) {
+      const H = IT.horn; w.emit('horn', { id: t.id, x: t.x, z: t.z });
+      for (const o of w.tubs) {
+        if (o === t || o.state !== 'drive' || o.fx.hornproof) continue;
+        let dx = o.x - t.x, dz = o.z - t.z; const d = Math.hypot(dx, dz); if (d > H.reach) continue;
+        if (d < 1e-4) { dx = Math.cos(t.a); dz = Math.sin(t.a); } else { dx /= d; dz /= d; }
+        const k = H.push * (1 - .55 * d / H.reach) / o.mass;
+        o.vx += dx * k; o.vz += dz * k;
+        o.stun = Math.max(o.stun, H.stun); o.fx.hornproof = H.proof;
+        o.lastHit = t.id; o.lastHitT = w.t;
+      }
+    } });
+
+  TT.item({ id: 'kelp', name: 'Kelp Net', weight: 1, power: .7,
+    use(w, t) {
+      const K = IT.kelp, cx = Math.cos(t.a), cz = Math.sin(t.a), along = Math.max(0, t.vx * cx + t.vz * cz);
+      w.addProp({ kind: 'kelp', owner: t.id, x: t.x + cx * 1.4, z: t.z + cz * 1.4, vx: cx * (K.speed + along), vz: cz * (K.speed + along), fly: K.fly, life: K.life, step: kelpStep });
+    } });
+
+  // Only where there is water to cross: an open edge, or hatches already gone.
+  TT.item({ id: 'bubble', name: 'Bubble', weight: 1, power: .3,
+    fits: w => !!w.mode.openEdge || [...w.cells.values()].some(c => c.state !== 'ok'),
+    use(w, t) { t.fx.float = IT.bubble.time; } });
+
+  // Pointless on a floor that is already slippery (ice).
+  TT.item({ id: 'soap', name: 'Soap Trail', weight: 1, power: .2,
+    fits: w => { for (const t of w.tubs) if (t.state === 'drive') { const f = w.floorAt(t.x, t.z); if (f) return (f.slip || 0) < .6; } return true; },
+    use(w, t) { t.fx.soaping = IT.soap.time; t.soapNext = 0; } });
+
+  TT.item({ id: 'spring', name: 'Spring Bumper', weight: 1, power: .9,
+    use(w, t) { t.fx.spring = IT.spring.time; } });
+
+  // ---- props ----
+  function kelpStep(w, p, dt) {
+    const K = IT.kelp;
+    if (p.fly > 0) {
+      p.fly -= dt; p.x += p.vx * dt; p.z += p.vz * dt;
+      for (const o of w.tubs) if (o.id !== p.owner && o.state === 'drive' && near(o, p.x, p.z, o.r + .7)) { tangle(w, o, p); p.dead = true; return; }
+      if (w.walls.some(s => wallNear(s, p.x, p.z))) p.fly = 0;
+      if (p.fly <= 0) { p.fly = 0; if (!solid(w, p.x, p.z)) { p.dead = true; w.emit('sink', { kind: 'kelp', x: p.x, z: p.z }); return; } w.emit('settle', { kind: 'kelp', x: p.x, z: p.z }); }
+      return;
+    }
+    p.life -= dt;
+    if (p.life <= 0 || !solid(w, p.x, p.z)) { p.dead = true; return; }
+    for (const o of w.tubs) if (o.state === 'drive' && o.y < 1 && !(o.id === p.owner && p.age < 2.5) && near(o, p.x, p.z, o.r + K.r * .6)) { tangle(w, o, p); p.dead = true; return; }
+  }
+  function wallNear(s, x, z) {
+    if ((s.hop || 1.4) < .5) return false;
+    const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((x - s.x1) * dx + (z - s.z1) * dz) / L, 0, 1) : 0;
+    return Math.hypot(x - s.x1 - dx * u, z - s.z1 - dz * u) < s.r + .4;
+  }
+  function tangle(w, o, p) {
+    if (o.fx.netproof || o.fx.float) { w.emit('tear', { id: o.id, x: p.x, z: p.z }); return; } // a bubble or a fresh escape shrugs it off
+    o.fx.tangle = IT.kelp.tangle; o.fx.netproof = IT.kelp.tangle + IT.kelp.proof;
+    if (p.owner !== o.id) { o.lastHit = p.owner; o.lastHitT = w.t; }
+    w.emit('tangle', { id: o.id, by: p.owner, x: o.x, z: o.z });
+  }
+  function soapStep(w, p, dt) {
+    p.life -= dt;
+    if (p.life <= 0 || !solid(w, p.x, p.z)) { p.dead = true; return; }
+    for (const o of w.tubs) if (o.state === 'drive' && o.y < .5 && o.id !== p.owner && near(o, p.x, p.z, p.r)) o.fx.soap = Math.max(o.fx.soap || 0, .35);
+  }
+  function pickupStep(w, p, dt) {
+    if (!solid(w, p.x, p.z)) { p.dead = true; w.emit('sink', { kind: 'pickup', x: p.x, z: p.z }); return; }
+    if (w.phase !== 'play') return;
+    for (const o of w.tubs) if (o.state === 'drive' && !o.item && o.y < 1.5 && near(o, p.x, p.z, IT.grab)) {
+      o.item = roll(w, o); p.dead = true; w.emit('get', { id: o.id, item: o.item, x: p.x, z: p.z }); return;
+    }
+  }
+
+  // Trailing tubs: weights lean toward stronger items, by up to +120% at the very back.
+  function standing(w, t) { const s = w.mode.hud ? w.mode.hud(w, t) : t.score; return typeof s === 'number' && isFinite(s) ? s : 0; }
+  function roll(w, t) {
+    let lo = 1e9, hi = -1e9; for (const o of w.tubs) { const s = standing(w, o); lo = Math.min(lo, s); hi = Math.max(hi, s); }
+    const behind = hi > lo ? (hi - standing(w, t)) / (hi - lo) : 0;
+    const list = Object.values(TT.items).filter(i => !i.fits || i.fits(w)), wt = list.map(i => i.weight * (1 + 1.2 * behind * (i.power || 0)));
+    let r = w.rnd() * wt.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < list.length; i++) { r -= wt[i]; if (r <= 0) return list[i].id; }
+    return list[list.length - 1].id;
+  }
+  TT.itemRoll = roll;
+
+  // ---- per step ----
+  TT.itemStep = function (w, dt) {
+    const S = w.it && w.it.round === w.round && w.it.w === w ? w.it : (w.it = { w, round: w.round, next: IT.first, seen: new Set() });
+    for (const t of w.tubs) {
+      mods(t);
+      if (t.state === 'drive' && t.y < .5) { const c = w.cellAt(t.x, t.z); if (c) S.seen.add(c); }
+      if (t.fx.soaping && t.state === 'drive') {
+        t.soapNext = (t.soapNext || 0) - dt;
+        if (t.soapNext <= 0 && t.y < .5) {
+          t.soapNext = IT.soap.every; const bx = t.x - Math.cos(t.a) * 1.1, bz = t.z - Math.sin(t.a) * 1.1;
+          if (solid(w, bx, bz)) w.addProp({ kind: 'soap', owner: t.id, x: bx, z: bz, r: IT.soap.r, life: IT.soap.life, spin: w.rnd() * 6.28, step: soapStep });
+        }
+      }
+    }
+    if (w.opts.items === false || w.phase !== 'play') return;
+    S.next -= dt; if (S.next > 0) return;
+    S.next = IT.gap[0] + w.rnd() * (IT.gap[1] - IT.gap[0]);
+    const live = w.tubs.filter(t => t.state === 'drive').length, have = w.props.filter(p => p.kind === 'pickup');
+    if (have.length >= 2 + Math.floor(live / 3)) return;
+    const ok = []; for (const c of S.seen) if (c.state === 'ok') ok.push(c); // only hatches a tub has driven on: never outside the boards
+    for (let n = 0; n < 14 && ok.length; n++) {
+      const c = ok[Math.floor(w.rnd() * ok.length)];
+      if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 3)) || have.some(p => near(p, c.x, c.z, 5))) continue;
+      if (w.walls.some(s => wallNear(s, c.x, c.z))) continue;
+      w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
+    }
+    S.next = .5; // nowhere free yet: look again soon
+  };
+  // Mass and size come from active effects only. Applied as a change relative to what was last applied,
+  // so a mode that sets its own mass or size keeps it.
+  function mods(t) {
+    const m = (t.fx.anchor ? IT.anchor.mass : 1) * (t.fx.float ? IT.bubble.mass : 1), r = t.fx.float ? IT.bubble.r - 1 : 0;
+    const was = t.itemMod || (t.itemMod = { m: 1, r: 0 });
+    if (was.m !== m) { t.mass = t.mass / was.m * m; was.m = m; }
+    if (was.r !== r) { t.r = t.r - was.r + r; was.r = r; }
+  }
+  TT.itemMods = mods;
+
+  // Every hard bump. n points from attacker to victim.
+  TT.itemHit = function (w, att, vic, power, nx, nz) {
+    if (att.fx.spring) launch(w, att, vic, nx, nz);
+    else if (vic.fx.spring) launch(w, vic, att, -nx, -nz);
+  };
+  function launch(w, from, o, nx, nz) {
+    const S = IT.spring; delete from.fx.spring;
+    w.emit('boing', { id: from.id, x: (from.x + o.x) / 2, z: (from.z + o.z) / 2 });
+    if (o.fx.springproof) return;
+    const k = S.push / Math.sqrt(o.mass);
+    o.vx += nx * k; o.vz += nz * k; o.vy = Math.max(o.vy, S.pop / Math.sqrt(o.mass)); o.y = Math.max(o.y, .05);
+    o.fx.launched = S.launched; o.fx.springproof = S.proof;
+    o.lastHit = from.id; o.lastHitT = w.t;
+    w.emit('launch', { id: o.id, by: from.id, x: o.x, z: o.z });
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
