@@ -21,7 +21,7 @@
         f.wait = Math.max(0, f.wait - dt); f.grip = Math.max(0, (f.grip || 0) - dt); // fresh hands hold tight for a moment
         if (f.state === 'carried') {
           const t = w.tubs[f.by]; if (!live(t)) { loose(w, f, -1); continue; } f.x = t.x; f.z = t.z; const h = m.flags[t.team];
-          if (Math.hypot(t.x - h.bx, t.z - h.bz) < HOME) { m.goals[t.team]++; t.score++; w.emit('goal', { team: t.team, by: t.id, x: t.x, z: t.z }); f.state = 'home'; f.by = -1; f.x = f.bx; f.z = f.bz; if (m.goals[t.team] >= WIN || m.sudden) return TT.endMatch(w, TT.rank(w, o => m.goals[o.team])); }
+          if (Math.hypot(t.x - h.bx, t.z - h.bz) < HOME) { m.goals[t.team]++; t.score++; w.emit('goal', { team: t.team, by: t.id, x: t.x, z: t.z }); f.state = 'home'; f.by = -1; f.x = f.bx; f.z = f.bz; if (!w.time && m.goals[t.team] >= WIN || m.sudden) return TT.endMatch(w, TT.rank(w, o => m.goals[o.team])); }
           continue;
         }
         if (f.state === 'down' && (f.t -= dt) <= 0) { home(w, f, -1); continue; }

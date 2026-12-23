@@ -6,12 +6,13 @@
 
   // ---------- Mode kit ----------
   const K = TT.kit = {};
-  // Timed matches: w.m.left counts down; at zero a unique leader wins, else sudden death (capped so a match always ends).
-  K.clock = (w, secs) => { w.m.left = secs; w.m.sudden = false; w.m.extra = 0; };
+  // Timed matches: w.m.left counts down; at zero a unique leader wins, else the next point wins, however long that takes. Only a match of nothing but bots gives up and calls it level.
+  K.clock = (w, secs) => { w.m.left = w.time || secs; w.m.sudden = false; w.m.extra = 0; };
+  K.level = (w, key) => { const r = TT.rank(w, key); return r.some(e => e.team !== r[0].team && e.value === r[0].value); }; // level at the top after the last round: play one more
   K.tick = (w, dt, key, cap) => {
     const m = w.m; if (m.left > 0) { m.left = Math.max(0, m.left - dt); if (m.left > 0) return false; }
     const r = TT.rank(w, key), tied = r.some(e => e.team !== r[0].team && e.value === r[0].value);
-    if (tied && m.extra < (cap || 45)) { if (!m.sudden) { m.sudden = true; w.emit('sudden', {}); } m.extra += dt; return false; }
+    if (tied && (w.people || m.extra < (cap || 45))) { if (!m.sudden) { m.sudden = true; w.emit('sudden', {}); } m.extra += dt; return false; }
     TT.endMatch(w, r); return true;
   };
   K.wallDist = (w, x, z) => {

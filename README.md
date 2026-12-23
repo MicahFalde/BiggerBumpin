@@ -22,11 +22,11 @@ On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scannin
 
 On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow keys.
 
-Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is Ready up. In the menus Y, A and the right trigger choose, B and the left trigger go back, so a worn-out controller still works. The party goes on once everyone is ready, and the captain picks the game, map, cars and bots.
+Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is Ready up. In the menus Y, A and the right trigger choose, B and the left trigger go back, so a worn-out controller still works. The party goes on once everyone is ready, and the captain picks the game, map, time, cars and bots. Before a team game, everyone slides left or right to pick a side.
 
 ## What works
 
-Eighteen games on seven maps:
+Eighteen games on 27 maps:
 
 | Game | Aim |
 |---|---|
@@ -34,7 +34,7 @@ Eighteen games on seven maps:
 | Hockey | Ice, a puck, and goals you can drive into |
 | Pearl Rush | Carry the most pearls |
 | Beach Ball | Knock the ball into their goal |
-| Fresh Paint | Paint the most deck |
+| Fresh Paint | Every square you hold pays a point a second; close a loop to fill it and trap whoever is inside |
 | Gull Trouble | Bump for points, dodge the gull |
 | Own the Puck | The puck takes your colour; hold it longest in five minutes |
 | King of the Hill | Hold the ring |
@@ -50,6 +50,7 @@ Eighteen games on seven maps:
 | Puffer | One car swells up and scores; knock the air out of it and take over |
 
 - Own the Puck, King of the Hill, Wreckers, Scrap, Live Wire, Wrecking Buoy and Ninepins can be played solo or in teams
+- Timed games run from half a minute to ten minutes, and never end in a draw: the next point wins
 - Mix: every game of the party is a different one
 - Pickups, including a magnet that pulls the puck and a shield that knocks it away
 - Long, box-shaped cars that steer from the front: the nose leads, and the tail whips round to hit things

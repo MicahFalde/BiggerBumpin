@@ -12,6 +12,7 @@
 
   const CELL = TT.CELL = 2;                 // deck hatch size
   const P = TT.PHYS = {
+    size: 1.2, // every car, on screen and in a crash; t.r starts here
     accel: 48, boostAccel: 88, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
@@ -22,13 +23,13 @@
   const angDiff = TT.angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
   const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-  // opts: { arena, mode, seats:[{name,driver,tub,bot:null|0|1|2,team}], seed, items:true, length }
+  // opts: { arena, mode, seats:[{name,driver,tub,bot:null|0|1|2,team}], seed, items:true, time: seconds for a timed mode, else its own }
   TT.createWorld = function (opts) {
     const arena = TT.arenas[opts.arena]; let mode = TT.modes[opts.mode];
     if (!arena || !mode) throw new Error('unknown arena or mode: ' + opts.arena + '/' + opts.mode);
     if (mode.either) mode = Object.assign({}, mode, { teams: !!opts.teams }); // played solo or in teams, as the match asks
     const w = {
-      arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0,
+      arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0, time: mode.time && opts.time > 0 ? opts.time : 0, people: opts.seats.some(s => s.bot == null),
       rnd: rng(opts.seed || 1), events: [], tubs: [], cells: new Map(), walls: [], props: [], pads: [],
       a: {}, m: {}, result: null, nextId: 1
     };
@@ -41,10 +42,11 @@
     };
     w.addProp = p => { p.id = w.nextId++; p.age = 0; w.props.push(p); return p; };
     w.live = () => w.tubs.filter(t => t.state === 'drive' || t.state === 'fall' || t.state === 'wait');
+    const side = opts.seats.map((s, i) => (mode.teams ? (s.team == null ? i % 2 : s.team) : i)), nth = [0, 0]; // teams may be picked in any order: each side's cars count off its own starting spots
     opts.seats.forEach((s, i) => w.tubs.push({
       id: i, name: s.name, driver: s.driver || 0, paint: s.tub || null, bot: s.bot == null ? null : s.bot,
-      team: mode.teams ? (s.team == null ? i % 2 : s.team) : i,
-      x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, a: 0, r: 1, mass: 1, boost: 1, boosting: false, stun: 0,
+      team: side[i], berth: mode.teams ? nth[side[i]]++ * 2 + side[i] : i,
+      x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, a: 0, r: P.size, mass: 1, boost: 1, boosting: false, stun: 0,
       state: 'drive', wait: 0, safe: 0, item: null, fx: {}, score: 0, wins: 0, hits: 0, outs: 0, lastHit: -1, lastHitT: -99,
       input: { x: 0, z: 0, boost: false, item: false }, itemHeld: false, brain: {}
     }));
@@ -65,12 +67,12 @@
     if (w.arena.init) w.arena.init(w);
     // Free-for-alls draw starting spots afresh each round, so no seat keeps the best one. Teams keep their side.
     const spots = w.tubs.map((_, i) => i); if (!w.mode.teams) for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(w.rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-    w.tubs.forEach((t, i) => { t.score = 0; place(w, t, spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
+    w.tubs.forEach((t, i) => { t.score = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
     if (w.mode.init) w.mode.init(w);
     w.emit('round', { n: w.round });
   }
   function place(w, t, i) {
-    const s = w.arena.spawn(i == null ? t.id : i, w.tubs.length, w.mode.teams ? t.team : null); // in solo games every car is its own team, which says nothing about sides
+    const s = w.arena.spawn(i == null ? t.berth : i, w.tubs.length, w.mode.teams ? t.team : null); // in solo games every car is its own team, which says nothing about sides
     let { x, z } = s;
     if (!w.floorAt(x, z)) { // hatch is gone: nearest to centre that still exists, with nobody on it
       let best = null, bd = 1e9;
@@ -78,7 +80,7 @@
       if (best) { x = best.x; z = best.z; }
     }
     for (let n = 0; n < 6; n++) for (const q of w.walls) { // never start a car astride a wall
-      const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = dx * dx + dz * dz, u = L ? clamp(((x - q.x1) * dx + (z - q.z1) * dz) / L, 0, 1) : 0, ex = x - q.x1 - dx * u, ez = z - q.z1 - dz * u, d = Math.hypot(ex, ez), need = 1.75 + q.r;
+      const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = dx * dx + dz * dz, u = L ? clamp(((x - q.x1) * dx + (z - q.z1) * dz) / L, 0, 1) : 0, ex = x - q.x1 - dx * u, ez = z - q.z1 - dz * u, d = Math.hypot(ex, ez), need = 1.75 * t.r + q.r;
       if (d < need) { const nx = d > .01 ? ex / d : 0, nz = d > .01 ? ez / d : 1; if (w.floorAt(x + nx * (need - d), z + nz * (need - d))) { x += nx * (need - d); z += nz * (need - d); } }
     }
     Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, yaw: 0, px: 0, pz: 0, safe: 1.5, lastHit: -1 });
@@ -87,9 +89,9 @@
   TT.place = place;
   // Coming back mid-game: the starting spot on your side with the most room around it, so nobody lands on top of anyone.
   function clearest(w, t) {
-    const n = w.tubs.length, T = w.mode.teams; let best = t.id, bd = -1;
+    const n = w.tubs.length, T = w.mode.teams; let best = t.berth, bd = -1;
     for (let k = 0; k < n; k++) {
-      const i = (t.id + k) % n; if (T && w.tubs[i].team !== t.team) continue;
+      const q = w.tubs[(t.id + k) % n], i = q.berth; if (T && q.team !== t.team) continue;
       const s = w.arena.spawn(i, n, T ? t.team : null); let d = w.floorAt(s.x, s.z) ? 99 : .5; if (d > 1) for (const o of w.tubs) if (o !== t && o.state === 'drive') d = Math.min(d, Math.hypot(o.x - s.x, o.z - s.z));
       if (d > bd + .01) { bd = d; best = i; }
     }
@@ -133,10 +135,10 @@
       const y = t.yaw || 0, W = (want * y >= 0 && Math.abs(want) > Math.abs(y) ? P.whip : P.settle) * dt; t.yaw = y + clamp(want - y, -W, W); t.a += t.yaw * dt;
       // A boost starts on a fresh press with enough in the tank, then runs while held: tapping an empty button does nothing, so it is plain when one is on.
       const press = !!n.boost && !t.boostHeld; t.boostHeld = !!n.boost;
-      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
+      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
       if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
       const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
-      const acc = (t.boosting ? P.boostAccel : P.accel) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
+      const acc = (t.boosting ? P.boostAccel : P.accel) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (t.fx.goo ? .3 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
       t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
       // friction acts against motion relative to the floor, sideways grip against skid
       const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0);

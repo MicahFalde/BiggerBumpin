@@ -24,7 +24,7 @@
       const m = w.m; if (m.left == null) {
         const left = up(w); if (left.length <= 1) {
           const win = left[0] || w.tubs[m.out[m.out.length - 1]]; win.wins++; m.out.filter(i => i !== win.id).concat(win.id).forEach((id, i) => { w.tubs[id].stand = (w.tubs[id].stand || 0) + i; });
-          if (win.wins >= WINS || w.round >= ROUNDS) TT.endMatch(w, TT.rank(w, t => t.wins * 1000 + (t.stand || 0))); else TT.endRound(w, [win.id]); return;
+          if (win.wins >= WINS || w.round >= ROUNDS && !TT.kit.level(w, t => t.wins * 1000 + (t.stand || 0))) TT.endMatch(w, TT.rank(w, t => t.wins * 1000 + (t.stand || 0))); else TT.endRound(w, [win.id]); return;
         }
         if ((m.wait -= dt) <= 0) open(w); return;
       }

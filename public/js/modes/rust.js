@@ -7,11 +7,11 @@
   function infect(w, t, by) { t.rust = true; t.fx = {}; w.m.hot[t.id] = by < 0 ? .6 : HOT; w.emit('rust', { id: t.id, by, x: t.x, z: t.z }); if (by >= 0) w.tubs[by].pts += SPREAD; }
   function end(w) {
     const left = clean(w); for (const t of left) t.pts += BEST; for (const t of w.tubs) t.score = Math.floor(t.pts);
-    if (w.round >= ROUNDS) TT.endMatch(w, TT.rank(w, t => t.pts)); else TT.endRound(w, left.map(t => t.id));
+    if (w.round >= ROUNDS && !TT.kit.level(w, t => t.pts)) TT.endMatch(w, TT.rank(w, t => t.pts)); else TT.endRound(w, left.map(t => t.id));
   }
   TT.mode({
     id: 'rust', name: 'Rust', teams: false, openEdge: false, goal: 'Stay clean', time: TIME, rounds: ROUNDS,
-    init(w) { w.m = { left: TIME, wait: .8, hot: w.tubs.map(() => 0) }; for (const t of w.tubs) { t.rust = false; if (w.round === 1) { t.pts = 0; t.began = false; } t.score = Math.floor(t.pts); } },
+    init(w) { w.m = { left: w.time || TIME, wait: .8, hot: w.tubs.map(() => 0) }; for (const t of w.tubs) { t.rust = false; if (w.round === 1) { t.pts = 0; t.began = false; } t.score = Math.floor(t.pts); } },
     step(w, dt) {
       const m = w.m;
       if (m.wait > 0) { m.wait -= dt; if (m.wait <= 0) { const p = w.tubs.filter(t => !t.began), t = (p.length ? p : w.tubs)[Math.floor(w.rnd() * (p.length || w.tubs.length))]; t.began = true; infect(w, t, -1); } return; }

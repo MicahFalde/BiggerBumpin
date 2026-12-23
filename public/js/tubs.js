@@ -389,9 +389,15 @@
     return g;
   };
 
+  // Building a graphics program freezes the page, and three.js throws one away as soon as nothing on screen uses it. Kept, the next screen
+  // that needs it opens at once: while the page is frozen, button presses are lost.
+  TT.keepPrograms = r => { for (const p of r.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; } };
+
   // ---------- menu turntable ----------
+  let shared = null; // one renderer draws every turntable in turn: a renderer each took most of a second to open eight cards
   TT.tubPreview = function (canvas, driver, paint) {
-    const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.outputEncoding = T.sRGBEncoding; r.setClearColor(0, 0); r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    if (!shared) { shared = new T.WebGLRenderer({ antialias: true, alpha: true }); shared.outputEncoding = T.sRGBEncoding; shared.setClearColor(0, 0); shared.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); }
+    const r = shared, pen = canvas.getContext('2d');
     const s = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 50); cam.position.set(4.6, 3.6, 4.6); cam.lookAt(0, 1.0, 0);
     s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .85)); const sun = new T.DirectionalLight(PAL.sun, 1.1); sun.position.set(-3, 6, 4); s.add(sun);
     const spin = new T.Group(); s.add(spin);
@@ -400,15 +406,16 @@
     const free = () => { spin.traverse(o => { if (o.geometry) o.geometry.dispose(); }); while (spin.children.length) spin.remove(spin.children[0]); Object.values(kit.mats).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); for (const k in kit.tex) kit.tex[k].dispose(); };
     const api = {
       set(d, p) { free(); kit = newKit(); tub = TT.makeTub({ id: 0, driver: d | 0, paint: p || null }, kit); spin.add(tub); fake.hits = 0; },
-      stop() { if (!live) return; live = false; cancelAnimationFrame(raf); free(); r.dispose(); }
+      stop() { if (!live) return; live = false; cancelAnimationFrame(raf); free(); }
     };
     api.set(driver, paint);
     const frame = now => {
       if (!live) return; if (!canvas.isConnected) { api.stop(); return; } raf = requestAnimationFrame(frame);
       const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
-      const w = canvas.clientWidth, h = canvas.clientHeight; if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
+      const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; if (w !== W || h !== H) { W = w; H = h; canvas.width = Math.round(w * r.getPixelRatio()); canvas.height = Math.round(h * r.getPixelRatio()); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
       spin.rotation.y += dt * .7; if (((now / 1000) % 6) < dt) fake.hits++; // a little cheer every few turns
-      tub.userData.update(fake, null, dt); r.render(s, cam);
+      tub.userData.update(fake, null, dt); const z = r.getSize(new T.Vector2()); if (z.x !== w || z.y !== h) r.setSize(w, h, false);
+      r.render(s, cam); TT.keepPrograms(r); pen.clearRect(0, 0, canvas.width, canvas.height); pen.drawImage(r.domElement, 0, 0, canvas.width, canvas.height);
     };
     raf = requestAnimationFrame(frame);
     return api;

@@ -35,7 +35,7 @@
     const clear = g => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); while (g.children.length) g.remove(g.children[0]); };
     v.load = w => {
       [v.arena, v.fx, v.actors].forEach(clear); v.w = w; v.round = 0;
-      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); v.actors.add(m); return m; });
+      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); m.scale.setScalar(TT.PHYS.size); v.actors.add(m); return m; });
       deck(w); rails(w);
       const a = TT.views.arenas[w.arena.id], m = TT.views.modes[w.mode.id]; if (a && a.build) a.build(v, w); if (m && m.build) m.build(v, w);
     };
@@ -123,7 +123,7 @@
       const y = n.u * q.c + n.D * q.s, z = -n.u * q.s + n.D * q.c; v.cam.position.set(n.x + jx, y, z + jz); v.cam.lookAt(n.x + jx, y - q.s, z + jz - q.c);
     }
     v.resize = () => { const W = canvas.clientWidth, H = canvas.clientHeight; r.setPixelRatio(ratio(W, H)); r.setSize(W, H, false); const F = H * (1 - v.foot); v.cam.aspect = W / Math.max(1, F); v.cam.setViewOffset(W, F, 0, 0, W, H); }; addEventListener('resize', v.resize); v.resize();
-    v.render = () => r.render(s, v.cam);
+    v.render = () => { r.render(s, v.cam); TT.keepPrograms(r); };
     v.sharp = k => { sharp = k; v.resize(); };
     v.project = (x, y, z) => { V.set(x, y, z).project(v.cam); return { x: (V.x + 1) / 2 * canvas.clientWidth, y: (1 - V.y) / 2 * canvas.clientHeight }; };
     return v;

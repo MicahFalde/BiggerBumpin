@@ -32,16 +32,16 @@
   function goal(w, team, p) {
     const m = w.m, own = m.last >= 0 && w.tubs[m.last].team !== team && w.t - m.at[team] > 2, by = m.touch[team];
     m.goals[team]++; if (by >= 0) w.tubs[by].score++; p.dead = true; m.puck = null; m.hold = 2; m.touch = [-1, -1]; m.at = [-99, -99]; m.last = -1; w.emit('goal', { team, by, own, x: p.x, z: p.z });
-    if (m.goals[team] >= WIN || m.sudden) m.end = 1.4;
+    if (!w.time && m.goals[team] >= WIN || m.sudden) m.end = 1.4;
   }
   const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team]));
   TT.mode({
     id: 'hockey', name: 'Hockey', teams: true, puck: true, openEdge: false, rink: true, goal: 'Put the puck in their net', time: TIME, win: WIN,
-    init(w) { w.m = { left: TIME, goals: [0, 0], touch: [-1, -1], at: [-99, -99], last: -1, hold: 0, still: 0, end: 0, extra: 0, sudden: false }; drop(w); },
+    init(w) { w.m = { left: w.time || TIME, goals: [0, 0], touch: [-1, -1], at: [-99, -99], last: -1, hold: 0, still: 0, end: 0, extra: 0, sudden: false }; drop(w); },
     step(w, dt) {
       const m = w.m; if (m.end) { m.end -= dt; if (m.end <= 0) finish(w); return; }
       if (!m.puck) { m.hold -= dt; if (m.hold <= 0) drop(w); return; } // clock stops between face-offs
-      if (m.sudden && (m.extra += dt) > 60) return finish(w); // nobody scored in a minute of extra time: a draw
+      if (m.sudden && (m.extra += dt) > 60 && !w.people) return finish(w); // golden goal for as long as it takes, unless only bots are playing
       m.left = Math.max(0, m.left - dt); if (m.left === 0 && !m.sudden) { if (m.goals[0] !== m.goals[1]) finish(w); else { m.sudden = true; w.emit('sudden', {}); } }
     },
     hud: (w, t) => w.m.goals[t.team],

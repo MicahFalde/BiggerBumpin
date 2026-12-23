@@ -79,7 +79,7 @@ try:
       check(over and over[-1].get('place') == 2 and over[-1].get('color', '').startswith('#'), 'over message has place and colour')
       tap(RIGHT); tap(A); time.sleep(.5); check(st()['screen'] == 'pick', 'results Change by pad: ' + st()['screen'])
       if 'hockey' in modes:
-        g.click('.modes .sign >> text=Hockey'); time.sleep(.3); g.click('[data-f=play]'); time.sleep(6.5); shot('9b_hockey')
+        g.click('.modes .sign >> text=Hockey'); time.sleep(.3); g.click('[data-f=play]'); time.sleep(.5); check(st()['screen'] == 'sides', 'hockey asks for sides'); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8)]; time.sleep(6.5); shot('9b_hockey')
         g.evaluate('(()=>{const w=TT.game.w;w.m.goals=[5,3];TT.endMatch(w, TT.rank(w, t=>w.m.goals[t.team]*100+t.score))})()'); time.sleep(5); shot('9c_hockey_results')
         check(st()['screen'] == 'results', 'hockey results'); g.keyboard.press('Escape'); time.sleep(.3)
       g.keyboard.press('Escape'); time.sleep(.3); g.keyboard.press('Escape'); time.sleep(.3)

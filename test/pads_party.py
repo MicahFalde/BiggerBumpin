@@ -13,6 +13,8 @@ try:
     g.goto('http://localhost:'+PT); g.wait_for_function('window.TT&&TT.ui&&TT.net.room'); time.sleep(.6); st=lambda:g.evaluate('TT.ui.state()')
     def tap(i,k,n=1):
       for _ in range(n): g.evaluate('([i,k])=>P[i].buttons[k].pressed=true',[i,k]); time.sleep(.05); g.evaluate('([i,k])=>P[i].buttons[k].pressed=false',[i,k]); time.sleep(.05)
+    def go_on(): # the same team game again: everybody readies up on the sides screen
+      if st()['screen']=='sides': [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.08)) for _ in range(8)]; time.sleep(.9)
     who=lambda:[(s['src'],s['name']) for s in st()['slots'] if s]
     for i in (2,5,1): g.evaluate('i=>mk(i)',i); time.sleep(.1)
     # a phone left over from last time must not walk in by itself
@@ -31,7 +33,7 @@ try:
     rd=lambda:g.evaluate("document.querySelectorAll('.seat .rdy.yes').length"); tap(2,MENU); time.sleep(.1); ck(rd()==0,'Menu does not ready up'); tap(2,UP,3); tap(2,A,2); time.sleep(.1); ck(rd()==0,'nor does A'); tap(2,B); [tap(2,B) for _ in range(9) if g.evaluate("!!document.querySelector('.seat.typing')")]; tap(2,Y); time.sleep(.1); ck(rd()==1,'Y does'); tap(2,B); time.sleep(.1); ck(rd()==0 and len(who())==3,'B takes it back'); tap(2,UP,3); tap(2,Y); time.sleep(.1); ck(rd()==1,'Y works from any line of the card'); time.sleep(.6); tap(2,Y); g.keyboard.press('Space'); time.sleep(.7); ck(st()['screen']=='join','one person ready cannot move on, not even by pressing again'); tap(5,Y); time.sleep(.7); ck(st()['screen']=='join','two of three ready: still waiting'); g.screenshot(path=SH+'ready.png'); tap(1,Y); time.sleep(.9); ck(st()['screen']=='pick','all ready goes on to the games')
     # the captain sets everything with the stick: right to the options, down through them, left and right change them
     for _ in range(9):
-      if st()['focus'] in ('games','total','skill','sides','back','play'): break
+      if st()['focus'] in ('games','time','total','skill','sides','back','play'): break
       tap(2,RIGHT)
     for _ in range(6):
       if st()['focus']=='games': break
@@ -42,9 +44,9 @@ try:
       if f in('games','total','skill'): tap(2,LEFT); ck(st()[f]!=s0[f],f'stick changes {f} {s0[f]} to {st()[f]}'); tap(2,RIGHT)
       tap(2,DOWN)
     ck({'games','total','skill','play'}<=set(seen),'down goes through every option '+str(seen)); g.screenshot(path=SH+'options.png')
-    [tap(2,UP) for _ in range(6)]; ck(st()['focus'][:2] in ('a-','m-'),'up goes back to the maps '+str(st()['focus'])); [tap(2,RIGHT) for _ in range(3)]; tap(2,B); ck(st()['focus'][:2]=='a-' and st()['screen']=='pick','B steps back to the maps'); [tap(2,UP) for _ in range(3)]; [tap(2,LEFT) for _ in range(5)]; tap(2,RIGHT); ck(st()['focus'][:2]=='m-','left goes back to the games '+str(st()['focus']))
+    [tap(2,UP) for _ in range(6)]; ck(st()['focus'][:2] in ('a-','m-'),'up goes back to the maps '+str(st()['focus'])); [tap(2,RIGHT) for _ in range(9) if st()['focus'][:2] in ('a-','m-')]; tap(2,B); ck(st()['focus'][:2]=='a-' and st()['screen']=='pick','B steps back to the maps'); [tap(2,UP) for _ in range(3)]; [tap(2,LEFT) for _ in range(9)]; ck(st()['focus'][:2]=='m-','left goes back to the games '+str(st()['focus']))
     # pick: only the captain (the first controller) steers
-    f0=st()['focus']; tap(5,RIGHT,2); tap(1,A); ck(st()['focus']==f0,'other controllers do not move the menu'); tap(2,RIGHT); ck(st()['focus']!=f0,"the captain's does"); tap(2,A); m=st()['pick']['mode']; ck('m-'+m==st()['focus'],'A picks a game '+m); tap(2,A); ck(st()['focus'].startswith('a-'),'A again goes to the maps '+st()['focus']); tap(2,RIGHT); mv=st()['focus']; tap(2,A); ck(mv=='a-'+st()['pick']['arena'],'A picks the highlighted map'); tap(2,A); ck(st()['focus']=='play','A again goes to Play'); g.screenshot(path=SH+'pick.png'); [g.click('[data-f=games] [data-dir="-1"]') for _ in range(2)]; time.sleep(.1); print('focus',st()['focus']); g.evaluate("TT.ui.focus&&TT.ui.focus('play')"); tap(2,A); time.sleep(1); ck(st()['screen']=='play','A on Play starts it')
+    f0=st()['focus']; tap(5,RIGHT,2); tap(1,A); ck(st()['focus']==f0,'other controllers do not move the menu'); tap(2,DOWN); ck(st()['focus']!=f0,"the captain's does"); tap(2,A); m=st()['pick']['mode']; ck('m-'+m==st()['focus'],'A picks a game '+m); tap(2,A); ck(st()['focus'].startswith('a-'),'A again goes to the maps '+st()['focus']); tap(2,RIGHT); mv=st()['focus']; tap(2,A); ck(mv=='a-'+st()['pick']['arena'],'A picks the highlighted map'); tap(2,A); ck(st()['focus']=='play','A again goes to Play'); g.screenshot(path=SH+'pick.png'); [g.click('[data-f=games] [data-dir="-1"]') for _ in range(2)]; time.sleep(.1); print('focus',st()['focus']); g.evaluate("TT.ui.focus&&TT.ui.focus('play')"); tap(2,A); time.sleep(1); [tap(int(q),Y) for q in g.evaluate('Object.keys(P)') if st()['screen']=='sides']; time.sleep(1); ck(st()['screen']=='play','A on Play starts it')
     g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.3); seat=lambda s:g.evaluate('s=>TT.game.opts.seats.findIndex(x=>x.src===s)',s)
     srcs=[s for s,_ in who()]
     for n,i in enumerate((2,5,1)): g.evaluate('([i,x,z])=>{P[i].axes[0]=x;P[i].axes[1]=z}',[i,[1,-1,0][n],[0,0,1][n]])
@@ -61,11 +63,11 @@ try:
     # it drops while a spare has been lying there for a while: A on the spare picks the car up
     g.evaluate('mk(4)'); time.sleep(.2); g.evaluate('performance.__n=performance.now;performance.now=()=>performance.__n.call(performance)+30000'); time.sleep(.2); g.evaluate('delete P[0]'); time.sleep(.4); ck(st()['layer']=='unplug','a long-idle spare is not taken for it'); g.screenshot(path=SH+'lost.png'); tap(4,A); time.sleep(.3); ck(st()['layer'] is None,'A on the spare carries on'); g.evaluate('P[4].axes[0]=-1'); time.sleep(.3); ck(g.evaluate('k=>TT.game.w.tubs[k].input.x<-.5',mine),'with the same car'); g.evaluate('P[4].axes[0]=0'); mk5=4
     END="TT.endMatch(TT.game.w,TT.rank(TT.game.w,t=>-t.id))"
-    g.evaluate(END); g.wait_for_function("TT.ui.state().screen=='results'",timeout=9000); time.sleep(2.7); g.screenshot(path=SH+'results.png'); tap(1,A); time.sleep(.3); ck(st()['screen']=='results','someone else cannot start the next game'); tap(2,A); time.sleep(.8); ck(st()['screen']=='play' and g.evaluate('TT.game.w.phase')!='over','A on Next game goes on'); ck({'Max','Jo','Pia'}<=set(g.evaluate('TT.game.opts.seats.map(s=>s.name)')),'everyone is still in, names kept')
+    g.evaluate(END); g.wait_for_function("TT.ui.state().screen=='results'",timeout=9000); time.sleep(2.7); g.screenshot(path=SH+'results.png'); tap(1,A); time.sleep(.3); ck(st()['screen']=='results','someone else cannot start the next game'); tap(2,A); time.sleep(.8); ck(st()['screen']=='sides','the same team game asks for sides again'); go_on(); ck(st()['screen']=='play' and g.evaluate('TT.game.w.phase')!='over','A on Next game goes on'); ck({'Max','Jo','Pia'}<=set(g.evaluate('TT.game.opts.seats.map(s=>s.name)')),'everyone is still in, names kept')
     for _ in range(9):
-      g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.2); g.evaluate(END); g.wait_for_function("TT.ui.state().screen=='results'",timeout=9000); time.sleep(2.7); tap(2,A); time.sleep(.6)
+      g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.2); g.evaluate(END); g.wait_for_function("TT.ui.state().screen=='results'",timeout=9000); time.sleep(2.7); tap(2,A); time.sleep(.6); go_on()
       if st()['screen']=='board': break
-    ck(st()['screen']=='board','the party ends on the leaderboard'); time.sleep(2.6); g.screenshot(path=SH+'board.png'); tap(2,A); time.sleep(.6); ck(st()['screen']=='play','A plays again')
+    ck(st()['screen']=='board','the party ends on the leaderboard'); time.sleep(2.6); g.screenshot(path=SH+'board.png'); tap(2,A); time.sleep(.6); go_on(); ck(st()['screen']=='play','A plays again')
     tap(2,MENU); tap(2,DOWN,2); tap(2,A); time.sleep(.4); ck(st()['screen']=='title','Quit goes home'); tap(2,A); time.sleep(.3); ck(st()['screen']=='join' and len(who())==4 and not any(s[0]=='p' for s,_ in who()),'a new party has no phones until they join '+str(who()))
     tap(2,Y); time.sleep(.6); ck(st()['screen']=='join','the captain alone cannot skip the others'); [tap(int(i),Y) for i in g.evaluate('Object.keys(P)') if i!='2']; time.sleep(.8); ck(st()['screen']=='pick','all ready goes on')
     # next time: names are picked, not typed, on whichever controller

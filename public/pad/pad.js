@@ -12,7 +12,7 @@
   let room = ((location.search.slice(1).match(/[a-z]{4}/i) || [''])[0]).toUpperCase();
   const myTok = () => { const t = store.get('tok', null); return t && t.room === room ? t.token : undefined; };
 
-  let ws = null, seat = -1, want = false, stop = false, hostUp = true, phase = 'lobby', tries = 0, everUp = false, retry = 0, fullT = 0;
+  let ws = null, seat = -1, num = 0, want = false, stop = false, hostUp = true, phase = 'lobby', tries = 0, everUp = false, retry = 0, fullT = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
   const show = s => { if (body.dataset.s !== s) { release(); body.dataset.s = s; } };
@@ -46,7 +46,7 @@
       <rect x="-14" y="18" width="28" height="5" rx="2.5" fill="${INK}" opacity=".3"/>
       <path d="M0 -4V-10" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cy="-14" r="8" fill="none" stroke="${INK}" stroke-width="3.5"/>
       <circle cy="36" r="4.5" fill="${INK}"/>${flag}
-      ${seat >= 0 ? `<text y="-32" text-anchor="middle" dominant-baseline="central" font-family="Striper" font-size="22" fill="${CREAM}" stroke="${INK}" stroke-width="4" paint-order="stroke">${seat + 1}</text>` : ''}`;
+      ${seat >= 0 ? `<text y="-32" text-anchor="middle" dominant-baseline="central" font-family="Striper" font-size="22" fill="${CREAM}" stroke="${INK}" stroke-width="4" paint-order="stroke">${num + 1}</text>` : ''}`;
     $('who').textContent = DRIVERS[look.driver].name; $('face').src = face(look.driver);
   }
   // portraits rendered from the real cars by test/pad_portraits.py
@@ -101,7 +101,7 @@
       if (m.why === 'kicked') return kickedNote();
     }
     if (m.t === 'seat') {
-      seat = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = true;
+      seat = num = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = true;
       store.set('was', seat); $('go').textContent = 'Done'; paintSeat(); if (body.dataset.s !== 'menu') show('drive'); link(); flush(true); return;
     }
     if (m.t === 'host') { hostUp = true; return link(); }
@@ -147,7 +147,10 @@
     $('mvote').hidden = !m.vote;
     if (m.at === 'vote') { kids.push(el('h2', 'mhead', 'Captain')); const d = el('div', 'words vote'); for (const [id, name] of m.names) { const b = act(name, 'vote:' + id); b.setAttribute('aria-pressed', id === m.mine); d.append(b); } kids.push(d); }
     else if (m.at === 'lobby') { const d = el('div', 'crew'); for (const [name, ok] of m.crew) d.append(el('p', ok ? 'ok' : '', name)); kids.push(d); set(m.ready ? 'Ready' : 'Ready up', 'ready'); }
-    else if (m.at === 'setup' && m.boss) {
+    else if (m.at === 'sides') {
+      const d = el('div', 'sidepick'); m.teams.forEach(([name, c, ink], t) => { const b = act(name, 'side:' + t); b.style.setProperty('--t', c); b.style.setProperty('--ti', ink); b.setAttribute('aria-pressed', t === m.side); d.append(b); }); kids.push(d);
+      if (m.boss) { const w = el('div', 'words one'); w.append(act('Change game', 'change')); kids.push(w); } set(m.ready ? 'Ready' : 'Ready up', 'ready');
+    } else if (m.at === 'setup' && m.boss) {
       const nameOf = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1], pic = id => { const i = el('img'); i.src = '/maps/' + id + '.webp'; i.alt = ''; i.width = 400; i.height = 225; return i; }, open = p => () => { buzz(8); pane = p; box.scrollTop = 0; paintMenu(); };
       if (pane) {
         const map = pane === 'map', d = el('div', map ? 'mapgrid' : 'words modes'); kids.push(el('h2', 'mhead', map ? 'Map' : 'Game'));
@@ -157,7 +160,7 @@
       const two = el('div', 'picks'), g = el('button', 'pgame'); g.append(el('span', '', 'Game'), el('b', '', nameOf(m.modes, m.mode))); g.onclick = open('game'); two.append(g);
       if (m.arenas.length) { const a = el('button', 'pmap'); a.append(pic(m.arena), el('span', '', 'Map'), el('b', '', nameOf(m.arenas, m.arena))); a.onclick = open('map'); a.disabled = m.arenas.length < 2; two.append(a); } kids.push(two);
       const steps = el('div', 'steps');
-      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
+      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]], m.time ? [['Time', 'time', m.time]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
         const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
         less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
         d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);
@@ -168,13 +171,13 @@
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
     else if (m.at === 'paused') { say('Paused'); if (m.go) set('Resume', 'resume'); else say(m.by + ' can resume', 'mline'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
     else if (m.at === 'next') say("You're in the next game"); else say('Use the laptop');
-    go.classList.toggle('yes', m.at === 'lobby' && m.ready); $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
+    go.classList.toggle('yes', (m.at === 'lobby' || m.at === 'sides') && m.ready); $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
   }
 
   function paintSeat() {
     const c = SEATS[seat] || COLORS[look.tub.a], r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
     body.style.setProperty('--seat', c); body.style.setProperty('--seatInk', (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#173a40' : '#f4f1e6');
-    $('num').textContent = seat + 1; $('me').textContent = $('mme').textContent = look.name || DRIVERS[look.driver].name; $('mnum').textContent = seat + 1; drawTub();
+    $('num').textContent = num + 1; $('me').textContent = $('mme').textContent = look.name || DRIVERS[look.driver].name; $('mnum').textContent = num + 1; drawTub();
     document.querySelector('meta[name=theme-color]').content = c;
   }
   const ORD = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -182,7 +185,7 @@
   function setState(m) {
     if (m.s === 'over') lastPlace = m.place | 0;
     phase = ['lobby', 'play', 'over'].includes(m.s) ? m.s : phase;
-    if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; paintSeat(); }
+    if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; if (Number.isInteger(m.num)) num = m.num; paintSeat(); }
     body.classList.toggle('over', phase === 'over' && m.place > 0);
     if (phase === 'over') { $('place').textContent = m.place > 0 ? ORD(m.place | 0) : ''; $('score').textContent = Number.isFinite(m.score) ? m.score : ''; if (m.place === 1) buzz([40, 60, 40, 60, 160]); }
     if (phase === 'play') { setItem(null); power(null); if (body.dataset.s !== 'drive') show('drive'); }

@@ -18,13 +18,12 @@
 
   // ---------- little drawings ----------
   // Live 3D turntables (TT.tubPreview) for the laptop pickers. One canvas per key, kept across redraws and
-  // moved into each new [data-pv] box; anything not shown after a redraw is stopped and its GL context released.
+  // moved into each new [data-pv] box; anything not shown after a redraw is stopped.
   const PV = {};
   const pv = (key, driver, tub) => TT.tubPreview ? `<div class="prev live" data-pv="${key}" data-d="${driver | 0}" data-t="${esc(JSON.stringify(tub || null))}"></div>` : `<div class="prev"></div>`;
   function killPv(k) {
     const p = PV[k]; delete PV[k]; if (!p) return;
     try { p.api.stop(); } catch (e) { /* already stopped */ }
-    try { const gl = p.cv.getContext('webgl2') || p.cv.getContext('webgl'), x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* gone */ }
   }
   function mountPv() {
     const seen = new Set();
@@ -69,7 +68,7 @@
     const k = src[0], lk = lookFor(src, i);
     L.slots[i] = { src, kind: k, driver: lk.driver, tub: lk.tub, own: lk.own, name: lk.own || DR[lk.driver].name, row: k === 'k' ? READY : NAMED };
     if (cur === 'join') nameList(L.slots[i]);
-    L.total = Math.max(L.total, players()); au('sfx', 'join', { n: i }); if (k === 'g') TT.input.rumble(src, .4); if (cur === 'join') render(); else tellPhones(); return i;
+    L.total = Math.max(L.total, players()); au('sfx', 'join', { n: i }); if (k === 'g') TT.input.rumble(src, .4); if (lobby()) render(); else tellPhones(); return i;
   }
   function leave(i) { const s = L.slots[i]; if (!s) return; if (s.kind === 'p') TT.net.release(+s.src.slice(1)); if (L.type === i) L.type = null; L.slots[i] = null; au('sfx', 'leave'); render(); goOn(); }
   // ---------- the captain ----------
@@ -84,10 +83,10 @@
   const mayRun = src => src === 'kb' || src === 'mouse' || isCap(src) || (src[0] === 'k' && slotOf(src) < 0) || (M && M.kind === 'season') || (layer && layer.id === 'unplug') || (cur === 'title' && slotOf(src) < 0);
   const CROWN = '<svg viewBox="0 0 24 24" class="gl crown"><path d="M3 8l4.6 3.6L12 5l4.4 6.6L21 8l-1.8 10.5H4.8z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
   const VIEW = '<svg viewBox="0 0 24 24" class="gl"><rect x="4" y="4.5" width="11" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M9 17.5v.4a1.6 1.6 0 0 0 1.6 1.6h7.8a1.6 1.6 0 0 0 1.6-1.6v-5.8a1.6 1.6 0 0 0-1.6-1.6H18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'; // the controller's View button
-  const capEl = document.createElement('div'); capEl.id = 'cap'; document.body.append(capEl); let capWas = '', V = null; // V: a vote going on
-  const canVote = () => !V && humans().length > 1 && !(M && M.kind === 'season') && (['join', 'pick', 'results', 'board'].includes(cur) && !layer || cur === 'play' && layer && layer.id === 'pause');
+  const capEl = document.createElement('div'); capEl.id = 'cap'; capEl.hidden = true; document.body.append(capEl); let capWas = '', V = null; // V: a vote going on
+  const canVote = () => !V && humans().length > 1 && !(M && M.kind === 'season') && (['join', 'pick', 'sides', 'results', 'board'].includes(cur) && !layer || cur === 'play' && layer && layer.id === 'pause');
   function paintCap() {
-    const c = captain(), on = c && !V && !(M && M.kind === 'season') && (cur === 'title' && humans().length > 1 || ['join', 'pick', 'results', 'board'].includes(cur) || cur === 'play' && layer && layer.id === 'pause');
+    const c = captain(), on = c && !V && !(M && M.kind === 'season') && (cur === 'title' && humans().length > 1 || ['join', 'pick', 'sides', 'results', 'board'].includes(cur) || cur === 'play' && layer && layer.id === 'pause');
     const h = on ? `${CROWN}${chip(L.slots.indexOf(c), c.name)}${canVote() ? `<button type="button" tabindex="-1">${pads().length ? VIEW : ''}Vote</button>` : ''}` : ''; if (h !== capWas) { capEl.innerHTML = capWas = h; capEl.hidden = !h; }
   }
   capEl.addEventListener('click', e => { if (e.target.closest('button')) callVote(); });
@@ -113,7 +112,7 @@
     const n = {}, h = humans(); for (const s of h) if (V.in[s.src]) n[V.in[s.src]] = (n[V.in[s.src]] || 0) + 1; const max = Math.max(0, ...Object.values(n)), top = h.filter(s => max && n[s.src] === max), c = captain();
     const won = !top.length || top.includes(c) ? c : top[Math.random() * top.length | 0]; if (!won) return endVote(null); L.cap = won.src; L.voted = true; V.won = won; V.left = 1.9; au('sfx', 'join', { n: L.slots.indexOf(won) }); showVote();
   }
-  function endVote() { const again = V && V.again; V = null; closeLayer(); if (again) openLayer(again); else if (cur === 'join') render(); }
+  function endVote() { const again = V && V.again; V = null; closeLayer(); if (again) openLayer(again); else if (lobby()) { render(); goOn(); } }
 
   // A controller nobody has seen yet presses A anywhere but the sign-up screen: it gets a seat, and in a match a bot's car.
   function lateJoin(src) {
@@ -164,12 +163,13 @@
     if (s.ready) return isCap(s.src) && allReady() ? ACT.next() : undefined; s.ready = true; s.row = lastRow(s); au('sfx', 'ok'); render();
     goOn();
   }
-  const goOn = () => setTimeout(() => { if (cur === 'join' && !layer && allReady() && !spare()) ACT.next(); }, 450);
+  const lobby = () => cur === 'join' || cur === 'sides'; // the screens where everybody has to be ready
+  const goOn = () => setTimeout(() => { if (cur === 'sides' && !layer && !V && allReady()) return startSides(); if (cur === 'join' && !layer && allReady() && !spare()) ACT.next(); }, 450);
   function seatPhone(m) {
     const src = 'p' + m.seat; let i = slotOf(src);
     if (i < 0) { i = freeSlot(m.seat); if (i < 0) return; L.slots[i] = { src, kind: 'p' }; au('sfx', 'join', { n: i }); L.total = Math.max(L.total, players()); }
     const s = L.slots[i], d = (m.driver | 0) % DR.length; Object.assign(s, { name: m.name || DR[d].name, driver: d, tub: m.tub || { a: i % COLORS.length, b: 6, p: 0, f: 0 }, off: m.on === false }); if (m.name && !DR.some(q => q.name === m.name)) remember(m.name.slice(0, 12));
-    const j = sitIn(i); TT.net.toPad(m.seat, { t: 'state', s: inMatch() && j >= 0 ? 'play' : 'lobby', color: seatCol(j >= 0 ? j : i), score: 0, place: 0 });
+    const j = sitIn(i); TT.net.toPad(m.seat, { t: 'state', s: inMatch() && j >= 0 ? 'play' : 'lobby', num: j >= 0 ? j : i, color: seatCol(j >= 0 ? j : i), score: 0, place: 0 });
     delete sent[m.seat]; tellPhones();
   }
   // Someone who joins while a match is on takes over a bot's car. Returns their slot, or -1 when there is no car for them yet.
@@ -177,7 +177,7 @@
     if (!inMatch() || M.kind !== 'party') return -1;
     const me = L.slots[i], S = M.opts.seats, had = S.find(x => x.src === me.src); if (had) return had.slot;
     let k = S.findIndex(x => !x.src && x.slot === i); if (k < 0) k = S.findIndex(x => !x.src && !L.slots[x.slot]); if (k < 0) return -1;
-    const s = S[k]; s.src = me.src; s.name = me.name; if (s.slot !== i) { L.slots[i] = null; L.slots[s.slot] = me; }
+    const s = S[k]; if (s.team != null) me.side = s.team; s.src = me.src; s.name = me.name; if (s.slot !== i) { L.slots[i] = null; L.slots[s.slot] = me; }
     const nm = M.cards[k].el.querySelector('.nm'); nm.innerHTML = `<span class="nt">${esc(s.name)}</span>`; M.tags[k].querySelector('span').textContent = s.name;
     return s.slot;
   }
@@ -190,10 +190,10 @@
     if (s.src) saveLook(s);
     au('sfx', 'move'); render();
   }
-  function partySeats() {
+  function partySeats(cars) {
     const out = [], used = new Set();
     L.slots.forEach((s, i) => { if (s && !s.off) { out.push({ slot: i, name: s.name, driver: s.driver, tub: s.tub, src: s.src }); used.add(s.driver); } });
-    let bots = Math.max(0, Math.min(8, L.total) - out.length), d = 0;
+    let bots = Math.max(0, (cars || Math.min(8, L.total)) - out.length), d = 0;
     for (let i = 0; i < 8 && bots > 0; i++) if (!L.slots[i] || L.slots[i].off) {
       while (used.has(d % DR.length) && used.size < DR.length) d++; const old = party() && P.rows[i], same = old && DR[old.driver] && old.name === DR[old.driver].name && !out.some(x => x.driver === old.driver); // a bot stays itself for the whole party
       const dv = same ? old.driver : d % DR.length; used.add(dv); if (!same) d++;
@@ -242,6 +242,8 @@
     return { mode: m.id, arena: m.home && ok.some(a => a.id === m.home) ? m.home : any(fresh.length ? fresh : ok).id, teams: !!m.either && Math.random() < .5 };
   }
   const bgPick = () => pick.mix ? startBg() : startBg(pick.mode, pick.arena);
+  // Timed games: half a minute to ten, remembered for each game. Left alone, a game keeps its own time and its own finish line.
+  const mins = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, timeOf = id => { const t = pick.times && +pick.times[id]; return t >= 30 && t <= 600 && t % 30 === 0 ? t : TT.modes[id].time; };
   const sides = id => !!(TT.modes[id].either && pick.teams); // Solo or Teams, for the modes that can be played either way
   function startBg(mode, arena) {
     const ms = modeList(); if (!ms.length) return;
@@ -257,7 +259,7 @@
     if (kind !== 'bg') {
       buildHud(); buildTags(); musicN++;
       au('music', ['match1', 'match2', 'match3'][musicN % 3]);
-      opts.seats.forEach((s, i) => { if (s.src && s.src[0] === 'p') TT.net.toPad(+s.src.slice(1), { t: 'state', s: 'play', color: seatCol(s.slot), score: 0, place: 0 }); });
+      opts.seats.forEach((s, i) => { if (s.src && s.src[0] === 'p') TT.net.toPad(+s.src.slice(1), { t: 'state', s: 'play', num: s.slot, color: seatCol(s.slot), score: 0, place: 0 }); });
     }
     return true;
   }
@@ -266,7 +268,7 @@
 
   G.on((e, w) => {
     if (!M || w !== G.w) return;
-    if (M.kind === 'bg') { if (e.t === 'over') setTimeout(() => { if (M && M.kind === 'bg' && G.w === w) cur === 'pick' ? bgPick() : startBg(); }, 2500); return; }
+    if (M.kind === 'bg') { if (e.t === 'over') setTimeout(() => { if (M && M.kind === 'bg' && G.w === w) cur === 'pick' ? bgPick() : cur === 'sides' && T ? startBg(T.mode, T.arena) : startBg(); }, 2500); return; }
     au('event', e, w); TT.talk.event(e, w);
     const S = M.opts.seats, src = i => (S[i] && S[i].src) || null, pad = i => { const s = src(i); return s && s[0] === 'p' ? +s.slice(1) : -1; };
     const fx = (i, m) => { const p = pad(i); if (p >= 0) TT.net.toPad(p, Object.assign({ t: 'fx' }, m)); }, rum = (i, v) => { const s = src(i); if (s) TT.input.rumble(s, Math.min(1, v)); };
@@ -283,6 +285,7 @@
     else if (e.t === 'rust') { koFeed(e.by, e.id, 'rusty'); fx(e.id, { k: 'fall' }); rum(e.id, .6); }
     else if (e.t === 'sling') { fx(e.to, { k: 'hit', p: e.power }); rum(e.to, .35 + e.n * .25); rum(e.id, .3); if (e.n > 1) koFeed(e.id, e.to, 'slung', true); }
     else if (e.t === 'pin') rum(e.id, .2);
+    else if (e.t === 'caught') { feed(e.id, 'stuck in paint'); rum(e.id, .8); }
     else if (e.t === 'strike') { feed(e.id, 'strike'); rum(e.id, .8); }
     else if (e.t === 'towed') { koFeed(-1, e.id, 'towed'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
     else if (e.t === 'puff') { feed(e.id, 'puffs up'); rum(e.id, .7); }
@@ -305,7 +308,7 @@
     if (top.some(i => w.tubs[i].team !== w.tubs[top[0]].team)) banner('Draw', null, 2.6); else if (tw >= 0 && w.mode.teams) banner(TEAMN[tw] || 'Team', TEAM()[tw], 2.6, 'Wins'); else banner(nameOfTub(top[0]), slotColOfTub(top[0]), 2.6, 'Wins');
     S.forEach((s, i) => {
       if (!s.src) return; if (pl[i] === 0) TT.input.rumble(s.src, .7);
-      if (s.src[0] === 'p') { const p = +s.src.slice(1); if (pl[i] === 0) TT.net.toPad(p, { t: 'fx', k: 'win' }); TT.net.toPad(p, { t: 'state', s: 'over', score: hudVal(w, w.tubs[i]), place: pl[i] + 1, color: seatCol(s.slot) }); }
+      if (s.src[0] === 'p') { const p = +s.src.slice(1); if (pl[i] === 0) TT.net.toPad(p, { t: 'fx', k: 'win' }); TT.net.toPad(p, { t: 'state', s: 'over', score: hudVal(w, w.tubs[i]), place: pl[i] + 1, num: s.slot, color: seatCol(s.slot) }); }
     });
     if (M.kind === 'season') M.season = SEASON.record(rank); else if (P) M.set = scoreParty(rank, pl);
     setTimeout(() => { if (M && M.done && cur === 'play') go('results'); }, 2800);
@@ -351,13 +354,13 @@
     M.clock.classList.toggle('late', left != null && left <= 10);
     const gl = teamGoals(w); if (gl) M.tg.forEach((el, k) => { if (M.tgv[k] !== gl[k]) { M.tgv[k] = gl[k]; el.textContent = gl[k]; } });
     if (gl && w.m.sudden && M.clock.textContent !== '0:00') M.clock.textContent = '0:00';
-    const rt = max || w.round > 1 ? 'Round ' + w.round + (w.mode.rounds ? '/' + w.mode.rounds : '') : ''; if (M.rnd.textContent !== rt) M.rnd.textContent = rt;
+    const rt = max || w.round > 1 ? 'Round ' + w.round + (w.mode.rounds >= w.round ? '/' + w.mode.rounds : '') : ''; if (M.rnd.textContent !== rt) M.rnd.textContent = rt;
     if (M.aim && (w.phase !== 'count' || w.round > 1)) { M.aim.remove(); M.aim = null; }
     if (w.phase === 'count') { const n = Math.ceil(w.phaseT); if (n !== M.count && n <= 3 && n > 0) { M.count = n; banner(String(n), null, .9); au('sfx', 'count', { n }); } } else M.count = 0;
     au('urgency', left != null ? Math.max(0, Math.min(1, 1 - left / 30)) : (max && w.tubs.some(t => hudVal(w, t) >= max - 1) ? .5 : 0));
     w.tubs.forEach((t, i) => {
       const c = M.cards[i], v = hudVal(w, t);
-      if (c.v !== v) { c.v = v; if (c.sc) c.sc.textContent = v; c.pips.forEach((p, k) => p.classList.toggle('on', k < v)); }
+      if (c.v !== v) { c.v = v; if (c.sc) { c.sc.textContent = v; c.sc.dataset.n = Math.min(6, String(v).length); } c.pips.forEach((p, k) => p.classList.toggle('on', k < v)); }
       if (c.lv.length && c.l !== t.lives) { c.l = t.lives; c.lv.forEach((p, k) => p.classList.toggle('on', k < t.lives)); }
       if (c.ten) { const n = Math.max(0, Math.ceil(w.mode.hp ? t.hp / w.mode.hp * 10 : t.charge / w.mode.charge * 10)); if (c.n !== n) { c.n = n; [...c.ten.children].forEach((p, k) => p.classList.toggle('on', k < n)); c.ten.dataset.v = n > 6 ? 'ok' : n > 3 ? 'mid' : 'low'; } }
       const mk = w.phase === 'over' ? '' : w.mode.id === 'fuse' && v !== '' ? 'bomb' : t.rust ? 'rusty' : w.mode.id === 'hill' && !w.mode.teams && w.m.king === t.id || w.mode.id === 'own' && w.m.own === t.id || w.m.big === t.id ? 'has' : ''; if (c.mark !== mk) { if (c.mark) c.el.classList.remove(c.mark); if (mk) c.el.classList.add(mk); c.mark = mk; }
@@ -390,7 +393,7 @@
     if (!quiet) au('sfx', 'move');
   }
   function restoreFocus() {
-    const k = focusMem[layer ? 'layer:' + layer.id : cur], list = stops(); focusEl = null;
+    const k = focusMem[layer ? 'layer:' + layer.id : cur], list = stops(); focusEl = null; if (cur === 'sides' && !layer) return; // everybody has their own bar there
     let el = (k && list.find(e => e.dataset.f === k)) || root().querySelector('[data-first]') || list[0];
     setFocus(el, true);
   }
@@ -431,16 +434,16 @@
     // Pads wear out: B, the triggers and the stick are enough for everything. Any button at all gets a controller into sign-up.
     const dir = ['up', 'down', 'left', 'right'].includes(act);
     if (src[0] === 'g' && !dir && !V && !layer && cur === 'title' && act !== 'ok' && act !== 'y') { const f = ui.querySelector('[data-act="party"]'); if (f) { activate(f, src); if (slotOf(src) < 0) join(src); } return; }
-    if (src[0] === 'g' && !dir && !V && !layer && cur === 'join' && slotOf(src) < 0) act = 'ok';
+    if (src[0] === 'g' && !dir && !V && !layer && lobby() && slotOf(src) < 0) act = 'ok';
     if (act === 'any') return;
-    if (act === 'y' || act === 'b') { const i = slotOf(src); if (V || layer || cur !== 'join' || i < 0 || L.slots[i].type) act = act === 'y' ? 'ok' : 'back'; }
+    if (act === 'y' || act === 'b') { const i = slotOf(src); if (V || layer || !lobby() || i < 0 || L.slots[i].type) act = act === 'y' ? 'ok' : 'back'; }
     // Players are still hammering boost and item when a match ends: the results stay put until they have been seen.
     if ((cur === 'results' || cur === 'board') && src !== 'kb' && (act === 'back' || performance.now() < calm)) return;
     // A spare controller pressing A while somebody's controller is missing carries on for them.
-    if (act === 'ok' && src[0] === 'g' && slotOf(src) < 0) { const lost = L.slots.filter(s => s && s.kind === 'g' && !padOn(+s.src.slice(1))), s = lost.find(q => layer && layer.id === 'unplug' && q.src === 'g' + layer.pad) || lost[0]; if (s) { TT.input.take(src, s.src); if (cur !== 'title') { au('sfx', 'join', { n: L.slots.indexOf(s) }); if (cur === 'join') render(); else hello(s); return; } src = s.src; } }
+    if (act === 'ok' && src[0] === 'g' && slotOf(src) < 0) { const lost = L.slots.filter(s => s && s.kind === 'g' && !padOn(+s.src.slice(1))), s = lost.find(q => layer && layer.id === 'unplug' && q.src === 'g' + layer.pad) || lost[0]; if (s) { TT.input.take(src, s.src); if (cur !== 'title') { au('sfx', 'join', { n: L.slots.indexOf(s) }); if (lobby()) render(); else hello(s); return; } src = s.src; } }
     if (V) return voteNav(src, act);
     if (act === 'view') { if (slotOf(src) >= 0) callVote(); return; }
-    if (cur === 'join' && !layer && SCR.join.nav(src, act)) return;
+    if (lobby() && !layer && SCR[cur].nav(src, act)) return;
     if (src[0] === 'g' && act === 'ok' && ['pick', 'play', 'results', 'board'].includes(cur) && slotOf(src) < 0 && !(M && M.opts.seats.some(x => x.src === src)) && !(layer && layer.id === 'unplug') && lateJoin(src)) return;
     if (cur === 'play' && act === 'ok' && src[0] === 'g' && slotOf(src) >= 0 && inMatch() && M.kind === 'party' && !M.opts.seats.some(x => x.src === src || x.lost === src)) { const k = sitIn(slotOf(src)); if (k >= 0) { hello(L.slots[k]); return; } } // signed up, but the match began without them
     if (cur === 'play' && !layer) { if (act === 'start' || (src === 'kb' && act === 'back')) pause(src); return; }
@@ -475,7 +478,7 @@
     const k = KEYS[e.code]; if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/INPUT|TEXTAREA/.test(e.target.tagName) || typed(e)) return;
     e.preventDefault(); if (e.repeat && !/up|down|left|right/.test(k[1])) return;
-    if (e.repeat && cur === 'join') return;
+    if (e.repeat && lobby()) return;
     nav(k[0], e.code === 'Tab' && e.shiftKey ? 'untab' : k[1]);
   });
   // Mouse: hover moves the focus, click does the thing, arrows inside steppers step.
@@ -506,7 +509,7 @@
     render();
     tellPhones();
     if (name !== 'play') { hudEl.hidden = true; tagsEl.innerHTML = ''; }
-    if (!['play', 'results'].includes(name)) { au('music', 'menu'); for (const k in TT.net.seats) TT.net.toPad(+k, { t: 'state', s: 'lobby', color: seatCol(Math.max(0, slotOf('p' + k))), score: 0, place: 0 }); }
+    if (!['play', 'results'].includes(name)) { au('music', 'menu'); for (const k in TT.net.seats) TT.net.toPad(+k, { t: 'state', s: 'lobby', num: Math.max(0, slotOf('p' + k)), color: seatCol(Math.max(0, slotOf('p' + k))), score: 0, place: 0 }); }
   }
   function render() {
     const s = SCR[cur]; ui.className = 'scr-' + cur; focusEl = null;
@@ -598,15 +601,68 @@
         <section class="board">
           <div class="pane"><h3 class="big">Game</h3><div class="modes">${[{ id: 'mix', name: 'Mix' }, ...modeList()].map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === on ? 'sel' : '', attrs: `data-id="${x.id}" ${x.id === on ? 'data-first' : ''}` })).join('')}</div></div>
           <div class="pane maps"><h3 class="big">Map</h3><div class="arenas">${ar.map(a => btn('a-' + a.id, 'arena', `<img src="maps/${a.id}.webp" alt="" width="400" height="225"><span>${esc(a.name)}</span>`, { cls: !mix && a.id === pick.arena ? 'sel' : '', attrs: `data-id="${a.id}"${mix ? ' disabled' : ''}` })).join('')}</div></div>
-          <div class="pane opts end">${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('back', 'back', 'Back')}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
+          <div class="pane opts end">${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('back', 'back', 'Back')}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
         </section>`;
     }
   };
   ACT.mode = el => { if ((pick.mix ? 'mix' : pick.mode) === el.dataset.id) return; pickMode(el.dataset.id); render(); preview(); };
   ACT.arena = el => { if (pick.arena === el.dataset.id) return; pickArena(el.dataset.id); render(); preview(); };
   LR.sides = () => { pick.teams = !pick.teams; store.set('tt.pick', pick); render(); if (cur === 'pick') preview(); };
+  LR.time = (el, d) => { const id = pick.mode, t = Math.max(30, Math.min(600, timeOf(id) + d * 30)); pick.times = Object.assign({}, pick.times); if (t === TT.modes[id].time) delete pick.times[id]; else pick.times[id] = t; store.set('tt.pick', pick); render(); };
   LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
-  ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.arena, teams: sides(pick.mode) }; keep(); if (run('party', Object.assign(g, { seats: partySeats() }))) go('play'); };
+  ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.arena, teams: sides(pick.mode) }; launch(g); };
+
+  // Team games first ask who is on which side: everybody slides their own bar left or right, then readies up. Bots even it out.
+  let T = null; const SIDE = 4; // T: the game about to start; at most four cars a side
+  function launch(g) {
+    g.time = timeOf(g.mode) === TT.modes[g.mode].time ? 0 : timeOf(g.mode);
+    keep(); if (TT.modes[g.mode].teams || g.teams && TT.modes[g.mode].either) { T = g; return go('sides'); }
+    if (run('party', Object.assign(g, { seats: partySeats() }))) go('play');
+  }
+  const seated = () => L.slots.filter(s => s && !s.off), onSide = t => seated().filter(s => s.side === t).length;
+  function lineup() {
+    const h = seated(), n = [onSide(0), onSide(1)]; let cars = Math.min(8, L.total);
+    if (h.length && n[0] + n[1] === h.length && h.length >= cars && (!n[0] || !n[1])) cars = h.length * 2; // everybody together: as many bots against them
+    const seats = partySeats(cars); for (const s of seats) if (s.src) { const q = L.slots[s.slot]; s.team = q.side == null ? null : q.side; }
+    for (const s of seats) if (!s.src) { s.team = n[1] < n[0] ? 1 : 0; n[s.team]++; }
+    return seats;
+  }
+  function startSides() { const g = T; T = null; if (g && run('party', Object.assign({}, g, { seats: lineup() }))) go('play'); }
+  function redrawSides() { // the bars glide to where they went
+    const at = () => new Map([...ui.querySelectorAll('.slider')].map(e => [e.dataset.slot, e])), was = new Map([...at()].map(([k, e]) => [k, e.getBoundingClientRect()])); render();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const [k, e] of at()) { const o = was.get(k), b = e.getBoundingClientRect(); if (o && (Math.abs(o.left - b.left) > 1 || Math.abs(o.top - b.top) > 1)) e.animate([{ transform: `translate(${o.left - b.left}px,${o.top - b.top}px)` }, { transform: 'none' }], { duration: 170, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+  }
+  function slide(s, to) {
+    if (to === (s.side == null ? null : s.side)) return; if (to != null && onSide(to) >= SIDE) { au('sfx', 'back'); return; }
+    s.side = to; s.ready = false; au('sfx', 'move'); redrawSides();
+  }
+  function sideReady(s, toggle) {
+    if (s.ready) { if (!toggle) return; s.ready = false; au('sfx', 'back'); return redrawSides(); }
+    if (s.side == null) s.side = onSide(1) < onSide(0) ? 1 : 0; // still in the middle: the side with fewer people
+    s.ready = true; au('sfx', 'ok'); redrawSides(); goOn();
+  }
+  const nudge = (s, d) => slide(s, s.side == null ? (d < 0 ? 0 : 1) : (s.side === 0) === (d > 0) ? null : s.side);
+  SCR.sides = {
+    enter() { L.slots.forEach(s => { if (s) { s.ready = false; s.type = null; } }); if (T) startBg(T.mode, T.arena); },
+    back() { T = null; if (P && !P.i) P = null; bgPick(); go('pick'); },
+    html() {
+      const col = TEAM(), wait = L.slots.filter(s => s && !s.off && !s.ready), rows = lineup().sort((a, b) => !a.src - !b.src || a.slot - b.slot);
+      return `<section class="sides">${TEAMN.map((n, t) => `<div class="half" style="--t:${col[t]};--ti:${inkOn(col[t])}"><h2 class="big">${n}</h2></div>`).join('')}
+        <div class="lanes">${rows.map(x => { const s = x.src ? L.slots[x.slot] : null, at = x.team == null ? 'mid' : x.team ? 'right' : 'left';
+          return `<div class="slider ${at}${s ? '' : ' bot'}" data-slot="${x.slot}">${s ? `<button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="-1" aria-label="left" ${at === 'left' ? 'disabled' : ''}>${ARW(-1)}</button>` : ''}${chip(x.slot, x.name)}${s ? `<button type="button" tabindex="-1" class="rdy ${s.ready ? 'yes' : ''}" data-act="sideready" data-slot="${x.slot}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd><kbd class="pad b">B</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button><button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="1" aria-label="right" ${at === 'right' ? 'disabled' : ''}>${ARW(1)}</button>` : GLYPH.b}</div>`; }).join('')}</div></section>
+        <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
+    },
+    nav(src, act) {
+      const i = slotOf(src); if (i < 0) { if (act === 'ok' && src[0] === 'g') { join(src); return true; } return false; }
+      const s = L.slots[i];
+      if (act === 'left' || act === 'right') nudge(s, act === 'left' ? -1 : 1);
+      else if (act === 'b' || act === 'ok' && s.kind === 'k') sideReady(s, true); else if (act === 'y' || act === 'start' && s.kind === 'k') sideReady(s);
+      else if (act === 'back') { if (s.ready) sideReady(s, true); else if (mayRun(src)) back(); else notYou(); }
+      return true;
+    }
+  };
+  ACT.slide = el => { const s = L.slots[+el.dataset.slot]; if (s) nudge(s, +el.dataset.dir); };
+  ACT.sideready = el => { const s = L.slots[+el.dataset.slot]; if (s) sideReady(s, true); };
 
   // Match
   SCR.play = { html: () => '', back() {} };
@@ -623,7 +679,7 @@
     s.lost = s.src; s.src = null;
   }
   TT.input.onPad(e => { // back again: the same seat, and if two dropped out the other one is asked for next
-    if (cur === 'join') return render(); const s = e.on && M && M.opts.seats.find(q => q.lost === e.src && !q.src); if (!s) return;
+    if (lobby()) return render(); const s = e.on && M && M.opts.seats.find(q => q.lost === e.src && !q.src); if (!s) return;
     s.src = s.lost; s.lost = null; if (layer && layer.id === 'unplug' && 'g' + layer.pad === e.src) resume();
   });
   TT.input.owns(src => slotOf(src) >= 0 || !!(M && M.opts.seats.some(s => s.src === src || s.lost === src)));
@@ -645,11 +701,11 @@
         : P.i >= P.of ? btn('finish', 'finish', 'Leaderboard', { cls: 'go', attrs: 'data-first data-primary' }) : btn('nextgame', 'nextgame', 'Next game', { cls: 'go', attrs: 'data-first data-primary' }) + btn('change', 'change', 'Change') + btn('finish', 'finish', 'Finish');
       const gl = teamGoals(w), tline = gl ? `<p class="tline"><b class="tg" style="--t:${TEAM()[0]}">${gl[0]}</b><b class="tg" style="--t:${TEAM()[1]}">${gl[1]}</b></p>` : '';
       const head = sea ? `${esc(SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].name)} <span>${(SEASON.run() ? SEASON.run().i : SEASON.cups[sea.result.cup].m.length)}/${SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].m.length}</span>` : `${esc(w.mode.name)} <span>${P.i}/${P.of}</span>`;
-      return `<section class="results"><h2 class="big">${head}</h2>${tline}<div class="cols"><ol class="rank">${rows}</ol>${table}</div><nav class="menu">${acts}</nav></section>`;
+      return `<section class="results"><h2 class="big">${head}</h2>${tline}<div class="cols"><ol class="rank${w.tubs.some(t => String(hudVal(w, t)).length > 3) ? ' long' : ''}">${rows}</ol>${table}</div><nav class="menu">${acts}</nav></section>`;
     }
   };
   // The end of a party: the top three on the podium, everyone else beside it.
-  let calm = 0; const settle = () => { calm = performance.now() + 2500; setTimeout(tellPhones, 2550); };
+  let calm = 0; const settle = () => { calm = performance.now() + 600; setTimeout(tellPhones, 650); };
   SCR.board = {
     enter() { P.done = true; keep(); au('music', 'results'); settle(); },
     back() { ACT.title(); },
@@ -662,7 +718,7 @@
   };
   ACT.finish = () => { M = null; bgPick(); go('board'); };
   ACT.again = () => { P = null; ACT.play(); };
-  ACT.nextgame = () => { const o = P.mix ? mixNext() : M.opts; keep(); if (run('party', { mode: o.mode, arena: o.arena, teams: o.teams, seats: partySeats() })) go('play'); };
+  ACT.nextgame = () => { const o = P.mix ? mixNext() : M.opts; launch({ mode: o.mode, arena: o.arena, teams: o.teams }); };
   ACT.change = () => { bgPick(); go('pick'); };
   ACT.players = () => { startBg(); go('join'); };
   ACT.title = () => { P = null; keep(); startBg(); go('title'); };
@@ -736,10 +792,10 @@
   function dropPhones() { L.slots.forEach((s, i) => { if (s && s.kind === 'p') L.slots[i] = null; }); TT.net.release(-1); }
   let first = true;
   TT.net.on('seats', () => { if (first) { first = false; if (!party()) { dropPhones(); return; } } L.slots.forEach(s => { if (s && s.kind === 'p' && !TT.net.seats[+s.src.slice(1)]) s.off = true; }); for (const k in TT.net.seats) seatPhone(Object.assign({ seat: +k }, TT.net.seats[k])); if (cur === 'join') render(); else if (cur === 'title' && L.slots.some(s => s && s.kind === 'p' && !s.off)) go('join'); });
-  for (const t of ['joined', 'look', 'back']) TT.net.on(t, m => { seatPhone(m); if (cur === 'join') render(); else if (cur === 'title') go('join'); });
-  TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i < 0) return; const s = L.slots[i]; s.off = true; if (cur === 'join') render(); tellPhones();
+  for (const t of ['joined', 'look', 'back']) TT.net.on(t, m => { seatPhone(m); if (lobby()) render(); else if (cur === 'title') go('join'); });
+  TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i < 0) return; const s = L.slots[i]; s.off = true; if (lobby()) { render(); if (cur === 'sides') goOn(); } tellPhones();
     setTimeout(() => { if (L.slots[i] === s && s.off && !party()) { L.slots[i] = null; TT.net.release(m.seat); if (cur === 'join') { render(); goOn(); } } }, 8000); }); // gone for good before a party starts: the seat is free again
-  TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (cur === 'join') { render(); goOn(); } tellPhones(); } });
+  TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (lobby()) { render(); goOn(); } tellPhones(); } });
   // Phones steer cars with the stick and buttons, and steer the menus only through plain named buttons on their own menu
   // screen, and only the captain's phone has them; anyone may pause, and whoever paused may resume.
   const sent = {}; let tellT = 0;
@@ -751,10 +807,11 @@
     if (cur === 'play') return Object.assign(base, { go: mayResume(s.src), at: layer ? 'paused' : seated ? 'play' : 'next' });
     if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of });
     if (cur === 'board') { const e = standings().find(x => x.slot === i); return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'board', place: e ? e.place + 1 : 0, pts: e ? e.pts : 0 }); }
+    if (cur === 'sides' && !layer) return Object.assign(base, { at: 'sides', ready: !!s.ready, side: s.side == null ? -1 : s.side, teams: TEAMN.map((n, t) => [n, TEAM()[t], inkOn(TEAM()[t])]) });
     if (!inSetup()) return Object.assign(base, { at: 'away' });
     if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
-    return Object.assign(base, { at: 'setup', mode: pick.mix ? 'mix' : pick.mode, arena: pick.arena, modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names(arenasFor(TT.modes[pick.mode])), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
+    return Object.assign(base, { at: 'setup', mode: pick.mix ? 'mix' : pick.mode, arena: pick.arena, modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names(arenasFor(TT.modes[pick.mode])), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
   }
   function tellPhones() {
     paintCap(); clearTimeout(tellT); tellT = setTimeout(() => {
@@ -767,12 +824,14 @@
     if (a === 'pause') { if (cur === 'play' && !layer && inMatch() && M.opts.seats.some(x => x.src === 'p' + m.seat)) pause('p' + m.seat); return; }
     if (a === 'callvote') return callVote(); if (a === 'vote') { if (V) castVote('p' + m.seat, v); return; } if (V) return;
     if (a === 'resume') { if (cur === 'play' && layer && layer.back && mayResume('p' + m.seat)) layer.back(); return; }
+    if (cur === 'sides' && !layer) { const s = L.slots[i]; if (a === 'side') slide(s, v === '1' ? 1 : 0); else if (a === 'ready') sideReady(s, true); else if (a === 'change' && i === lead()) back(); return; }
     if (a === 'ready') { const s = L.slots[i]; if (cur === 'join' && !layer) { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else setReady(s); } return; }
     if (i !== lead()) return;
     if (a === 'quit') { if (cur === 'play' && layer) ACT.quit(); return; }
     if (inSetup()) {
       if (a === 'play') return ACT.play();
       if (a === 'sides') { if (!pick.mix && TT.modes[pick.mode].either) { LR.sides(); au('sfx', 'move'); if (cur !== 'pick') go('pick'); } return; }
+      if (a === 'time') { if (!pick.mix && TT.modes[pick.mode].time) { LR.time(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'total' || a === 'skill' || a === 'games') return LR[a](null, v === '-1' ? -1 : 1);
       if (a === 'mode' && (v === 'mix' || modeList().some(x => x.id === v))) pickMode(v); else if (a === 'arena' && !pick.mix && arenasFor(TT.modes[pick.mode]).some(x => x.id === v)) pickArena(v); else return;
       au('sfx', 'move'); if (cur === 'pick') { render(); preview(); } else go('pick');
@@ -789,7 +848,7 @@
     requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
     if (cur === 'play' && !G.paused) { tickHud(dt); if (M && M.kind !== 'bg') TT.talk.step(dt, G.w); }
     if (V) { V.left -= dt; if (V.left <= 0) V.won ? endVote() : countVote(); }
-    if (cur === 'join' && !V) { // a controller that vanished in the lobby gives its seat back
+    if (lobby() && !V) { // a controller that vanished in the lobby gives its seat back
       L.slots.forEach((s, i) => { if (s && s.kind === 'g' && !padOn(+s.src.slice(1))) { L.slots[i] = null; render(); goOn(); } });
     }
   })(last);
@@ -805,5 +864,5 @@
   if (was && Array.isArray(was.slots)) was.slots.forEach((s, i) => { if (s && i < 8) L.slots[i] = s; });
   if (was && was.P && !was.P.done && was.P.i < was.P.of) { P = was.P; bgPick(); go(P.i ? 'pick' : 'join'); }
   else { startBg(); go('title'); }
-  TT.ui = { go, nav, state: () => ({ screen: cur, layer: layer && layer.id, focus: focusEl && focusEl.dataset.f, slots: L.slots.map(s => s && { src: s.src, name: s.name, driver: s.driver, tub: s.tub, row: s.row }), total: L.total, skill: L.skill, games: L.games, party: P, pick: Object.assign({}, pick), match: M && { kind: M.kind, done: !!M.done } }) };
+  TT.ui = { go, nav, state: () => ({ screen: cur, layer: layer && layer.id, focus: focusEl && focusEl.dataset.f, slots: L.slots.map(s => s && { src: s.src, name: s.name, driver: s.driver, tub: s.tub, row: s.row, side: s.side == null ? null : s.side, ready: !!s.ready }), total: L.total, skill: L.skill, games: L.games, party: P, pick: Object.assign({}, pick), match: M && { kind: M.kind, done: !!M.done } }) };
 })();

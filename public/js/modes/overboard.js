@@ -44,7 +44,7 @@
       if (up.length <= 1) {
         const win = up[0] || w.tubs[m.out[m.out.length - 1]]; win.wins++;
         m.out.filter(id => id !== win.id).concat(win.id).forEach((id, i) => { w.tubs[id].stand = (w.tubs[id].stand || 0) + i; });
-        if (win.wins >= WINS || w.round >= ROUNDS) TT.endMatch(w, TT.rank(w, t => t.wins * 1000 + (t.stand || 0))); else TT.endRound(w, [win.id]);
+        if (win.wins >= WINS || w.round >= ROUNDS && !TT.kit.level(w, t => t.wins * 1000 + (t.stand || 0))) TT.endMatch(w, TT.rank(w, t => t.wins * 1000 + (t.stand || 0))); else TT.endRound(w, [win.id]);
       }
     },
     // Same schedule as step(): how many hatches are meant to be up at round clock s.

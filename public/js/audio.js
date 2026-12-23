@@ -641,6 +641,7 @@
         case 'pearl': s('pearl', { pan, n: e.n, big: !!e.big }); break;
         case 'spill': s('spill', { pan, n: e.n }); break;
         case 'paint': s('paint', { pan, splat: !!e.splat }); break;
+        case 'fill': case 'caught': s('paint', { pan, splat: true }); break;
         case 'swoop': s('swoop', { pan, miss: e.id === -1 || e.id == null }); break;
         case 'mark': s('mark', { pan }); break;
         case 'ballOut': s('splash', { pan, power: .35 }); break;

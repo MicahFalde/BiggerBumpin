@@ -27,7 +27,7 @@
   }
   // Rings under the cars, so the side a car is on can be seen from across the room. Call place(w) every frame.
   function teamRings(v, w) {
-    const ring = new T.TorusGeometry(1.25, .09, 6, 32), rs = w.tubs.map(t => { const r = new T.Mesh(ring, TT.mat(TEAM[t.team], { roughness: .6 })); r.rotation.x = PI / 2; r.scale.set(1.3, .98, 1); v.fx.add(r); return r; });
+    const ring = new T.TorusGeometry(1.25, .09, 6, 32), rs = w.tubs.map(t => { const r = new T.Mesh(ring, TT.mat(TEAM[t.team], { roughness: .6 })); r.rotation.x = PI / 2; r.scale.set(1.3 * TT.PHYS.size, .98 * TT.PHYS.size, 1); v.fx.add(r); return r; });
     return { place: q => q.tubs.forEach((t, i) => { const r = rs[i]; r.visible = t.state === 'drive'; r.position.set(t.x, t.y + floorH(q, t.x, t.z) + .08, t.z); r.rotation.z = t.a; }) };
   }
   TT.vkit = { put, hide, inst, bits, floorH, teamRings }; // shared with the other view files
@@ -115,7 +115,7 @@
       const av = TT.views.arenas[w.arena.id];
       if (!(av && av.ownGoals) && !w.arena.rink) m.nets.forEach((q, k) => goalModel(v, q, k));
       const ring = new T.TorusGeometry(1.25, .09, 6, 32);
-      v.mv.rings = w.tubs.map(t => { const r = new T.Mesh(ring, TT.mat(TEAM[t.team], { roughness: .6 })); r.rotation.x = PI / 2; r.scale.set(1.3, .98, 1); v.fx.add(r); return r; });
+      v.mv.rings = w.tubs.map(t => { const r = new T.Mesh(ring, TT.mat(TEAM[t.team], { roughness: .6 })); r.rotation.x = PI / 2; r.scale.set(1.3 * TT.PHYS.size, .98 * TT.PHYS.size, 1); v.fx.add(r); return r; });
     },
     update(v, w, dt) {
       const s = v.mv, p = w.m.ball; s.ball.visible = !!p;
@@ -146,10 +146,18 @@
           else boards.setColorAt(i * 4 + b, tmp.copy(seat[c.owner]).lerp(base, .1 + ((i * 3 + b) % 4) * .03)); // brush strokes: each board a touch different
         }
       };
-      v.mv = { drops: bits(v, new T.SphereGeometry(.16, 8, 6), TT.mat(0xffffff, { roughness: .3 }), 80) };
+      const blob = new T.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = 2.5 + .32 * Math.sin(a * 5) + .2 * Math.sin(a * 3 + 1), x = Math.cos(a) * r, y = Math.sin(a) * r * .8; i ? blob.lineTo(x, y) : blob.moveTo(x, y); }
+      const flat = new T.ExtrudeGeometry(blob, { depth: .16, bevelEnabled: true, bevelSize: .14, bevelThickness: .1, bevelSegments: 3 });
+      v.mv = { drops: bits(v, new T.SphereGeometry(.16, 8, 6), TT.mat(0xffffff, { roughness: .3 }), 160), by: w.tubs.map(() => 0),
+        goo: w.tubs.map(() => { const o = new T.Mesh(flat, new T.MeshStandardMaterial({ roughness: .25 })); o.rotation.x = -PI / 2; o.visible = false; o.receiveShadow = true; v.fx.add(o); return o; }) }; // the puddle a caught car sits in, in the colour of whoever caught it
     },
-    update(v, w, dt) { v.mv.drops.step(dt, 1); },
+    update(v, w, dt) {
+      v.mv.drops.step(dt, 1);
+      w.tubs.forEach((t, i) => { const o = v.mv.goo[i], left = t.state === 'drive' && t.fx.goo || 0; o.visible = left > 0; if (left) { const k = Math.min(1, left * 2.5); o.position.set(t.x, floorH(w, t.x, t.z) + .02, t.z); o.rotation.z = i; o.scale.set(k, k, 1); o.material.color.copy(TT.col(P.seats[v.mv.by[i] % 8])); } });
+    },
     event(v, w, e) {
+      if (e.t === 'caught' && v.mv) v.mv.by[e.id] = e.by;
+      if (e.t === 'fill' && v.mv && !still.matches) for (let i = 0, k = Math.max(1, Math.ceil(e.cells.length / 60)); i < e.cells.length; i += k) v.mv.drops.add(e.cells[i][0], .3, e.cells[i][1], Math.random() * 3 - 1.5, 4 + Math.random() * 3, Math.random() * 3 - 1.5, P.seats[e.id % 8], .6, 1);
       if (e.t !== 'paint' || !e.splat || !v.mv || still.matches) return;
       for (let i = 0; i < 14; i++) { const a = Math.random() * PI * 2, s = 3 + Math.random() * 4; v.mv.drops.add(e.x, 1, e.z, Math.cos(a) * s, 4 + Math.random() * 3, Math.sin(a) * s, P.seats[e.id % 8], .7, 1); }
     }

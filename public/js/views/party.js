@@ -74,7 +74,7 @@
     update(v, w, dt) {
       const s = v.mv, m = w.m, b = w.tubs[m.big]; let k = 0; s.bits.step(dt, 1); s.smoke.step(dt); s.jolt *= Math.exp(-9 * dt);
       w.tubs.forEach((t, i) => {
-        const g = v.tubs[i], z = 1 + t.puff * .62, wob = t === b && !K.still.matches ? Math.sin(w.t * 38) * s.jolt * .1 : 0; g.scale.set(z * (1 + wob), z * (1 - wob), z * (1 + wob)); if (t.puff < .15 || t.state !== 'drive' || k + s.n > s.spikes.cap) return;
+        const g = v.tubs[i], z = TT.PHYS.size + t.puff * .62, wob = t === b && !K.still.matches ? Math.sin(w.t * 38) * s.jolt * .1 : 0; g.scale.set(z * (1 + wob), z * (1 - wob), z * (1 + wob)); if (t.puff < .15 || t.state !== 'drive' || k + s.n > s.spikes.cap) return;
         const c = Math.cos(t.a), q = Math.sin(t.a), y = t.y + at(w, t.x, t.z) + .42 * z, long = Math.min(1.25, t.puff * 1.3); for (const d of s.dirs) { const u = d.x * 1.36, f = d.z * .95; AX.set(d.x * c - d.z * q, d.y + .12, d.x * q + d.z * c).normalize(); s.spikes.setMatrixAt(k, M.compose(V.set(t.x + (u * c - f * q) * z, y + d.y * .7 * z, t.z + (u * q + f * c) * z), Q.setFromUnitVectors(UP, AX), S.set(z, long * z, z))); s.spikes.setColorAt(k++, col.setHex(k % 3 ? C.cream : C.sun).convertSRGBToLinear()); }
       }); K.hide(s.spikes, k);
       s.bars.update({ tubs: b && b.state === 'drive' ? [{ state: 'drive', x: b.x, z: b.z, y: b.y + 1.3 }] : [], floorAt: w.floorAt }, () => Math.ceil(m.air)); s.arrow.show(w, b, b ? K.seat(w, b.id) : C.sun); s.ring.mesh.visible = !!b && b.state === 'drive'; if (b) { s.ring.mesh.material.color.copy(TT.col(K.seat(w, b.id))); s.ring.place(w, b.x, b.z, .72 + b.puff * .4); }

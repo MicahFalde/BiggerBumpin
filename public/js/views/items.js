@@ -88,12 +88,22 @@
     const inst = (g, m, n, shadow) => { const im = new T.InstancedMesh(g, m, n); im.count = 0; im.castShadow = !!shadow; im.frustumCulled = false; root.add(im); return im; };
     s.pk = { glass: inst(G.glass, s.mats.glass, 16, true), net: inst(G.net, s.mats.rope, 16, true), ring: inst(G.ring, s.mats.ring, 16) };
     s.gv = { magnet: inst(G.magnet, s.mats.red, 8, true), tips: inst(G.tips, s.mats.cream, 8, true), shield: inst(G.shield, s.mats.guard, 8, true), star: inst(G.star, s.mats.star, 8, true), mring: inst(G.ring, s.mats.red, 8), sring: inst(G.ring, s.mats.guard, 8) };
+    const rod = new T.BoxGeometry(1, 1, 1), lit = c => new T.MeshBasicMaterial({ color: c }); s.bolt = { edge: inst(rod, lit(0xffffff), 8 * BOLT), core: inst(rod, lit(0xffffff), 8 * BOLT), n: 0 }; for (const k of ['edge', 'core']) s.bolt[k].instanceColor = new T.InstancedBufferAttribute(new Float32Array(8 * BOLT * 3), 3); // the lightning from a magnet to what it holds
     s.soap = { pad: inst(G.soap, s.mats.soap, 160), sud: inst(G.sud, s.mats.suds, 480) };
     s.kelp = { ball: inst(G.netBall, s.mats.kelp, 16, true), mat: inst(G.netMat, s.mats.kelp, 16), cork: inst(G.corks, s.mats.cork, 16) };
     return s;
   }
   function ensure(v) { if (!st || st.v !== v || st.root.parent !== v.fx) st = setup(v); return st; }
   const put = (im, i, x, y, z, rx, ry, rz, sx, sy, sz) => { im.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy == null ? sx : sy, sz == null ? sx : sz))); };
+  // Lightning between a car's nose and the puck: a jagged line that jumps about, thick when the grip is strong, a thread while a rival is in the way.
+  const BOLT = 9, tint = new T.Color(), jag = (i, k, n) => { const a = Math.sin((i * 57 + k * 131 + n * 17.3) * 12.9898) * 43758.5453; return (a - Math.floor(a)) * 2 - 1; };
+  function bolt(s, v, w, t, i, y, t0) {
+    const l = t.link, p = l && l.p; if (!p || p.dead || w.phase === 'over') return; const nose = 1.75 * t.r, x0 = t.x + Math.cos(t.a) * nose, z0 = t.z + Math.sin(t.a) * nose, y0 = y + .75, y1 = floorY(w, p.x, p.z) + (p.y || 0) + Math.min(1.1, (p.r || .75) * .8);
+    const dx = p.x - x0, dz = p.z - z0, L = Math.hypot(dx, dz); if (L < .3) return; const beat = still.matches ? 0 : Math.floor(t0 * 22), wide = l.cut ? .07 : .1 + .2 * l.near, amp = Math.min(1.1, .12 * L) * (l.cut ? 1.4 : 1); let X = x0, Y = y0, Z = z0;
+    for (let k = 1; k <= BOLT; k++) { const u = k / BOLT, j = k === BOLT ? 0 : jag(i, k, beat) * amp * Math.sin(Math.PI * u) ** .5, nx = x0 + dx * u - dz / L * j, nz = z0 + dz * u + dx / L * j, ny = y0 + (y1 - y0) * u + (k === BOLT ? 0 : jag(k, i, beat) * .15), ex = nx - X, ey = ny - Y, ez = nz - Z, q = Math.hypot(ex, ey, ez), ry = -Math.atan2(ez, ex), rz = Math.asin(ey / q), b = s.bolt;
+      E.set(0, ry, rz, 'YZX'); Q.setFromEuler(E); E.order = 'XYZ'; V.set((X + nx) / 2, (Y + ny) / 2, (Z + nz) / 2); b.edge.setMatrixAt(b.n, M.compose(V, Q, S.set(q + wide * .9, wide * 1.2, wide * 2.4))); b.edge.setColorAt(b.n, tint.setHex(PAL.seats[t.id % 8]).convertSRGBToLinear());
+      V.y += wide * .5; b.core.setMatrixAt(b.n, M.compose(V, Q, S.set(q + wide * .4, wide * 1.2, wide))); b.core.setColorAt(b.n++, tint.setHex(l.cut ? PAL.rail : 0xfff27a).convertSRGBToLinear()); X = nx; Y = ny; Z = nz; }
+  }
   const done = (im, n) => { im.count = n; im.instanceMatrix.needsUpdate = true; };
   const floorY = (w, x, z) => { const f = w.floorAt(x, z); return f ? f.h || 0 : 0; };
 
@@ -148,15 +158,17 @@
         f.spring.visible = on && !!fx.spring; f.boing = Math.max(0, f.boing - dt * 2.5);
         if (f.spring.visible || f.boing > 0) { f.spring.visible = on; const c = 1 + Math.sin(t0 * 7) * .06 - Math.sin(f.boing * 14) * f.boing * .5; f.coil.scale.x = c; f.pad.position.x = .92 + .5 * c; }
         const fl = on && !!fx.float; f.bubble.visible = fl;
-        if (fl) { const end = fx.float < .8 ? Math.sin(t0 * 26) * .05 * (1 - fx.float / .8) : 0, r = (t.r || 1) * 1.18; f.bubble.scale.set(r * (1 + end), r * (1 - end) * .92, r * (1 + end)); f.bubble.position.y = .65; }
+        if (fl) { const end = fx.float < .8 ? Math.sin(t0 * 26) * .05 * (1 - fx.float / .8) : 0, r = (t.r / TT.PHYS.size || 1) * 1.18; f.bubble.scale.set(r * (1 + end), r * (1 - end) * .92, r * (1 + end)); f.bubble.position.y = .65; }
         if (f.hadFloat && !fx.float && on) ring(s, t.x, t.y + .9, t.z, 1, 2.2, .35, C.bubble, .7);
         f.hadFloat = !!fx.float && on;
         f.tangle.visible = on && !!fx.tangle; if (f.tangle.visible) { f.tangle.rotation.y = Math.sin(t0 * 6) * .2; f.tangle.position.y = .55 + Math.sin(t0 * 9) * .05; }
         const ending = v => v < 1.5 && !still.matches && Math.sin(t0 * 24) < -.2; // blinks before it runs out
         f.magnet.visible = on && fx.magnet > 0 && !ending(fx.magnet); if (on && fx.magnet > 0 && (f.pull -= dt) <= 0) { f.pull = .45; ring(s, t.x, t.y + floorY(w, t.x, t.z) + .3, t.z, 4.6, 1.2, .5, PAL.coral, .75); }
+        if (f.magnet.visible) bolt(s, v, w, t, i, t.y + floorY(w, t.x, t.z), t0);
         f.bat = Math.max(0, f.bat - dt * 3); f.guard.visible = on && fx.shield > 0 && !ending(fx.shield); if (f.guard.visible) { f.guard.rotation.y = still.matches ? 0 : t0 * 1.8; f.guard.scale.setScalar(1 + f.bat * .5); }
         f.hornT = Math.max(0, f.hornT - dt); f.horn.visible = on && f.hornT > 0; if (f.horn.visible) { const k = Math.min(1, (1 - f.hornT) * 6) * Math.min(1, f.hornT * 4); f.horn.scale.set(k, k * (1 + Math.sin(t0 * 40) * .08), k); }
       });
+      done(s.bolt.edge, s.bolt.n); done(s.bolt.core, s.bolt.n); s.bolt.edge.instanceColor.needsUpdate = s.bolt.core.instanceColor.needsUpdate = true; s.bolt.n = 0;
       for (const r of s.rings) { if (r.t >= r.life) { r.mesh.visible = false; continue; } r.t += dt; const k = Math.min(1, r.t / r.life), e = 1 - (1 - k) * (1 - k), R = r.r0 + (r.r1 - r.r0) * e; r.mesh.position.set(r.x, r.y, r.z); r.mesh.scale.set(R, R, 1 + R * .1); r.mesh.material.opacity = r.o * (1 - k); }
     },
     event(v, w, e) {
