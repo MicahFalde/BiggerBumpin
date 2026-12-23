@@ -560,7 +560,7 @@
       if (s.type) { typeNav(s, act); return true; }
       if (act === 'up') to(low ? NAMED - 1 : s.row ? s.row - 1 : lastRow(s)); else if (act === 'down') to(low ? 0 : s.row === NAMED - 1 ? lastRow(s) : s.row + 1);
       else if (act === 'left' || act === 'right') { if (low) { if (s.kind !== 'g') to(s.row === NAMED ? READY : NAMED); } else changeRow(s, s.row, act === 'left' ? -1 : 1); }
-      else if (act === 'ok') { if (s.row === READY) setReady(s); else if (s.row === NAMED) { if (src[0] === 'k') L.type = i; typeOn(i); } else to(READY); }
+      else if (act === 'ok') { if (s.row === READY) setReady(s); else if (s.row === NAMED) { if (src[0] === 'k') L.type = i; typeOn(i); } else to(lastRow(s)); }
       else if (act === 'back') { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else leave(i); }
       else if (act === 'y' || act === 'start' && s.kind !== 'g') setReady(s);
       return true;

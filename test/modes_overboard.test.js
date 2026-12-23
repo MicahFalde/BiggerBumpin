@@ -6,7 +6,7 @@ const dt = TT.CONFIG.step; let bad = 0; const ok = (c, m) => { if (!c) bad++; co
 const run = (w, s, f) => { for (let i = 0; i < s / dt && w.phase !== 'over'; i++) { TT.step(w, dt); if (f) f(); w.events.length = 0; } };
 const world = (arena, seed, n) => TT.createWorld({ arena, mode: 'overboard', seed, items: false, seats: Array.from({ length: n || 8 }, (_, i) => ({ bot: i % 3 })) });
 
-for (const arena of Object.keys(TT.arenas).filter(a => TT.fits(TT.modes.overboard, TT.arenas[a]))) {
+for (const arena of Object.keys(TT.arenas).filter(a => TT.fits(TT.modes.overboard, TT.arenas[a]) && (!process.argv[2] || process.argv.includes(a)))) {
   // 1. Late comebacks: every respawn from 25s until the last of the deck goes at 56s lands on a solid hatch and still has deck under it 1.5s later.
   let backs = 0, badLand = 0;
   for (const seed of [3, 11, 19, 27, 35, 43, 51, 59]) {
