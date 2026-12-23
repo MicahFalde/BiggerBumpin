@@ -18,11 +18,11 @@ On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scannin
 | | Join | Drive | Boost | Item |
 |---|---|---|---|---|
 | Phone | Scan the code, tap Join | Left thumb | Boost | Item |
-| Xbox controller | Y or A | Left stick | A or right trigger | B or X |
+| Xbox controller | Any button | Left stick | A or right trigger | B or X |
 
 On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow keys.
 
-Pick a car and a name, then Ready up. On a controller, X is Name and Y is Ready up, and Y works wherever A does in the menus. The party goes on once everyone is ready, and the captain picks the game, map, cars and bots.
+Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is Ready up. In the menus Y, A and the right trigger choose, B and the left trigger go back, so a worn-out controller still works. The party goes on once everyone is ready, and the captain picks the game, map, cars and bots.
 
 ## What works
 

@@ -65,14 +65,14 @@
         else if (g.hapticActuators && g.hapticActuators[0]) g.hapticActuators[0].pulse(p, 80 + p * 160);
       } catch {}
     },
-    // nav(f): f({src, act}) with act 'up','down','left','right','ok','back','start','view','x','y' once per press, stick included.
+    // nav(f): f({src, act}) with act 'up','down','left','right','ok' (A, right trigger),'back' (left trigger),'b' (B, which the menus treat as back),'start','view','x','y','any' (every other button) once per press, stick included.
     nav: f => navs.push(f),
     // onPad(f): f({src, on}) when a controller arrives (on: true) or drops out (on: false). Its slot is kept for it.
     onPad: f => padSubs.push(f),
     // owns(f): f(src) says whether somebody plays with that controller. take(from, to): the controller in one slot carries on as the other.
     owns: f => { owned = f; }, take: (from, to) => take(+from.slice(1), +to.slice(1)) };
 
-  const navs = [], prev = {}, held = {}, DIRS = ['up', 'down', 'left', 'right'], BTN = { 0: 'ok', 1: 'back', 2: 'x', 3: 'y', 8: 'view', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const navs = [], prev = {}, held = {}, DIRS = ['up', 'down', 'left', 'right'], BTN = { 0: 'ok', 1: 'b', 2: 'x', 3: 'y', 4: 'any', 5: 'any', 6: 'back', 7: 'ok', 10: 'any', 11: 'any', 8: 'view', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   (function poll() {
     requestAnimationFrame(poll);
     for (const g of TT.input.pads()) {

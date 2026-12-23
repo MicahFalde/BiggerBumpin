@@ -427,8 +427,13 @@
   }
   function nav(src, act) {
     au('start'); if (src !== 'kb') lastSrc = src;
-    // Y does all that A does, so a controller with a dead A can play. On your own sign-up card it is Ready up, and X is Name.
-    if (act === 'y') { const i = slotOf(src); if (V || layer || cur !== 'join' || i < 0 || L.slots[i].type) act = 'ok'; }
+    // Y does all that A does, so a controller with a dead A can play. On your own sign-up card Y and B are Ready up, and X is Name.
+    // Pads wear out: B, the triggers and the stick are enough for everything. Any button at all gets a controller into sign-up.
+    const dir = ['up', 'down', 'left', 'right'].includes(act);
+    if (src[0] === 'g' && !dir && !V && !layer && cur === 'title' && act !== 'ok' && act !== 'y') { const f = ui.querySelector('[data-act="party"]'); if (f) { activate(f, src); if (slotOf(src) < 0) join(src); } return; }
+    if (src[0] === 'g' && !dir && !V && !layer && cur === 'join' && slotOf(src) < 0) act = 'ok';
+    if (act === 'any') return;
+    if (act === 'y' || act === 'b') { const i = slotOf(src); if (V || layer || cur !== 'join' || i < 0 || L.slots[i].type) act = act === 'y' ? 'ok' : 'back'; }
     // Players are still hammering boost and item when a match ends: the results stay put until they have been seen.
     if ((cur === 'results' || cur === 'board') && src !== 'kb' && (act === 'back' || performance.now() < calm)) return;
     // A spare controller pressing A while somebody's controller is missing carries on for them.
@@ -544,7 +549,7 @@
         if (s.type && s.type.list) return `<div class="seat typing" ${st}>${head}<div class="who">${[...s.type.list, null].map((n, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="who" data-slot="${i}" data-k="${k}">${n == null ? 'New name' : esc(n)}</button>`).join('')}</div></div>`;
         if (s.type) return `<div class="seat typing" ${st}>${head}<div class="abc">${ABC.map((c, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="letter" data-slot="${i}" data-k="${k}" ${c === ' ' ? 'aria-label="space"' : c === '<' ? 'aria-label="delete"' : ''}>${c === ' ' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M4 10v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '<' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M9 5h11v14H9L3 12zM12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '!' ? 'Done' : c}</button>`).join('')}</div></div>`;
         return `<div class="seat ${s.kind} ${s.off ? 'off' : ''}" ${st}>${head}
-          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">${s.kind === 'g' ? '<kbd class="pad x">X</kbd>' : ''}Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
+          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">${s.kind === 'g' ? '<kbd class="pad x">X</kbd>' : ''}Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd><kbd class="pad b">B</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
       }).join('');
       const wait = L.slots.filter(s => s && !s.ready), sp = spare();
       return `${BUNT()}<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
@@ -562,6 +567,7 @@
       if (act === 'up') to(low ? NAMED - 1 : s.row ? s.row - 1 : lastRow(s)); else if (act === 'down') to(low ? 0 : s.row === NAMED - 1 ? lastRow(s) : s.row + 1);
       else if (act === 'left' || act === 'right') { if (low) { if (s.kind !== 'g') to(s.row === NAMED ? READY : NAMED); } else changeRow(s, s.row, act === 'left' ? -1 : 1); }
       else if (act === 'ok') { if (s.row === READY) setReady(s); else if (s.row === NAMED) { if (src[0] === 'k') L.type = i; typeOn(i); } else to(lastRow(s)); }
+      else if (act === 'b') { if (s.ready && !(isCap(s.src) && allReady() && spare())) { s.ready = false; au('sfx', 'back'); render(); } else setReady(s); } // B readies up too, and takes it back; the left trigger leaves
       else if (act === 'back') { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else leave(i); }
       else if (act === 'x' && s.kind === 'g') { to(NAMED); typeOn(i); }
       else if (act === 'y' || act === 'start' && s.kind !== 'g') setReady(s);
