@@ -71,7 +71,7 @@
 
   // ---------- connection ----------
   const tx = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
-  const join = () => tx({ t: 'join', room, token: myTok(), was: store.get('was', -1), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
+  const join = again => tx({ t: 'join', again: !!again, room, token: myTok(), was: store.get('was', -1), name: look.name.trim() || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub });
   function link() { // the strip at the bottom of the controller when something is wrong with the line
     const up = ws && ws.readyState === 1 && seat >= 0;
     body.classList.toggle('cut', !up || !hostUp);
@@ -82,7 +82,7 @@
     clearTimeout(retry); if (stop || !room) return;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/pad'); } catch { return later(); }
     const me = ws;
-    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(); else tx({ t: 'check', room }); };
+    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(true); else tx({ t: 'check', room }); };
     me.onmessage = e => { if (me === ws) { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
     me.onclose = e => {
       if (me !== ws) return; seat = -1; link();
@@ -94,7 +94,7 @@
   const later = () => { clearTimeout(retry); retry = setTimeout(open, Math.min(3000, 250 * 2 ** tries++)); };
   function hear(m) {
     if (m.t === 'pong') { lastPong = performance.now(); rtt = lastPong - m.n; return; }
-    if (m.t === 'ok') { if (m.back) { want = true; return join(); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
+    if (m.t === 'ok') { if (m.back) { want = true; return join(true); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
     if (m.t === 'no') {
       if (m.why === 'room') { stop = true; ws.close(); return askRoom('Wrong room'); }
       if (m.why === 'full') return full();
@@ -107,6 +107,7 @@
     if (m.t === 'host') { hostUp = true; return link(); }
     if (m.t === 'nohost') { hostUp = false; release(); return link(); }
     if (m.t === 'kicked') { stop = true; store.set('tok', null); return kickedNote(); }
+    if (m.t === 'out') { seat = -1; want = false; store.set('tok', null); $('go').textContent = 'Join'; show('make'); return link(); } // no seat now: Join puts this phone back in
     if (m.t === 'moved') { stop = true; return note('Playing in another tab', 'Play here', () => { stop = false; want = true; open(); }); }
     if (m.t === 'state') return setState(m);
     if (m.t === 'menu') { menuMsg = m; return paintMenu(); }
@@ -128,28 +129,39 @@
     else if (ws && ws.readyState === 1) join(); else open();
   };
   $('tag').onclick = () => { if (phase === 'play') menu('pause'); };
+  $('mvote').onclick = () => { buzz(8); menu('callvote'); };
+  $('mleave').onclick = () => { buzz(8); tx({ t: 'leave' }); };
   $('mcar').onclick = () => { drawTub(); show('make'); };
 
   // ---------- the menu: what the game screen can do right now, as plain buttons ----------
-  let menuMsg = null;
+  let menuMsg = null, pane = ''; // pane: '' both choices, 'game' or 'map' the list of one
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const act = (text, v, cls) => { const b = el('button', cls, text); b.onclick = () => { buzz(8); menu(v); }; return b; };
   function paintMenu() {
     const m = menuMsg; if (!m || seat < 0) return;
     if (m.at === 'play' || m.at === 'hold') { if (body.dataset.s === 'menu') show('drive'); return; }
     if (body.dataset.s !== 'make') show('menu');
-    const box = $('mbody'), top = box.scrollTop, kids = [], go = $('mgo'), set = (text, v) => { go.textContent = text || ''; go.onclick = () => { wake(); buzz(8); menu(v); }; };
+    if (m.at !== 'setup') pane = ''; const box = $('mbody'), top = box.scrollTop, kids = [], go = $('mgo'), set = (text, v) => { go.textContent = text || ''; go.onclick = () => { wake(); buzz(8); menu(v); }; };
     const say = (t, cls) => kids.push(el('p', cls || 'mbig', t)); set();
     const list = (l, cur, k) => { const d = el('div', 'words'); l.forEach(([id, name]) => { const b = act(name, k + ':' + id); b.setAttribute('aria-pressed', id === cur); d.append(b); }); kids.push(d); };
-    if (m.at === 'setup' && m.boss) {
-      list(m.modes, m.mode, 'mode'); kids[0].classList.add('modes'); if (m.arenas.length > 1) list(m.arenas, m.arena, 'arena');
+    $('mvote').hidden = !m.vote;
+    if (m.at === 'vote') { kids.push(el('h2', 'mhead', 'Captain')); const d = el('div', 'words vote'); for (const [id, name] of m.names) { const b = act(name, 'vote:' + id); b.setAttribute('aria-pressed', id === m.mine); d.append(b); } kids.push(d); }
+    else if (m.at === 'setup' && m.boss) {
+      const nameOf = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1], pic = id => { const i = el('img'); i.src = '/maps/' + id + '.webp'; i.alt = ''; i.width = 400; i.height = 225; return i; }, open = p => () => { buzz(8); pane = p; box.scrollTop = 0; paintMenu(); };
+      if (pane) {
+        const map = pane === 'map', d = el('div', map ? 'mapgrid' : 'words modes'); kids.push(el('h2', 'mhead', map ? 'Map' : 'Game'));
+        for (const [id, name] of map ? m.arenas : m.modes) { const b = el('button', '', map ? null : name); if (map) b.append(pic(id), el('span', '', name)); b.setAttribute('aria-pressed', id === (map ? m.arena : m.mode)); b.onclick = () => { buzz(8); menu((map ? 'arena:' : 'mode:') + id); pane = ''; box.scrollTop = 0; paintMenu(); }; d.append(b); }
+        kids.push(d); go.textContent = 'Back'; go.onclick = open('');
+      } else {
+      const two = el('div', 'picks'), g = el('button', 'pgame'); g.append(el('span', '', 'Game'), el('b', '', nameOf(m.modes, m.mode))); g.onclick = open('game'); two.append(g);
+      if (m.arenas.length) { const a = el('button', 'pmap'); a.append(pic(m.arena), el('span', '', 'Map'), el('b', '', nameOf(m.arenas, m.arena))); a.onclick = open('map'); a.disabled = m.arenas.length < 2; two.append(a); } kids.push(two);
       const steps = el('div', 'steps');
       for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
         const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
         less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
         d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);
       }
-      kids.push(steps); set(m.game ? 'Play ' + m.game + '/' + m.of : 'Play', 'play');
+      kids.push(steps); set(m.game ? 'Play ' + m.game + '/' + m.of : 'Play', 'play'); }
     } else if (m.at === 'setup') { const f = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1]; say(f(m.modes, m.mode)); if (m.arenas.length) say(f(m.arenas, m.arena), 'mline'); say(m.by + ' starts the game', 'mline'); }
     else if (m.at === 'results') { if (lastPlace) say(ORD(lastPlace), 'mplace'); if (m.boss) { set(m.last ? 'Leaderboard' : 'Next game', 'next'); if (!m.last) { const d = el('div', 'words two'); d.append(act('Change game', 'change'), act('Finish', 'finish')); kids.push(d); } } }
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
@@ -190,10 +202,14 @@
     const e = $('power'), i = e.querySelector('i'); clearTimeout(powerT); e.className = ''; if (!id || !TT.itemIcon) return;
     e.querySelector('span').innerHTML = TT.itemIcon(id); i.style.transition = 'none'; i.style.transform = 'none'; e.className = 'on' + (id === 'bomb' ? ' bomb' : ''); void i.offsetWidth; i.style.transition = `transform ${secs}s linear`; i.style.transform = 'scaleX(0)'; powerT = setTimeout(() => power(null), secs * 1000);
   }
+  // The boost button is its own gauge: it drains while the boost runs and fills up again after (same rates as TT.PHYS).
+  const fuel = $('fuel');
+  function tank(on, v) { fuel.style.transition = 'none'; fuel.style.transform = `translateY(${(1 - v) * 100}%)`; void fuel.offsetHeight; fuel.style.transition = `transform ${on ? v / .75 : (1 - v) / .26}s linear`; fuel.style.transform = `translateY(${on ? 100 : 0}%)`; boost.classList.toggle('on', on); }
   function fx(m) {
     const p = Math.max(0, Math.min(40, +m.p || 0));
     if (m.k === 'hit') buzz(Math.round(18 + p * 4));
     else if (m.k === 'fall') buzz([70, 50, 140]);
+    else if (m.k === 'boost') tank(!!m.on, +m.v || 0);
     else if (m.k === 'win') buzz([40, 60, 40, 60, 160]);
     else if (m.k === 'power') { power(m.item, +m.s || 0); if (m.item) buzz(m.item === 'bomb' ? [90, 40, 90] : [14, 40, 14]); }
     else if (m.k === 'item') { setItem(m.item || null); if (m.item) buzz([14, 40, 14]); }

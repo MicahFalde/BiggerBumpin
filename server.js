@@ -10,7 +10,7 @@ const ROOM = (() => {
   try { if (Date.now() - fs.statSync(ROOMF).mtimeMs < 12 * 3600e3) { const r = fs.readFileSync(ROOMF, 'utf8').trim(); if (/^[A-Z]{4}$/.test(r)) return r; } } catch {}
   const r = Array.from(crypto.randomBytes(4), b => 'ABCDEFGHJKMNPQRSTUVWXYZ'[b % 23]).join(''); try { fs.writeFileSync(ROOMF, r); } catch {} return r;
 })();
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp4': 'video/mp4', '.webm': 'video/webm', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.mp4': 'video/mp4', '.webm': 'video/webm', '.ico': 'image/x-icon' };
 const LIMIT = { sockets: 48, perIp: 6, msgsPerSec: 150, dropAt: 600 }; // a phone sends at most ~62/s
 
 // Which address phones should use. The Windows mobile hotspot (192.168.137.1, adapter "Local Area Connection* N")
@@ -96,6 +96,7 @@ function onHost(ws) {
   ws.on('message', d => { const m = parse(d); if (!m) return;
     const i = seatNo(m.seat); if (i === null) return;
     if (m.t === 'pad' && m.m && typeof m.m === 'object') { if (i === -1) seats.forEach(s => s && send(s.ws, m.m)); else if (seats[i]) send(seats[i].ws, m.m); }
+    if (m.t === 'release') seats.forEach((s, k) => { if (s && (i === -1 || i === k)) { seats[k] = null; send(s.ws, { t: 'out' }); } });
     if (m.t === 'kick' && i >= 0 && seats[i]) { const s = seats[i]; seats[i] = null; kicked.add(s.token); if (s.ws) { send(s.ws, { t: 'kicked' }); s.ws.close(4003, 'kicked'); } send(host, { t: 'left', seat: i }); }
   });
   ws.on('close', () => { if (host === ws) { host = null; seats.forEach(s => s && send(s.ws, { t: 'nohost' })); } });
@@ -115,12 +116,12 @@ function onPad(ws) {
       return send(ws, { t: 'ok', host: !!host, back: mine, full: !mine && !free() });
     }
     if (m.t === 'join') {
-      if (seat >= 0) return;
+      if (seat >= 0 && seats[seat] && seats[seat].ws === ws) return;
       if ((typeof m.room === 'string' ? m.room : '').toUpperCase() !== ROOM) return send(ws, { t: 'no', why: 'room' });
       const tok = typeof m.token === 'string' ? m.token.slice(0, 64) : '';
       if (tok && kicked.has(tok)) return send(ws, { t: 'no', why: 'kicked' });
       let i = tok ? seats.findIndex(s => s && s.token === tok) : -1;
-      const back = i >= 0;
+      const back = i >= 0; if (!back && m.again) return send(ws, { t: 'out' }); // a phone that only reconnected, to a game that no longer has it: its owner joins again by hand
       if (!back) {
         const was = seatNo(m.was); i = was !== null && was >= 0 && !seats[was] ? was : seats.findIndex(s => !s); // after a restart everyone gets the seat they had
         if (i < 0) i = seats.findIndex(s => !s.ws && Date.now() - s.gone > 60000);
@@ -137,14 +138,20 @@ function onPad(ws) {
     if (m.t === 'in') return send(host, { t: 'in', seat, x: num(m.x, 1), z: num(m.z, 1), b: m.b ? 1 : 0, i: m.i ? 1 : 0 });
     if (m.t === 'look') { const s = seats[seat]; s.name = clean(m.name); s.driver = num(m.driver, 99) | 0; s.tub = look(m.tub); return send(host, { t: 'look', ...pub(seat) }); }
     if (m.t === 'ready' || m.t === 'menu') return send(host, { t: m.t, seat, v: String(typeof m.v === 'string' || typeof m.v === 'number' ? m.v : '').slice(0, 24) });
-    if (m.t === 'leave') { seats[seat] = null; send(host, { t: 'left', seat }); seat = -1; ws.close(4002, 'left'); }
+    if (m.t === 'leave') { seats[seat] = null; send(host, { t: 'left', seat }); send(ws, { t: 'out' }); seat = -1; }
   });
   ws.on('close', () => { clearInterval(reset); clearTimeout(early); if (seat >= 0 && seats[seat] && seats[seat].ws === ws) { seats[seat].ws = null; seats[seat].gone = Date.now(); send(host, { t: 'drop', seat }); } });
 }
 // Phones that vanish without closing (screen off, out of range) are dropped within ~5 s so their tub hands over to a bot.
 setInterval(() => wss.clients.forEach(c => { if (c === host || c.alive === undefined) return; if (!c.alive) return c.terminate(); c.alive = false; try { c.ping(); } catch {} }), 2500).unref();
 
-const openBrowser = () => require('child_process').spawn('cmd', ['/c', 'start', '', `http://localhost:${PORT}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+// The game gets a window of its own. Laptops with two graphics chips give a browser the slow one, and only a window started with this switch gets the fast one.
+function openBrowser() {
+  const url = `http://localhost:${PORT}`, E = process.env, go = (exe, args) => require('child_process').spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  const exe = ['Microsoft/Edge/Application/msedge.exe', 'Google/Chrome/Application/chrome.exe'].flatMap(p => [E['ProgramFiles(x86)'], E.ProgramFiles, E.LOCALAPPDATA].filter(Boolean).map(d => path.join(d, p))).find(p => fs.existsSync(p));
+  if (exe && E.LOCALAPPDATA) go(exe, ['--force_high_performance_gpu', `--user-data-dir=${path.join(E.LOCALAPPDATA, 'BiggerBumpin', 'window')}`, '--no-first-run', '--no-default-browser-check', '--start-maximized', `--app=${url}`]);
+  else go('cmd', ['/c', 'start', '', url]);
+}
 process.on('uncaughtException', e => console.error('Kept running after an error:', e && e.message)); // a bad packet must never end a party
 
 server.on('error', e => {

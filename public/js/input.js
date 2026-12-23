@@ -1,4 +1,4 @@
-// Keyboard and gamepads. TT.input.read(src) -> {x,z,boost,item}. Sources: 'k1','k2','g0'..'g3','p0'..'p7' (phones).
+// Keyboard and gamepads. TT.input.read(src) -> {x,z,boost,item}. Sources: 'k1','k2','g0'..'g7','p0'..'p7' (phones).
 // 'gN' is a controller SLOT, not the browser's gamepad index: a controller that drops out (cable pulled, Bluetooth
 // asleep) and comes back gets its old slot again, so it keeps its seat even if the browser hands it a new index.
 (function () {
@@ -7,7 +7,7 @@
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
   document.addEventListener('visibilitychange', () => document.hidden && down.clear());
 
-  const DEAD = .2, OUTER = .95, TRIG = .3, SLOTS = 4;
+  const DEAD = .2, OUTER = .95, TRIG = .3, SLOTS = 8;
   // Radial dead zone: ignore a small circle in the middle, then rescale so steering starts at 0 and still reaches 1.
   const stick = (x, y) => { x = +x || 0; y = +y || 0; const m = Math.hypot(x, y); if (m < DEAD) return [0, 0]; const s = Math.min(1, (m - DEAD) / (OUTER - DEAD)) / m; return [x * s, y * s]; };
   const raw = () => { try { return navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch { return []; } };
@@ -24,7 +24,7 @@
       if (!usable(g) || slots.some(s => s && s.index === g.index)) continue;
       // Same model that left most recently first, then any empty or unplugged slot (newest gap first), then a fresh slot.
       const gaps = slots.map((s, i) => [s, i]).filter(([s]) => s && s.index < 0).sort((a, b) => (b[0].id === g.id) - (a[0].id === g.id) || b[0].gone - a[0].gone);
-      let i = gaps.length ? gaps[0][1] : slots.indexOf(null); if (i < 0) continue; // more than four: ignore the extra
+      let i = gaps.length ? gaps[0][1] : slots.indexOf(null); if (i < 0) continue; // more than eight: ignore the extra
       slots[i] = { index: g.index, id: g.id, gone: 0 }; firePad(i, true);
     }
   }
@@ -60,19 +60,21 @@
         else if (g.hapticActuators && g.hapticActuators[0]) g.hapticActuators[0].pulse(p, 80 + p * 160);
       } catch {}
     },
-    // nav(f): f({src, act}) with act 'up','down','left','right','ok','back','start','x','y' once per press, stick included.
+    // nav(f): f({src, act}) with act 'up','down','left','right','ok','back','start','view','x','y' once per press, stick included.
     nav: f => navs.push(f),
     // onPad(f): f({src, on}) when a controller arrives (on: true) or drops out (on: false). Its slot is kept for it.
     onPad: f => padSubs.push(f) };
 
-  const navs = [], prev = {}, BTN = { 0: 'ok', 1: 'back', 2: 'x', 3: 'y', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const navs = [], prev = {}, held = {}, DIRS = ['up', 'down', 'left', 'right'], BTN = { 0: 'ok', 1: 'back', 2: 'x', 3: 'y', 8: 'view', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   (function poll() {
     requestAnimationFrame(poll);
     for (const g of TT.input.pads()) {
       const now = {}; for (const b in BTN) if (btn(g, +b)) now[BTN[b]] = 1;
       const x = +g.axes[0] || 0, y = +g.axes[1] || 0; if (Math.abs(x) > .6 || Math.abs(y) > .6) now[Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up')] = 1;
       const old = prev[g.src] || {}; prev[g.src] = now;
-      for (const a in now) if (!old[a]) navs.forEach(f => { try { f({ src: g.src, act: a }); } catch (e) { console.error(e); } });
+      // A direction held down repeats, for crossing long lists and the letters.
+      const t = performance.now(), dir = DIRS.find(d => now[d]), h = held[g.src]; let again = ''; if (!dir || !h || h.dir !== dir) held[g.src] = { dir, at: t + 380 }; else if (t >= h.at) { h.at = t + 95; again = dir; }
+      for (const a in now) if (!old[a] || a === again) navs.forEach(f => { try { f({ src: g.src, act: a }); } catch (e) { console.error(e); } });
     }
     for (const k in prev) if (!pad(+k.slice(1))) delete prev[k]; // a button held while unplugging must not stay "pressed"
   })();

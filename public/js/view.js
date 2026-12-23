@@ -10,7 +10,8 @@
     seats: [0xe4572e, 0x2a7de1, 0xf2b632, 0x2f9e5b, 0xe86fa4, 0x7b4b2a, 0xf4f1e6, 0x173a40] };
   // Always make colours through TT.col / TT.mat: r128 needs hex values converted to linear light.
   TT.col = c => new T.Color(c).convertSRGBToLinear();
-  TT.mat = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: TT.col(c), roughness: .75, metalness: 0 }, o));
+  // One plain lighting model for everything: it looks the same on these matte colours and costs a laptop's built-in graphics about half as much. roughness still says how shiny.
+  TT.mat = (c, o) => { const p = Object.assign({ color: TT.col(c), roughness: .75 }, o), k = 1 - p.roughness; delete p.roughness; delete p.metalness; return new T.MeshPhongMaterial(Object.assign({ specular: new T.Color(k * .22, k * .22, k * .22), shininess: 8 + 60 * k * k }, p)); };
   TT.makeTub = TT.makeTub || function (s) {
     const g = new T.Group(), b = new T.Mesh(new T.CylinderGeometry(1, .8, .8, 20), TT.mat(PAL.seats[s.id % 8])); b.position.y = .55; b.castShadow = true;
     const n = new T.Mesh(new T.BoxGeometry(.5, .2, .3), TT.mat(PAL.rail)); n.position.set(.8, .8, 0); g.add(b, n); return g;
@@ -18,12 +19,13 @@
   TT.createView = function (canvas) {
     const v = { canvas, shake: 0, tubs: [] };
     const r = v.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    let sharp = 1; const ratio = (W, H) => Math.min(devicePixelRatio, 1.75, Math.sqrt(2.6e6 / Math.max(1, W * H))) * sharp; // never more than 2.6 million pixels, however big the screen
     const s = v.scene = new T.Scene(); s.background = TT.col(PAL.sky); s.fog = new T.Fog(0, 84, 205); s.fog.color = TT.col(PAL.haze);
     v.foot = .11; // share of the screen under the player cards: the camera frames play above it
     v.cam = new T.PerspectiveCamera(38, 1, .5, 400);
     s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .75));
-    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2560, 2304);
+    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1840);
     Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 36, bottom: -32, // every deck and the scenery beside it, seen from the sun
       near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
     const sea = v.sea = new T.Mesh(new T.PlaneGeometry(420, 420, 70, 70), TT.mat(PAL.sea, { roughness: .35, flatShading: true })); sea.rotation.x = -Math.PI / 2; sea.position.y = -8; s.add(sea);
@@ -60,9 +62,25 @@
       for (const [s, m, L] of v.wallMeshes) { m.position.set((s.x1 + s.x2) / 2, .7, (s.z1 + s.z2) / 2); m.rotation.y = -Math.atan2(s.z2 - s.z1, s.x2 - s.x1); }
       w.tubs.forEach((t, i) => { const m = v.tubs[i]; m.visible = t.state === 'drive' || t.state === 'fall'; const f = w.floorAt(t.x, t.z); m.position.set(t.x, t.y + (f ? f.h || 0 : 0), t.z); m.rotation.y = -t.a; m.rotation.z = t.state === 'fall' ? t.y * .12 : 0; if (m.userData.update) m.userData.update(t, w, dt); });
       for (const p of [TT.views.arenas[w.arena.id], TT.views.modes[w.mode.id], TT.views.items]) if (p && p.update) p.update(v, w, dt);
-      waves(dt); camera(w, dt);
+      wind(w, dt); waves(dt); camera(w, dt);
     };
     v.event = (w, e) => { if (e.t === 'hit') v.shake = Math.min(.8, v.shake + e.power * .018); for (const p of [TT.views.arenas[w.arena.id], TT.views.modes[w.mode.id], TT.views.items]) if (p && p.event) p.event(v, w, e); };
+    // Wind: streaks rush back past a car for exactly as long as its boost runs, and are gone a blink after it ends.
+    const WN = 14, gust = new T.InstancedMesh(new T.BoxGeometry(1, .09, .2), new T.MeshBasicMaterial({ color: TT.col(0xffffff), transparent: true, opacity: .9, depthWrite: false, fog: false }), WN * 8), pose = new T.Object3D(), blow = Array(8).fill(0); let wt = 0;
+    gust.frustumCulled = false; s.add(gust); v.blow = blow;
+    function wind(w, dt) {
+      wt += dt; let n = 0;
+      w.tubs.forEach((t, i) => {
+        const b = blow[i] = t.state === 'drive' && t.boosting ? Math.min(1, blow[i] + dt * 14) : Math.max(0, blow[i] - dt * 9); if (b <= 0 || t.state !== 'drive') return;
+        const c = Math.cos(t.a), q = Math.sin(t.a), base = v.tubs[i].position.y;
+        for (let k = 0; k < WN; k++) {
+          const lane = ((k * 5) % WN) / (WN - 1) * 2 - 1, p = still.matches ? .35 : (wt * (2.6 + (k * 7 % 5) * .28) + k * .618) % 1, len = (1.9 + (k * 3 % 4) * .7) * b * Math.sin(Math.PI * Math.min(1, p * 1.15 + .08)); if (len <= .02) continue;
+          const back = (.4 - p * 5.6) * t.r - len / 2, side = lane * (1.3 - p * .3) * t.r;
+          pose.position.set(t.x + c * back - q * side, base + .3 + (k % 3) * .5, t.z + q * back + c * side); pose.rotation.set(0, -t.a, 0); pose.scale.set(len, 1, 1); pose.updateMatrix(); gust.setMatrixAt(n++, pose.matrix);
+        }
+      });
+      gust.count = n; gust.instanceMatrix.needsUpdate = true;
+    }
     let st = 0; function waves(dt) { st += dt; const p = sea.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * .16 + st * 1.1) * .5 + Math.cos(p.getY(i) * .21 + st * .8) * .45); p.needsUpdate = true; }
     // One camera, framed on the deck that is left: the map fills the screen, and as hatches fall it moves in.
     // For a fixed tilt the closest camera that keeps every point inside the frame has an exact answer, so nothing is guessed.
@@ -85,7 +103,7 @@
     // Knockout games, two cars left: move in on the pair, closer as they close in and back out as they part. Never wider than the whole map.
     const NEAR = 18.5; // closest the camera gets
     function duel(w, all) {
-      if (still.matches || !(w.mode.last || w.mode.lives) || w.phase === 'count') return null;
+      if (still.matches || !(w.mode.last || w.mode.lives) || w.mode.wide || w.phase === 'count') return null;
       const left = w.tubs.filter(t => t.state !== 'out'); if (!left.length || left.length > 2 || left.some(t => t.state === 'wait')) return null; // someone is coming back: show the map
       const gap = left[1] ? Math.hypot(left[0].x - left[1].x, left[0].z - left[1].z) : 0, ROOM = 3.5 + gap * .32; // floor kept in view round each car
       const at = []; for (const t of left) { for (const [x, z] of [[-ROOM, 0], [ROOM, 0], [0, -ROOM], [0, ROOM]]) at.push([t.x + x, t.z + z]); for (const p of w.props || []) if (p.kind === 'saw' && Math.hypot(p.x - t.x, p.z - t.z) < 9) at.push([p.x, p.z]); }
@@ -104,8 +122,9 @@
       // back from camera axes to the world: up = (0, c, -s), away = (0, -s, -c)
       const y = n.u * q.c + n.D * q.s, z = -n.u * q.s + n.D * q.c; v.cam.position.set(n.x + jx, y, z + jz); v.cam.lookAt(n.x + jx, y - q.s, z + jz - q.c);
     }
-    v.resize = () => { const W = canvas.clientWidth, H = canvas.clientHeight; r.setSize(W, H, false); const F = H * (1 - v.foot); v.cam.aspect = W / Math.max(1, F); v.cam.setViewOffset(W, F, 0, 0, W, H); }; addEventListener('resize', v.resize); v.resize();
+    v.resize = () => { const W = canvas.clientWidth, H = canvas.clientHeight; r.setPixelRatio(ratio(W, H)); r.setSize(W, H, false); const F = H * (1 - v.foot); v.cam.aspect = W / Math.max(1, F); v.cam.setViewOffset(W, F, 0, 0, W, H); }; addEventListener('resize', v.resize); v.resize();
     v.render = () => r.render(s, v.cam);
+    v.sharp = k => { sharp = k; v.resize(); };
     v.project = (x, y, z) => { V.set(x, y, z).project(v.cam); return { x: (V.x + 1) / 2 * canvas.clientWidth, y: (1 - V.y) / 2 * canvas.clientHeight }; };
     return v;
   };
