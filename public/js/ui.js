@@ -410,6 +410,7 @@
     if (src[0] === 'g' && act === 'ok' && ['pick', 'play', 'results', 'board'].includes(cur) && slotOf(src) < 0 && !(M && M.opts.seats.some(x => x.src === src)) && !(layer && layer.id === 'unplug') && lateJoin(src)) return;
     if (cur === 'play' && !layer) { if (act === 'start' || (src === 'kb' && act === 'back')) pause(src); return; }
     if (cur === 'play' && layer && act === 'start' && (src === pausedBy || mayRun(src))) { if (layer.back) layer.back(); return; }
+    if (!mayRun(src) && src === pausedBy && layer && layer.id === 'pause' && (act === 'ok' || act === 'back')) return layer.back(); // whoever paused may carry on, and nothing more
     if (!mayRun(src)) { if (act === 'ok' || act === 'start' || act === 'back') notYou(); return; }
     const f = focusEl && root().contains(focusEl) ? focusEl : null;
     if (act === 'up' || act === 'down' || act === 'left' || act === 'right') {
@@ -575,7 +576,7 @@
 
   // Match
   SCR.play = { html: () => '', back() {} };
-  let pausedBy = '';
+  let pausedBy = ''; const mayResume = src => isCap(src) || pausedBy === src || !!(layer && layer.id === 'unplug');
   function pause(src) {
     pausedBy = src || '';
     G.paused = true; TT.talk.stop(); au('sfx', 'back');
@@ -709,7 +710,7 @@
   function menuFor(i) {
     const s = L.slots[i], boss = i === lead(), by = lead() >= 0 ? L.slots[lead()].name : '', seated = M && M.opts.seats.some(x => x.src === s.src), base = { t: 'menu', boss, by, vote: canVote() };
     if (V && !V.won) return Object.assign(base, { at: 'vote', names: humans().map(x => [x.src, x.name]), mine: V.in[s.src] || '' });
-    if (cur === 'play') return Object.assign(base, { at: layer ? 'paused' : seated ? 'play' : 'next' });
+    if (cur === 'play') return Object.assign(base, { go: mayResume(s.src), at: layer ? 'paused' : seated ? 'play' : 'next' });
     if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of });
     if (cur === 'board') { const e = standings().find(x => x.slot === i); return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'board', place: e ? e.place + 1 : 0, pts: e ? e.pts : 0 }); }
     if (!inSetup()) return Object.assign(base, { at: 'away' });
@@ -726,7 +727,7 @@
     const i = slotOf('p' + m.seat); if (i < 0) return; const [a, v] = String(m.v).split(':'); au('start');
     if (a === 'pause') { if (cur === 'play' && !layer && inMatch() && M.opts.seats.some(x => x.src === 'p' + m.seat)) pause('p' + m.seat); return; }
     if (a === 'callvote') return callVote(); if (a === 'vote') { if (V) castVote('p' + m.seat, v); return; } if (V) return;
-    if (a === 'resume') { if (cur === 'play' && layer && layer.back && (i === lead() || pausedBy === 'p' + m.seat || layer.id === 'unplug')) layer.back(); return; }
+    if (a === 'resume') { if (cur === 'play' && layer && layer.back && mayResume('p' + m.seat)) layer.back(); return; }
     if (i !== lead()) return;
     if (a === 'quit') { if (cur === 'play' && layer) ACT.quit(); return; }
     if (inSetup()) {

@@ -165,7 +165,7 @@
     } else if (m.at === 'setup') { const f = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1]; say(f(m.modes, m.mode)); if (m.arenas.length) say(f(m.arenas, m.arena), 'mline'); say(m.by + ' starts the game', 'mline'); }
     else if (m.at === 'results') { if (lastPlace) say(ORD(lastPlace), 'mplace'); if (m.boss) { set(m.last ? 'Leaderboard' : 'Next game', 'next'); if (!m.last) { const d = el('div', 'words two'); d.append(act('Change game', 'change'), act('Finish', 'finish')); kids.push(d); } } }
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
-    else if (m.at === 'paused') { say('Paused'); set('Resume', 'resume'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
+    else if (m.at === 'paused') { say('Paused'); if (m.go) set('Resume', 'resume'); else say(m.by + ' can resume', 'mline'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
     else if (m.at === 'next') say("You're in the next game"); else say('Use the laptop');
     $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
   }
