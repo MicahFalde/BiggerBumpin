@@ -12,7 +12,8 @@
 
   const CELL = TT.CELL = 2;                 // deck hatch size
   const P = TT.PHYS = {
-    accel: 37, boostAccel: 72, drag: 1.7, grip: 5.5, turn: 14, swing: 12, slap: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap: how much harder a swing hits a puck or ball than a car
+    accel: 37, boostAccel: 72, drag: 1.7, grip: 9, turn: 11, swing: 11, slap: 1.8, whack: 1.7, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
+    lead: 1.35, whip: 75, settle: 53, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
     boostDrain: 0.75, boostFill: 0.22, stunPer: 0.035, stunMax: 0.7, outDepth: -9, respawn: 1.6
   };
@@ -70,16 +71,16 @@
   function place(w, t, i) {
     const s = w.arena.spawn(i == null ? t.id : i, w.tubs.length, w.mode.teams ? t.team : null); // in solo games every car is its own team, which says nothing about sides
     let { x, z } = s;
-    if (!w.floorAt(x, z)) { // hatch is gone: nearest to centre that still exists
+    if (!w.floorAt(x, z)) { // hatch is gone: nearest to centre that still exists, with nobody on it
       let best = null, bd = 1e9;
-      for (const c of w.cells.values()) if (c.state === 'ok') { const d = c.x * c.x + c.z * c.z; if (d < bd) { bd = d; best = c; } }
+      for (const c of w.cells.values()) if (c.state === 'ok') { let d = c.x * c.x + c.z * c.z; for (const o of w.tubs) if (o !== t && o.state === 'drive' && Math.hypot(o.x - c.x, o.z - c.z) < 3) d += 1e4; if (d < bd) { bd = d; best = c; } }
       if (best) { x = best.x; z = best.z; }
     }
     for (let n = 0; n < 6; n++) for (const q of w.walls) { // never start a car astride a wall
       const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = dx * dx + dz * dz, u = L ? clamp(((x - q.x1) * dx + (z - q.z1) * dz) / L, 0, 1) : 0, ex = x - q.x1 - dx * u, ez = z - q.z1 - dz * u, d = Math.hypot(ex, ez), need = 1.75 + q.r;
       if (d < need) { const nx = d > .01 ? ex / d : 0, nz = d > .01 ? ez / d : 1; if (w.floorAt(x + nx * (need - d), z + nz * (need - d))) { x += nx * (need - d); z += nz * (need - d); } }
     }
-    Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, safe: 1.5, lastHit: -1 });
+    Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, yaw: 0, px: 0, pz: 0, safe: 1.5, lastHit: -1 });
     t.brain = {};
   }
   TT.place = place;
@@ -123,16 +124,18 @@
     const n = t.input, mag = Math.min(1, Math.hypot(n.x, n.z));
     const f = w.floorAt(t.x, t.z), floating = t.fx.float > 0;
     const grounded = t.y <= 0.02 && (f || floating) && t.state === 'drive';
-    let steer = 0;
+    // The wheel is at the front: it pulls the nose round first and the body follows, so a parked car drags its tail and a fast one throws it wide.
+    let want = 0, ahead = 0, bite = 0; const a0 = t.a; t.px = t.pz = 0;
     if (grounded) {
       const fl = f || FLAT, ctl = 1 - .85 * Math.min(1, t.stun * 2);
-      if (mag > .12) { const k = ctl * (t.fx.tangle ? .25 : 1); steer = clamp(angDiff(t.a, Math.atan2(n.z, n.x)) * Math.min(1, P.turn * k * dt), -P.swing * k * dt, P.swing * k * dt); }
+      bite = ctl * (t.fx.tangle ? .25 : 1); if (mag > .12) { const off = angDiff(t.a, Math.atan2(n.z, n.x)); want = clamp(off * P.turn, -P.swing, P.swing) * bite; ahead = clamp(off, -P.lead, P.lead) * bite; }
+      const y = t.yaw || 0, W = (want * y >= 0 && Math.abs(want) > Math.abs(y) ? P.whip : P.settle) * dt; t.yaw = y + clamp(want - y, -W, W); t.a += t.yaw * dt;
       t.boosting = !!n.boost && t.boost > 0 && mag > .12;
       if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt);
       else if (!n.boost) t.boost = Math.min(1, t.boost + P.boostFill * dt);
-      t.a += steer; const cx = Math.cos(t.a), cz = Math.sin(t.a);
+      const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
       const acc = (t.boosting ? P.boostAccel : P.accel) * mag * ctl * (t.fx.tangle ? .6 : 1) * (fl.trac == null ? 1 : fl.trac) / (.5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
-      t.vx += (cx * acc + (fl.gx || 0)) * dt; t.vz += (cz * acc + (fl.gz || 0)) * dt;
+      t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
       // friction acts against motion relative to the floor, sideways grip against skid
       const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0);
       let rx = t.vx - (fl.vx || 0), rz = t.vz - (fl.vz || 0);
@@ -140,12 +143,13 @@
       const side = -rx * cz + rz * cx, g2 = side * (1 - Math.exp(-P.grip * (1 - slip) * ctl * dt));
       rx += cz * g2; rz -= cx * g2;
       t.vx = rx + (fl.vx || 0); t.vz = rz + (fl.vz || 0);
+      const piv = (-P.tow + (P.tow + P.flare) * Math.min(1, Math.hypot(rx, rz) / 14)) * t.r, sx = piv * (Math.cos(a0) - cx), sz = piv * (Math.sin(a0) - cz); t.x += sx; t.z += sz; t.px = sx / dt; t.pz = sz / dt;
       if (t.vy <= 0) { if (t.vy < -5) w.emit('land', { id: t.id, x: t.x, z: t.z }); t.y = 0; t.vy = 0; }
     } else {
-      t.boosting = false; t.vy -= P.gravity * dt;
+      t.yaw = (t.yaw || 0) * Math.exp(-3 * dt); t.a += t.yaw * dt; t.boosting = false; t.vy -= P.gravity * dt;
       if (t.y <= 0 && !f && !floating && t.state === 'drive') { t.state = 'fall'; w.emit('fall', { id: t.id, by: w.t - t.lastHitT < 4 ? t.lastHit : -1, x: t.x, z: t.z }); }
     }
-    t.spin = (t.spin || 0) * Math.exp(-7 * dt); t.a += t.spin * dt; t.om = steer / dt + t.spin;
+    t.spin = (t.spin || 0) * Math.exp(-7 * dt); t.a += t.spin * dt; t.om = t.yaw + t.spin;
     const v = Math.hypot(t.vx, t.vz), cap = P.maxSpeed * (t.fx.launched ? 1.6 : 1);
     if (v > cap) { t.vx *= cap / v; t.vz *= cap / v; }
     t.x += t.vx * dt; t.z += t.vz * dt; t.y += t.vy * dt;
@@ -201,7 +205,7 @@
     if (Math.hypot(x - t.x, z - t.z) >= REACH * t.r + r) return null;
     const q = closest(core(t), [[x, z]]), need = HR * t.r + r, inn = inside(t, x, z); if (q[0] >= need && !inn) return null;
     let nx = q[3] - q[1], nz = q[4] - q[2], d = q[0]; if (inn || d < 1e-6) { nx = x - t.x; nz = z - t.z; d = Math.hypot(nx, nz); if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; d = 0; } else { nx /= d; nz /= d; }
-    const ax = q[1] - t.x, az = q[2] - t.z, om = (t.om || 0) * P.slap; return { nx, nz, depth: need - d, vx: t.vx - om * az, vz: t.vz + om * ax, arm: ax * nz - az * nx };
+    const ax = q[1] - t.x, az = q[2] - t.z, om = (t.om || 0) * P.slap; return { nx, nz, depth: need - d, vx: t.vx + (t.px || 0) * P.slap - om * az, vz: t.vz + (t.pz || 0) * P.slap + om * ax, arm: ax * nz - az * nx };
   };
   // Knock a car round by an impulse J along n at a point "arm" off its centre.
   const twist = TT.twist = (t, arm, J) => { t.spin = clamp((t.spin || 0) + arm * J / (SPIN * t.mass), -8, 8); };
@@ -214,18 +218,20 @@
     if (over || d < 1e-6) { nx = b.x - a.x; nz = b.z - a.z; d = Math.hypot(nx, nz); if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; d = 0; } else { nx /= d; nz /= d; }
     const im = 1 / a.mass, jm = 1 / b.mass, push = (need - d) / (im + jm);
     a.x -= nx * push * im; a.z -= nz * push * im; b.x += nx * push * jm; b.z += nz * push * jm;
-    const hx = (q[1] + q[3]) / 2, hz = (q[2] + q[4]) / 2, rx = hx - a.x, rz = hz - a.z, sx = hx - b.x, sz = hz - b.z, oa = a.om || 0, ob = b.om || 0; // the swing of each car counts in the hit
-    const va = (a.vx - oa * rz) * nx + (a.vz + oa * rx) * nz, vb = (b.vx - ob * sz) * nx + (b.vz + ob * sx) * nz, close = va - vb;
+    const hx = (q[1] + q[3]) / 2, hz = (q[2] + q[4]) / 2, rx = hx - a.x, rz = hz - a.z, sx = hx - b.x, sz = hz - b.z, oa = (a.om || 0) * P.whack, ob = (b.om || 0) * P.whack; // the swing of each car counts in the hit
+    const va = (a.vx + (a.px || 0) * P.whack - oa * rz) * nx + (a.vz + (a.pz || 0) * P.whack + oa * rx) * nz, vb = (b.vx + (b.px || 0) * P.whack - ob * sz) * nx + (b.vz + (b.pz || 0) * P.whack + ob * sx) * nz, close = va - vb;
     if (close <= 0) return;
+    const dazed = Math.min(close, Math.max(3, (a.vx - b.vx) * nx + (a.vz - b.vz) * nz)); // a swing shoves harder than it dazes, or a scrum would hold someone frozen
     const even = Math.abs(va + vb) < .5, aHits = even ? w.rnd() < .5 : va > -vb, att = aHits ? a : b, vic = aHits ? b : a;
     let J = (1 + P.bounce) * close / (im + jm);
     if (close > 3) J += P.kick * .5;
     if (att.boosting) J *= 1 + P.boostKick;
     const ka = vic === a ? 1.12 : .8, kb = vic === b ? 1.12 : .8; // the one who got hit moves more
     a.vx -= nx * J * im * ka; a.vz -= nz * J * im * ka; b.vx += nx * J * jm * kb; b.vz += nz * J * jm * kb;
+    for (const t of [a, b]) { const v = Math.hypot(t.vx, t.vz); if (v > 60) { t.vx *= 60 / v; t.vz *= 60 / v; } }
     if (close > 3) { twist(a, rx * nz - rz * nx, -J * .3 * ka); twist(b, sx * nz - sz * nx, J * .3 * kb); }
     if (close > 3) {
-      vic.stun = Math.max(vic.stun, Math.min(P.stunMax, close * P.stunPer));
+      vic.stun = Math.max(vic.stun, Math.min(P.stunMax, dazed * P.stunPer));
       if (w.t - (att.lastHitOut || -9) > .15) att.hits++;
       att.lastHitOut = w.t;
       vic.lastHit = att.id; vic.lastHitT = w.t;

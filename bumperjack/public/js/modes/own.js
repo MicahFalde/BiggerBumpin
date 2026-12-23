@@ -1,7 +1,8 @@
 // Own the Puck, solo or in teams: the puck wears the colour of whoever hit it last, and the clock runs for them.
 // Most seconds after five minutes wins. Events: 'take' {id, from, x, z}, 'puck' {x, z, power, by}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 300, PR = .75, PM = .3, TOP = 38, POP = 22, KEEP = .6, ROLL = { fric: .4, bounce: .3, slope: .5, wall: .85 };
+  const TT = g.TT, K = TT.kit, TIME = 300, PR = .75, PM = .3, TOP = 38, POP = 22, KEEP = .6, ROLL = { rail: 99, fric: .4, bounce: .3, slope: .5, wall: .85 };
+  // rail: outer walls stop the puck at any height, so one hit as it drops in cannot sail over them.
   function drop(w) {
     const c = K.spot(w, c => !w.tubs.some(t => t.state === 'drive' && Math.hypot(t.x - c.x, t.z - c.z) < 4), 2.4) || { x: 0, z: 0 };
     w.m.puck = w.addProp({ kind: 'puck', x: c.x, z: c.z, y: 4, vx: 0, vz: 0, vy: 0, r: PR, spin: 0, step: puck, touched: claim }); w.m.own = -1; w.m.still = 0;

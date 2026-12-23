@@ -45,7 +45,7 @@ Fourteen games on seven maps:
 - Own the Puck, King of the Hill, Wreckers, Scrap and Live Wire can be played solo or in teams
 - Mix: every game of the party is a different one
 - Pickups, including a magnet that pulls the puck and a shield that knocks it away
-- Long, box-shaped cars: swing the nose or tail to hit things
+- Long, box-shaped cars that steer from the front: the nose leads, and the tail whips round to hit things
 - Parties of 1 to 10 games that end on a leaderboard, run from the TV or from a phone
 - Eight drivers, paint, patterns, flags and items
 - A solo season of five cups

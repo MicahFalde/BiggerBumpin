@@ -52,19 +52,20 @@
     }
     p.x += p.vx * dt; p.z += p.vz * dt;
     // Squeezed right through a wall by a car since the last step: back to the side it came from.
-    if (p.was) for (const s of w.walls) {
-      if (s.vx != null || p.y > (s.hop || 1.4) || (o.through && o.through.includes(s.kind))) continue; const ex = s.x2 - s.x1, ez = s.z2 - s.z1, mx = p.x - p.was[0], mz = p.z - p.was[1], den = mx * ez - mz * ex; if (Math.abs(den) < 1e-9) continue;
+    const back = () => { if (p.was) for (const s of w.walls) {
+      if (s.vx != null || p.y > (s.hop || o.rail || 1.4) || (o.through && o.through.includes(s.kind))) continue; const ex = s.x2 - s.x1, ez = s.z2 - s.z1, mx = p.x - p.was[0], mz = p.z - p.was[1], den = mx * ez - mz * ex; if (Math.abs(den) < 1e-9) continue;
       const q = ((s.x1 - p.was[0]) * ez - (s.z1 - p.was[1]) * ex) / den, u = ((s.x1 - p.was[0]) * mz - (s.z1 - p.was[1]) * mx) / den;
       if (q > 0 && q <= 1 && u >= 0 && u <= 1) { p.x = p.was[0]; p.z = p.was[1]; const L = Math.hypot(ex, ez), nx = -ez / L, nz = ex / L, v = p.vx * nx + p.vz * nz; if (v * (mx * nx + mz * nz) > 0) { p.vx -= 1.4 * v * nx; p.vz -= 1.4 * v * nz; } break; }
-    }
+    } }; back();
     for (const s of w.walls) {
-      if (p.y > (s.hop || 1.4) || (o.through && o.through.includes(s.kind))) continue;
+      if (p.y > (s.hop || o.rail || 1.4) || (o.through && o.through.includes(s.kind))) continue;
       const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / L, 0, 1) : 0;
       let nx = p.x - (s.x1 + dx * u), nz = p.z - (s.z1 + dz * u), d = Math.hypot(nx, nz); const need = p.r + s.r; if (d >= need) continue;
       if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; p.x += nx * (need - d); p.z += nz * (need - d);
       const vn = (p.vx - (s.vx || 0)) * nx + (p.vz - (s.vz || 0)) * nz;
       if (vn < 0) { p.vx -= (1 + o.wall) * vn * nx; p.vz -= (1 + o.wall) * vn * nz; p.hitWall = -vn; }
     }
+    back(); // in a rounded corner one length of wall can push it through the next
     p.was = [p.x, p.z]; if (p.y < TT.PHYS.outDepth) p.lost = true;
   };
   // What a hit costs in health: [the car that was hit, the car that hit]. Hard hits cost far more than taps, a hit with the nose far more than a side swipe
