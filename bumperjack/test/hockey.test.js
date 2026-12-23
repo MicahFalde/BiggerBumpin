@@ -1,0 +1,9 @@
+// Ice feel against normal deck, then seeded hockey matches with different team sizes.
+const fs = require('fs'), J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/carousel', 'arenas/barge', 'modes/overboard', 'modes/hockey']) require(J + f + '.js');
+const dt = TT.CONFIG.step, run = (w, s, f) => { for (let i = 0; i < s / dt; i++) { if (f) f(); TT.step(w, dt); } };
+const glide = (arena, mode) => { const w = TT.createWorld({ arena, mode, items: false, seats: [{}, {}] }), t = w.tubs[0]; run(w, 3.02); Object.assign(t, { x: arena === 'barge' ? -12 : -15, z: 5, vx: 10, vz: 0, a: 0 }); w.a.spin = w.a.want = 0; w.tubs[1].z = -8; const x = t.x; run(w, 1); const v = t.vx; Object.assign(t, { x: -6, z: 6, vx: 10, vz: 0, a: 0 }); run(w, .5, () => (t.input = { x: 0, z: -1 })); return { coasted: +(v).toFixed(1), driftAfterTurn: +t.vx.toFixed(1) }; };
+console.log('speed left after 1s coasting from 10, and sideways drift 0.5s into a turn:', 'deck', glide('carousel', 'overboard'), 'ice', glide('barge', 'hockey'));
+let bad = 0; for (const n of [4, 6, 8]) { const goals = [], secs = [], wins = [0, 0]; let face = 0, never = 0;
+  for (let s = 1; s <= 12; s++) { const w = TT.createWorld({ arena: 'barge', mode: 'hockey', seed: s * 31, seats: Array.from({ length: n }, () => ({ bot: 1 })) }); while (w.phase !== 'over' && w.t < 500) { TT.step(w, dt); for (const e of w.events) if (e.t === 'faceoff') face++; w.events.length = 0; } if (w.phase !== 'over') never++; const [a, b] = w.m.goals; goals.push(a + b); secs.push(w.t); wins[a > b ? 0 : 1]++; }
+  const avg = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1); bad += never; console.log(n / 2 + 'v' + n / 2, 'goals per match', avg(goals), 'length', avg(secs) + 's', 'wins', wins.join('-'), 'face-offs', (face / 12).toFixed(1), never ? 'NEVER ENDED ' + never : ''); }
+process.exit(bad ? 1 : 0);
