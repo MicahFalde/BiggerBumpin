@@ -1,8 +1,9 @@
 // Fish Market: a long quay with two conveyor belts running opposite ways. Heavy fish crates ride the belts,
 // drop into a chute at the far end and come back out of the hopper at the start. Tubs can shove them about.
 (function (g) {
-  const TT = g.TT, HX = 16, HZ = 12, MOUTH = 3, E = .6;
-  const BELTS = TT.MARKET_BELTS = [{ z0: -6, z1: -2, x0: -12, x1: 12, v: 5 }, { z0: 2, z1: 6, x0: -12, x1: 12, v: -5 }];
+  const TT = g.TT, HX = 24, HZ = 14, MOUTH = 4, E = .6;
+  const BELTS = TT.MARKET_BELTS = [{ z0: -8, z1: -4, x0: -20, x1: 20, v: 5 }, { z0: 4, z1: 8, x0: -20, x1: 20, v: -5 }];
+  const PER = 3, TX = 6; // crates a belt, how far out the ice tables stand
   const CR = 1, CM = 3; // crate radius and mass (a tub weighs 1)
   // Spawn angle: team 0 on the -x half, team 1 its mirror on the +x half. With alternating seats the slots form
   // mirror pairs, so a symmetric deck gives every tub an equal start; odd seats fall back to unique slots.
@@ -14,18 +15,18 @@
   }
   function hopper(w, c) { const b = BELTS[c.belt]; c.x = b.v > 0 ? b.x0 + 1.2 : b.x1 - 1.2; c.z = (b.z0 + b.z1) / 2; c.vx = b.v * .5; c.vz = 0; c.y = 0; c.vy = 0; c.state = 'ride'; c.spin = (w.rnd() - .5) * .3; }
   TT.arena({
-    id: 'market', name: 'Fish Market', size: 8, radius: Math.hypot(HX, HZ),
+    id: 'market', name: 'Fish Market', size: 12, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ },
     has: (x, z) => Math.abs(x) < HX && Math.abs(z) < HZ,
     walls(open) {
       // Two ice tables on the middle walk stay put in every mode.
-      const out = [{ x1: -5, z1: -1, x2: -5, z2: 1, r: .9, kind: 'table' }, { x1: 5, z1: -1, x2: 5, z2: 1, r: .9, kind: 'table' }];
+      const out = [{ x1: -TX, z1: -1, x2: -TX, z2: 1, r: .9, kind: 'table' }, { x1: TX, z1: -1, x2: TX, z2: 1, r: .9, kind: 'table' }];
       return open ? out : out.concat(rim());
     },
     goals: () => [{ x: -(HX - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: HX - E, z: 0, w: MOUTH * 2, axis: 'x' }],
     init(w) {
       if (w.mode.goals || w.mode.id === 'ball') w.walls = w.walls.filter(s => s.mouth == null);
       const crates = [];
-      BELTS.forEach((b, k) => { for (let j = 0; j < 2; j++) { const c = { id: k * 2 + j, belt: k, a: 0, y: 0, vy: 0 }; hopper(w, c); c.x = b.v > 0 ? -6 + j * 9 : 6 - j * 9; c.a = w.rnd() * .4; crates.push(c); } });
+      BELTS.forEach((b, k) => { for (let j = 0; j < PER; j++) { const c = { id: k * PER + j, belt: k, a: 0, y: 0, vy: 0 }; hopper(w, c); c.x = Math.sign(b.v) * (-14 + j * 11); c.a = w.rnd() * .4; crates.push(c); } });
       w.a = { t: 0, crates, closed: !w.mode.openEdge || w.mode.goals || w.mode.id === 'ball' };
     },
     step(w, dt, counting) {
@@ -71,10 +72,10 @@
     danger(w, x, z) {
       let d = 0;
       for (const c of w.a.crates || []) if (c.state === 'ride') { const px = c.x + c.vx * .6, pz = c.z + c.vz * .6, q = Math.hypot(x - px, z - pz); if (q < 3) d = Math.max(d, 1 - q / 3); }
-      if (!w.a.closed) { const b = belt(x, z); if (b && (b.v > 0 ? x > 8 : x < -8)) d = Math.max(d, .5); }
+      if (!w.a.closed) { const b = belt(x, z); if (b && (b.v > 0 ? x > b.x1 - 4 : x < b.x0 + 4)) d = Math.max(d, .5); }
       return d;
     },
     // A circle, not the quay's outline: the deck falls away by distance from the middle, so equal distance is an equal start.
-    spawn(i, n, team) { const a = ang(i, n, team); return { x: Math.cos(a) * 8.5, z: Math.sin(a) * 8.5 }; }
+    spawn(i, n, team) { const a = ang(i, n, team); return { x: Math.cos(a) * 10.5, z: Math.sin(a) * 10.5 }; }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

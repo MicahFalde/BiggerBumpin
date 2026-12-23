@@ -31,7 +31,7 @@ for (const arena of Object.values(TT.arenas)) {
     let order = 0, rs = 0;
     while (o.phase !== 'over' && o.t < 900) { TT.step(o, TT.CONFIG.step); for (const e of o.events) { if (e.t === 'splash' && o.tubs[e.id].state === 'out') place[e.id] += order++; if (e.t === 'go') rs = o.t; if (e.t === 'roundEnd' || e.t === 'over') { lens.push(o.t - rs); rounds++; o.tubs.forEach(t => { if (t.state !== 'out') place[t.id] += 7; }); order = 0; } } o.events.length = 0; }
   }
-  const err = spErr || (falls ? 'fell from closed deck x' + falls : '') || (worst > 6 ? 'stuck ' + worst.toFixed(1) : '') || (cells < 120 ? 'only ' + cells + ' hatches' : '') || (!A.frame && maxR > 21.01 ? 'radius ' + maxR.toFixed(1) : '');
+  const err = spErr || (falls ? 'fell from closed deck x' + falls : '') || (worst > 6 ? 'stuck ' + worst.toFixed(1) : '') || (cells < 120 ? 'only ' + cells + ' hatches' : '') || (!A.frame && maxR > 30 ? 'radius ' + maxR.toFixed(1) : '');
   if (err) bad++;
   lens.sort((a, b) => a - b);
   console.log((err ? 'FAIL ' + err : 'ok  '), A.id, 'hatches', cells, 'radius', maxR.toFixed(1), 'still', worst.toFixed(1) + 's', 'danger', dmax.toFixed(2), JSON.stringify(ev));

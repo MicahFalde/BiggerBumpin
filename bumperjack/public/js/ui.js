@@ -180,7 +180,7 @@
     const pl = placesOf(rank), S = M.opts.seats; M.done = true; M.rank = rank; M.places = pl;
     const top = rank.filter(r => pl[r.id] === 0).map(r => r.id);
     const tw = w.mode.teams && top.length ? w.tubs[top[0]].team : -1;
-    if (tw >= 0 && w.mode.teams) banner(TEAMN[tw] || 'Team', TEAM()[tw], 2.6, 'Wins'); else banner(nameOfTub(top[0]), slotColOfTub(top[0]), 2.6, 'Wins');
+    if (top.some(i => w.tubs[i].team !== w.tubs[top[0]].team)) banner('Draw', null, 2.6); else if (tw >= 0 && w.mode.teams) banner(TEAMN[tw] || 'Team', TEAM()[tw], 2.6, 'Wins'); else banner(nameOfTub(top[0]), slotColOfTub(top[0]), 2.6, 'Wins');
     S.forEach((s, i) => {
       if (!s.src) return; if (pl[i] === 0) TT.input.rumble(s.src, .7);
       if (s.src[0] === 'p') { const p = +s.src.slice(1); if (pl[i] === 0) TT.net.toPad(p, { t: 'fx', k: 'win' }); TT.net.toPad(p, { t: 'state', s: 'over', score: hudVal(w, w.tubs[i]), place: pl[i] + 1, color: seatCol(s.slot) }); }

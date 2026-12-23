@@ -1,21 +1,21 @@
-// Fountain Plaza: a square of paving round a fountain basin, set with water jets.
+// Fountain Plaza: a long square of paving round a fountain basin, set with water jets.
 // A jet bubbles and its grate lifts for a moment before it bursts, and a burst throws any tub on it into the air.
 (function (g) {
-  const TT = g.TT, H = 14, MOUTH = 3, E = .6, TELL = 1.4, BURST = .45, REACH = 1.7;
-  const JETS = TT.PLAZA_JETS = [[5, 5], [-5, 5], [5, -5], [-5, -5], [11, 5], [11, -5], [-11, 5], [-11, -5], [5, 11], [-5, 11], [5, -11], [-5, -11]].map(([x, z]) => ({ x, z }));
+  const TT = g.TT, HX = 24, HZ = 14, MOUTH = 4, E = .6, TELL = 1.4, BURST = .45, REACH = 1.7;
+  const JETS = TT.PLAZA_JETS = [[5, 5], [13, 5], [21, 5], [9, 11], [17, 11]].flatMap(([x, z]) => [{ x, z }, { x: -x, z }, { x, z: -z }, { x: -x, z: -z }]); // two staggered rows a side; the lane between the goals stays dry
   // Spawn angle: team 0 on the -x half, team 1 its mirror on the +x half. With alternating seats the slots form
   // mirror pairs, so a symmetric deck gives every tub an equal start; odd seats fall back to unique slots.
   const ang = (i, n, team) => { const side = team === 0 || team === 1 ? team : i % 2, pair = side === i % 2, k = pair ? Math.ceil(n / 2) : n, f = -Math.PI / 2 + Math.PI * ((pair ? i >> 1 : i) + .5) / k; return side ? f : Math.PI - f; };
   function rim() {
     // The rail is topped with a glass screen: a jet can throw a tub against it but not over it.
-    const X = H - E, s = (x1, z1, x2, z2, q) => Object.assign({ x1, z1, x2, z2, kind: 'rail', hop: 4.6 }, q);
-    return [s(-X, -X, X, -X), s(-X, X, X, X), s(-X, -X, -X, -MOUTH), s(-X, -MOUTH, -X, MOUTH, { mouth: 0 }), s(-X, MOUTH, -X, X), s(X, -X, X, -MOUTH), s(X, -MOUTH, X, MOUTH, { mouth: 1 }), s(X, MOUTH, X, X)];
+    const X = HX - E, Z = HZ - E, s = (x1, z1, x2, z2, q) => Object.assign({ x1, z1, x2, z2, kind: 'rail', hop: 4.6 }, q);
+    return [s(-X, -Z, X, -Z), s(-X, Z, X, Z), s(-X, -Z, -X, -MOUTH), s(-X, -MOUTH, -X, MOUTH, { mouth: 0 }), s(-X, MOUTH, -X, Z), s(X, -Z, X, -MOUTH), s(X, -MOUTH, X, MOUTH, { mouth: 1 }), s(X, MOUTH, X, Z)];
   }
   TT.arena({
-    id: 'plaza', name: 'Fountain Plaza', size: 7, radius: H * Math.SQRT2,
-    has: (x, z) => Math.abs(x) < H && Math.abs(z) < H,
+    id: 'plaza', name: 'Fountain Plaza', size: 12, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ },
+    has: (x, z) => Math.abs(x) < HX && Math.abs(z) < HZ,
     walls(open) { const out = [{ x1: 0, z1: 0, x2: 0, z2: 0, r: 2.4, bounce: .9, kind: 'basin' }]; return open ? out : out.concat(rim()); },
-    goals: () => [{ x: -(H - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: H - E, z: 0, w: MOUTH * 2, axis: 'x' }],
+    goals: () => [{ x: -(HX - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: HX - E, z: 0, w: MOUTH * 2, axis: 'x' }],
     init(w) {
       if (w.mode.goals || w.mode.id === 'ball') w.walls = w.walls.filter(s => s.mouth == null);
       w.a = { closed: !w.mode.openEdge, jets: JETS.map(j => ({ x: j.x, z: j.z, state: 'idle', t: 3 + w.rnd() * 7 })) };
@@ -45,6 +45,7 @@
       let d = 0; for (const j of w.a.jets || []) if (j.state === 'tell' || j.state === 'burst' || (j.state === 'idle' && j.t < .8)) { const q = Math.hypot(x - j.x, z - j.z); if (q < REACH + 1.3) d = Math.max(d, j.state === 'idle' ? .4 : 1 - Math.max(0, q - REACH) / 1.3 * .5); }
       return d;
     },
-    spawn(i, n, team) { const a = ang(i, n, team), c = Math.cos(a), s = Math.sin(a), r = Math.min(8.5 / Math.max(1e-6, Math.abs(c)), 8.5 / Math.max(1e-6, Math.abs(s))); return { x: c * r, z: s * r }; }
+    // A circle: the deck falls away by distance from the middle, so equal distance is an equal start.
+    spawn(i, n, team) { const a = ang(i, n, team); return { x: Math.cos(a) * 10, z: Math.sin(a) * 10 }; }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -19,12 +19,13 @@
     const v = { canvas, shake: 0, tubs: [] };
     const r = v.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    const s = v.scene = new T.Scene(); s.background = TT.col(PAL.sky); s.fog = new T.Fog(0, 70, 190); s.fog.color = TT.col(PAL.haze);
+    const s = v.scene = new T.Scene(); s.background = TT.col(PAL.sky); s.fog = new T.Fog(0, 84, 205); s.fog.color = TT.col(PAL.haze);
     v.foot = .11; // share of the screen under the player cards: the camera frames play above it
     v.cam = new T.PerspectiveCamera(38, 1, .5, 400);
     s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .75));
-    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
+    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2560, 2304);
+    Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 36, bottom: -32, // every deck and the scenery beside it, seen from the sun
+      near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
     const sea = v.sea = new T.Mesh(new T.PlaneGeometry(420, 420, 70, 70), TT.mat(PAL.sea, { roughness: .35, flatShading: true })); sea.rotation.x = -Math.PI / 2; sea.position.y = -8; s.add(sea);
     v.arena = new T.Group(); v.fx = new T.Group(); v.actors = new T.Group(); s.add(v.arena, v.fx, v.actors);
 

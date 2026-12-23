@@ -259,7 +259,10 @@
     // Stuck against something (barely moved for a second, measured in time so quick thinkers are not fooled by a slow turn): back off.
     const el = Math.min(.5, w.t - (b.lt || w.t)); b.lt = w.t;
     if (el > 0 && Math.hypot(t.x - (b.px || 0), t.z - (b.pz || 0)) < .8 * el) b.stuck = (b.stuck || 0) + el; else b.stuck = 0;
-    b.px = t.x; b.pz = t.z; if (b.stuck > 1.1) { b.back = .5 + w.rnd() * .4; b.backA = bestA + PI * (.6 + w.rnd() * .8); b.stuck = 0; }
+    b.px = t.x; b.pz = t.z;
+    // Shuffling on one spot while trying to get somewhere (jammed against a rail or a parked car) counts as stuck too.
+    if (goal.slow || !b.spot || Math.hypot(t.x - b.spot[0], t.z - b.spot[1]) > 1.3) b.spot = [t.x, t.z, w.t]; else if (w.t - b.spot[2] > 2.4) { b.stuck = 2; b.spot[2] = w.t; }
+    if (b.stuck > 1.1) { b.back = .5 + w.rnd() * .4; b.backA = bestA + PI * (.6 + w.rnd() * .8); b.stuck = 0; }
     if (b.back > 0) { b.back -= el; bestA = b.backA; }
     const mag = goal.slow && dist < 3 ? Math.max(.45, dist / 3) : 1;
     const lined = Math.abs(TT.angDiff(t.a, Math.atan2(dz, dx))) < .45;

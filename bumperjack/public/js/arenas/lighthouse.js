@@ -1,8 +1,8 @@
 // Lighthouse Rock: an oval rock with a raised middle, reached by four ramps; the cliff faces between them block.
 // The wind sweeps round the rock, slowly turning, in gusts. It blows harder up on the top.
 (function (g) {
-  const TT = g.TT, RX = 20, RZ = 15, TOP = 1.6, MOUTH = 3, GRAV = 26;
-  const PX = 6, PZ = 4, XR = 12, ZR = 9, ZW = 4; // plateau half extents, ramp foot, z-ramp half width
+  const TT = g.TT, RX = 25, RZ = 16, TOP = 1.6, MOUTH = 3, GRAV = 26;
+  const PX = 8, PZ = 4, XR = 15, ZR = 10, ZW = 4; // plateau half extents, ramp foot, z-ramp half width
   // Spawn angle: team 0 on the -x half, team 1 its mirror on the +x half. With alternating seats the slots form
   // mirror pairs, so a symmetric deck gives every tub an equal start; odd seats fall back to unique slots.
   const ang = (i, n, team) => { const side = team === 0 || team === 1 ? team : i % 2, pair = side === i % 2, k = pair ? Math.ceil(n / 2) : n, f = -Math.PI / 2 + Math.PI * ((pair ? i >> 1 : i) + .5) / k; return side ? f : Math.PI - f; };
@@ -35,7 +35,7 @@
     return out;
   }
   TT.arena({
-    id: 'lighthouse', name: 'Lighthouse Rock', size: 10, radius: RX,
+    id: 'lighthouse', name: 'Lighthouse Rock', size: 13, radius: RX, half: { x: RX, z: RZ },
     has: (x, z) => (x / RX) * (x / RX) + (z / RZ) * (z / RZ) < 1,
     walls: open => open ? cliffs() : cliffs().concat(rim()),
     goals: () => [{ x: -(RX - 1.1), z: 0, w: MOUTH * 2, axis: 'x' }, { x: RX - 1.1, z: 0, w: MOUTH * 2, axis: 'x' }],

@@ -74,6 +74,10 @@
       for (const c of w.cells.values()) if (c.state === 'ok') { const d = c.x * c.x + c.z * c.z; if (d < bd) { bd = d; best = c; } }
       if (best) { x = best.x; z = best.z; }
     }
+    for (let n = 0; n < 6; n++) for (const q of w.walls) { // never start a car astride a wall
+      const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = dx * dx + dz * dz, u = L ? clamp(((x - q.x1) * dx + (z - q.z1) * dz) / L, 0, 1) : 0, ex = x - q.x1 - dx * u, ez = z - q.z1 - dz * u, d = Math.hypot(ex, ez), need = 1.75 + q.r;
+      if (d < need) { const nx = d > .01 ? ex / d : 0, nz = d > .01 ? ez / d : 1; if (w.floorAt(x + nx * (need - d), z + nz * (need - d))) { x += nx * (need - d); z += nz * (need - d); } }
+    }
     Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, safe: 1.5, lastHit: -1 });
     t.brain = {};
   }
@@ -176,14 +180,16 @@
       }
     };
     side(A, B, false); if (B.length > 1 || A.length > 1) side(B, A, true);
-    const o = [m, 0, 0, 0, 0]; let n = 0; for (const q of c) if (q[0] < m + .06) { n++; for (let i = 1; i < 5; i++) o[i] += q[i]; } for (let i = 1; i < 5; i++) o[i] /= n; return o;
+    const o = [m, 0, 0, 0, 0]; let n = 0; for (const q of c) if (q[0] < m + .06) { n++; for (let i = 1; i < 5; i++) o[i] += q[i]; } for (let i = 1; i < 5; i++) o[i] /= n;
+    // The averaged points are not exactly m apart: put them there, so callers dividing by m always get a direction of length 1.
+    const ex = o[1] - o[3], ez = o[2] - o[4], e = Math.hypot(ex, ez); if (m < 1e-6 || e < 1e-6) o[0] = 0; else { o[3] = o[1] - ex / e * m; o[4] = o[2] - ez / e * m; } return o;
   }
   const inside = (t, x, z) => { const c = Math.cos(t.a), s = Math.sin(t.a), dx = x - t.x, dz = z - t.z; return Math.abs(dx * c + dz * s) < HX * t.r && Math.abs(-dx * s + dz * c) < HZ * t.r; };
   // Car against a round thing (puck, ball, crate). Returns null or {nx, nz (away from the car), depth, vx, vz (how fast that bit of the car moves), arm}.
   TT.touch = function (t, x, z, r) {
     if (Math.hypot(x - t.x, z - t.z) >= REACH * t.r + r) return null;
     const q = closest(core(t), [[x, z]]), need = HR * t.r + r, inn = inside(t, x, z); if (q[0] >= need && !inn) return null;
-    let nx = x - q[1], nz = z - q[2], d = q[0]; if (inn || d < 1e-6) { nx = x - t.x; nz = z - t.z; d = Math.hypot(nx, nz); if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; d = 0; } else { nx /= d; nz /= d; }
+    let nx = q[3] - q[1], nz = q[4] - q[2], d = q[0]; if (inn || d < 1e-6) { nx = x - t.x; nz = z - t.z; d = Math.hypot(nx, nz); if (d < 1e-6) { nx = 1; nz = 0; d = 1; } nx /= d; nz /= d; d = 0; } else { nx /= d; nz /= d; }
     const ax = q[1] - t.x, az = q[2] - t.z, om = (t.om || 0) * P.slap; return { nx, nz, depth: need - d, vx: t.vx - om * az, vz: t.vz + om * ax, arm: ax * nz - az * nx };
   };
   // Knock a car round by an impulse J along n at a point "arm" off its centre.
