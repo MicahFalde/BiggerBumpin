@@ -53,6 +53,7 @@
   // ---------- lobby ----------
   const ROWS = ['driver', 'a', 'b', 'p', 'f'], NAMED = 5, READY = 6; // under the rows of a card sit two buttons: Name and Ready
   const L = { slots: Array(8).fill(null), total: store.get('tt.total', 8), skill: store.get('tt.skill', 1), games: store.get('tt.games', 5), net: 0 };
+  const lastRow = s => s.kind === 'g' ? NAMED : READY; // a controller readies up with Y, so its cursor stops at Name
   const slotOf = src => L.slots.findIndex(s => s && s.src === src);
   const players = () => L.slots.filter(s => s && !s.off).length;
   const unlocked = k => SEASON ? SEASON.list(k) : (k === 'c' ? COLORS : k === 'p' ? PATTERNS : FLAGS).map((_, i) => i);
@@ -66,7 +67,7 @@
   function join(src) {
     const i = freeSlot(); if (i < 0) { au('sfx', 'back'); return; }
     const k = src[0], lk = lookFor(src, i);
-    L.slots[i] = { src, kind: k, driver: lk.driver, tub: lk.tub, own: lk.own, name: lk.own || DR[lk.driver].name, row: lk.own || k === 'k' ? READY : NAMED };
+    L.slots[i] = { src, kind: k, driver: lk.driver, tub: lk.tub, own: lk.own, name: lk.own || DR[lk.driver].name, row: k === 'k' ? READY : NAMED };
     if (cur === 'join') nameList(L.slots[i]);
     L.total = Math.max(L.total, players()); au('sfx', 'join', { n: i }); if (k === 'g') TT.input.rumble(src, .4); if (cur === 'join') render(); else tellPhones(); return i;
   }
@@ -139,7 +140,7 @@
     const l = store.get('tt.who.' + n.toLowerCase(), null); if (l && l.tub) { s.driver = (l.driver | 0) % DR.length; s.tub = fixLook(l.tub); } s.own = n; typeOff(s);
   }
   function typeOn(i) { const s = L.slots[i]; if (!s || s.kind === 'p') return; s.ready = false; if (!nameList(s)) { s.type = { at: 0 }; s.own = s.own || ''; } au('sfx', 'move'); render(); }
-  function typeOff(s) { s.own = (s.own || '').trim(); s.name = s.own || DR[s.driver].name; s.type = null; s.row = READY; saveLook(s); remember(s.own); relist(s); if (L.type != null && L.slots[L.type] === s) L.type = null; au('sfx', 'ok'); render(); }
+  function typeOff(s) { s.own = (s.own || '').trim(); s.name = s.own || DR[s.driver].name; s.type = null; s.row = lastRow(s); saveLook(s); remember(s.own); relist(s); if (L.type != null && L.slots[L.type] === s) L.type = null; au('sfx', 'ok'); render(); }
   function letter(s, ch) {
     if (ch === '!') return typeOff(s);
     if (ch === '<') s.own = s.own.slice(0, -1); else if (s.own.length < 12 && !(ch === ' ' && (!s.own || s.own.endsWith(' ')))) s.own += !s.own || s.own.endsWith(' ') ? ch : ch.toLowerCase();
@@ -157,10 +158,10 @@
     else if (act === 'up') k.at = Math.min(n, ((r + 4) % 5) * KC + c); else if (act === 'down') k.at = Math.min(n, ((r + 1) % 5) * KC + c); else return;
     au('sfx', 'move'); render();
   }
-  // Everyone readies up, phones too, and nothing goes on before that. A connected controller nobody sat down with holds it as well, until the captain presses A once more.
+  // Everyone readies up, phones too, and nothing goes on before that. A connected controller nobody sat down with holds it as well, until the captain presses Y once more.
   const allReady = () => players() > 0 && L.slots.every(q => !q || q.ready || (q.off && party())), spare = () => pads().filter(p => slotOf(p.src) < 0).length;
   function setReady(s) {
-    if (s.ready) return isCap(s.src) && allReady() ? ACT.next() : undefined; s.ready = true; s.row = READY; au('sfx', 'ok'); render();
+    if (s.ready) return isCap(s.src) && allReady() ? ACT.next() : undefined; s.ready = true; s.row = lastRow(s); au('sfx', 'ok'); render();
     goOn();
   }
   const goOn = () => setTimeout(() => { if (cur === 'join' && !layer && allReady() && !spare()) ACT.next(); }, 450);
@@ -542,14 +543,14 @@
         if (s.type && s.type.list) return `<div class="seat typing" ${st}>${head}<div class="who">${[...s.type.list, null].map((n, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="who" data-slot="${i}" data-k="${k}">${n == null ? 'New name' : esc(n)}</button>`).join('')}</div></div>`;
         if (s.type) return `<div class="seat typing" ${st}>${head}<div class="abc">${ABC.map((c, k) => `<button type="button" tabindex="-1" class="${k === s.type.at ? 'on' : ''}" data-act="letter" data-slot="${i}" data-k="${k}" ${c === ' ' ? 'aria-label="space"' : c === '<' ? 'aria-label="delete"' : ''}>${c === ' ' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M4 10v5h16v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '<' ? '<svg viewBox="0 0 24 24" class="gl"><path d="M9 5h11v14H9L3 12zM12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : c === '!' ? 'Done' : c}</button>`).join('')}</div></div>`;
         return `<div class="seat ${s.kind} ${s.off ? 'off' : ''}" ${st}>${head}
-          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
+          ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
       }).join('');
       const wait = L.slots.filter(s => s && !s.ready), sp = spare();
       return `${BUNT()}<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
           ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}<p class="press">${GLYPH.g}<kbd class="pad">A</kbd></p></section>
         <section class="seats">${cards}</section>
         <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}
-          ${allReady() && sp ? btn('next', 'next', `<kbd class="pad">A</kbd>Go`, { cls: 'go', attrs: 'data-first data-primary' }) : wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
+          ${allReady() && sp ? btn('next', 'next', `<kbd class="pad y">Y</kbd>Go`, { cls: 'go', attrs: 'data-first data-primary' }) : wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
     },
     nav(src, act) {
       if (src === 'kb') return false;
@@ -557,11 +558,11 @@
       if (i < 0) { if (act === 'ok' && src[0] !== 'p') { join(src); return true; } return false; }
       const s = L.slots[i], low = s.row >= NAMED, to = r => { s.row = r; s.ready = false; au('sfx', 'move'); render(); };
       if (s.type) { typeNav(s, act); return true; }
-      if (act === 'up') to(low ? NAMED - 1 : s.row ? s.row - 1 : READY); else if (act === 'down') to(low ? 0 : s.row === NAMED - 1 ? READY : s.row + 1);
-      else if (act === 'left' || act === 'right') { if (low) to(s.row === NAMED ? READY : NAMED); else changeRow(s, s.row, act === 'left' ? -1 : 1); }
+      if (act === 'up') to(low ? NAMED - 1 : s.row ? s.row - 1 : lastRow(s)); else if (act === 'down') to(low ? 0 : s.row === NAMED - 1 ? lastRow(s) : s.row + 1);
+      else if (act === 'left' || act === 'right') { if (low) { if (s.kind !== 'g') to(s.row === NAMED ? READY : NAMED); } else changeRow(s, s.row, act === 'left' ? -1 : 1); }
       else if (act === 'ok') { if (s.row === READY) setReady(s); else if (s.row === NAMED) { if (src[0] === 'k') L.type = i; typeOn(i); } else to(READY); }
       else if (act === 'back') { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else leave(i); }
-      else if (act === 'start') { setReady(s); }
+      else if (act === 'y' || act === 'start' && s.kind !== 'g') setReady(s);
       return true;
     }
   };

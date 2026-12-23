@@ -50,9 +50,9 @@ try:
       time.sleep(.3); shot('3_join')
       # unplug in lobby, plug back, join again
       g.evaluate('__pads[0].connected=false'); time.sleep(.3); check(not any(x and x['src'] == 'g0' for x in st()['slots']), 'unplugged pad leaves lobby seat'); g.evaluate('mkpad(0)'); time.sleep(.2); tap(A)
-      tap(START); time.sleep(.6); check(st()['screen'] == 'join', 'the keyboard players are not ready yet'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter', 'Enter')]; time.sleep(.7); check(st()['screen'] == 'join', 'the phone is not ready yet'); ph.click('#mgo'); time.sleep(.8); check(st()['screen'] == 'pick', 'all ready goes to mode pick')
+      tap(Y); time.sleep(.6); check(st()['screen'] == 'join', 'the keyboard players are not ready yet'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter', 'Enter')]; time.sleep(.7); check(st()['screen'] == 'join', 'the phone is not ready yet'); ph.click('#mgo'); time.sleep(.8); check(st()['screen'] == 'pick', 'all ready goes to mode pick')
       # keyboard on pick: Escape back, Space forward
-      g.keyboard.press('Escape'); time.sleep(.2); check(st()['screen'] == 'join', 'Esc back to join'); g.keyboard.press('Space'); tap(START); time.sleep(.7); check(st()['screen'] == 'join' and not g.evaluate("!!document.querySelector('[data-f=next]')"), 'nothing skips the ready up'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter')]; ph.click('#mgo'); time.sleep(.9); check(st()['screen'] == 'pick', 'all ready again')
+      g.keyboard.press('Escape'); time.sleep(.2); check(st()['screen'] == 'join', 'Esc back to join'); g.keyboard.press('Space'); tap(Y); time.sleep(.7); check(st()['screen'] == 'join' and not g.evaluate("!!document.querySelector('[data-f=next]')"), 'nothing skips the ready up'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter')]; ph.click('#mgo'); time.sleep(.9); check(st()['screen'] == 'pick', 'all ready again')
       t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.2); check(st()['total'] == t0 - 1, 'mouse changes the cars'); g.click('[data-f=total] [data-dir="1"]')
       # mouse picks hockey if offered, else walk modes with pad
       modes = g.evaluate('Object.keys(TT.modes)'); print('modes', modes)
