@@ -1,4 +1,4 @@
-// Looks for Own the Puck, King of the Hill, Capture the Flag, Short Fuse, Rust and Live Wire. Shared pieces are in marks.js.
+// Looks for Own the Puck, King of the Hill, Capture the Flag, Short Fuse and Rust. Shared pieces are in marks.js.
 (function () {
   const TT = window.TT, T = window.THREE, K = TT.vkit, P = TT.PAL, TEAM = TT.TEAM, PI = Math.PI, VM = TT.views.modes;
   const C = P.gamev = { steel: 0xd4dee0, ink: 0x173a40, cream: 0xf4f1e6, sun: 0xf2b632, coral: 0xe4572e, sea: 0x1f8a93, rust: [0x9c4a1f, 0xc2632a, 0x6e3416, 0xd98a3d] };
@@ -125,31 +125,4 @@
     event(v, w, e) { if (e.t !== 'rust' || !v.mv) return; const y = at(w, e.x, e.z); for (let i = 0; i < 26; i++) { const a = Math.random() * PI * 2, q = 2 + Math.random() * 5; v.mv.flakes.add(e.x, y + .8, e.z, Math.cos(a) * q, 3 + Math.random() * 4, Math.sin(a) * q, C.rust[i % 4], .9, 1.5); } }
   };
 
-  // ---------- Live Wire ----------
-  const boltShape = k => { const s = new T.Shape(); [[.14, 1], [-.55, -.12], [-.06, -.12], [-.2, -1], [.55, .22], [.06, .22], [.42, 1]].forEach(([x, y], i) => (i ? s.lineTo(x * k, y * k) : s.moveTo(x * k, y * k))); return s; };
-  VM.wire = {
-    build(v, w) {
-      v.paintCell = null; const flat = boltShape(1.15), bolt = new T.ShapeGeometry(flat); bolt.rotateX(-PI / 2); const solid = new T.ExtrudeGeometry(boltShape(.52), { depth: .16, bevelEnabled: false }); solid.translate(0, 0, -.08);
-      const R = w.mode.pad, S = w.mode.spot, bulb = new T.SphereGeometry(.2, 12, 10), lamps = 14;
-      v.mv = {
-        pads: w.m.pads.map(() => ({ disc: K.floorRing(v, 0, R, TT.mat(C.sea, { roughness: .4 }), { rows: 2, y: .05 }), rim: K.floorRing(v, R - .22, R + .12, TT.mat(C.steel, { roughness: .3, metalness: .4 }), { y: .08 }), bolt: K.mesh(v.fx, bolt, K.basic(C.sun), 0, 0, 0, false) })),
-        disc: K.floorRing(v, 0, S, K.basic(0xffe58a), { rows: 3, y: .06 }), edge: K.floorRing(v, S, S + .36, K.basic(C.ink), { seg: 56, y: .08 }), next: K.floorRing(v, S - .2, S + .3, K.basic(C.ink), { dash: 4, y: .08 }), time: K.floorRing(v, 1.05, 1.4, K.basic(C.coral), { seg: 56, y: .1 }),
-        on: K.inst(v, bulb, TT.mat(0xfff3b8, { roughness: .2, emissive: TT.col(0xf2b632), emissiveIntensity: .7 }), lamps), off: K.inst(v, bulb, TT.mat(0xb98a2a, { roughness: .4 }), lamps), lamps,
-        loose: K.inst(v, solid, TT.mat(0xffd34d, { roughness: .3, emissive: TT.col(0xf2b632), emissiveIntensity: .35 }), 90, true), bars: K.cards(v, n => (n > 8 ? 0xfff3b8 : n > 4 ? 0xffd34d : 0xe0a02a)), bits: K.bits(v, new T.TetrahedronGeometry(.2), TT.mat(0xffffff), 90), coins: K.inst(v, solid, K.basic(0xffd34d), 40), up: [], rings: w.mode.teams ? K.rings(v, w) : null
-      };
-    },
-    update(v, w, dt) {
-      const s = v.mv, m = w.m; if (s.rings) s.rings(w); s.bits.step(dt, 1); s.bars.update(w, t => t.charge);
-      m.pads.forEach((p, i) => { const q = s.pads[i], y = at(w, p.x, p.z), used = w.tubs.some(t => t.lit === 1 && Math.hypot(t.x - p.x, t.z - p.z) < w.mode.pad); q.disc.place(w, p.x, p.z); q.rim.place(w, p.x, p.z); q.bolt.position.set(p.x, y + .12, p.z); q.bolt.scale.setScalar(used && !K.still.matches ? 1 + Math.sin(w.t * 18) * .08 : 1); });
-      const S = w.mode.spot, c = m.spot; s.disc.place(w, c.x, c.z); s.edge.place(w, c.x, c.z); s.time.place(w, c.x, c.z); s.time.arc(Math.max(0, m.t / 16)); let a = 0, b = 0;
-      for (let i = 0; i < s.lamps; i++) { const q = i / s.lamps * PI * 2, x = c.x + Math.cos(q) * (S + .18), z = c.z + Math.sin(q) * (S + .18), lit = K.still.matches || (i + Math.floor(w.t * 5)) % 2; if (lit) K.put(s.on, a++, x, at(w, x, z) + .2, z, 1); else K.put(s.off, b++, x, at(w, x, z) + .2, z, 1); } K.hide(s.on, a); K.hide(s.off, b);
-      s.next.mesh.visible = !!m.to; if (m.to) s.next.place(w, m.to.x, m.to.z, 1, K.still.matches ? 0 : w.t);
-      let n = 0; for (const p of w.props) if (p.kind === 'spark' && n < s.loose.cap && (p.age < 7 || K.still.matches || Math.sin(p.age * 22) > -.2)) K.put(s.loose, n++, p.x, at(w, p.x, p.z) + p.y + .62, p.z, 1.15, 0, K.still.matches ? 0 : w.t * 3 + p.id, .15); K.hide(s.loose, n);
-      n = 0; s.up = s.up.filter(q => (q.t += dt) < .7); for (const q of s.up) if (n < s.coins.cap) K.put(s.coins, n++, q.x, q.y + q.t * 4.5, q.z, 1.1 * (1 - q.t), 0, q.t * 9, 0); K.hide(s.coins, n); // banked notches fly up off the car
-    },
-    event(v, w, e) {
-      const s = v.mv; if (!s) return; if (e.t === 'bank') for (let i = 0; i < e.n; i++) s.up.push({ x: e.x + rnd(1.2), y: at(w, e.x, e.z) + 1.6 + i * .3, z: e.z + rnd(.6), t: 0 });
-      if (K.still.matches) return; if (e.t === 'spark') for (let i = 0; i < 4; i++) s.bits.add(e.x, at(w, e.x, e.z) + .8, e.z, rnd(6), 3, rnd(6), i % 2 ? C.sun : C.cream, .35, .7); if (e.t === 'spill') for (let i = 0; i < 8; i++) s.bits.add(e.x, at(w, e.x, e.z) + 1.2, e.z, rnd(12), 5, rnd(12), i % 2 ? C.sun : C.cream, .45, 1);
-    }
-  };
 })();

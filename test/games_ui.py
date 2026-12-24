@@ -2,6 +2,7 @@
 # PORT=8841 python test/games_ui.py [part ...]   parts: menu hud hud:own,hill phone     Shots go to test/shots/games_*.png
 import subprocess, os, sys, time
 from playwright.sync_api import sync_playwright
+from steps import pick
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PT=os.environ.get('PORT','8841'); SH=R+'/test/shots/games_'; parts=sys.argv[1:] or ['menu','hud','phone']; bad=[]; errs=[]
 def ck(ok,what): print('ok  ' if ok else 'FAIL',what,flush=True); ok or bad.append(what)
 srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':PT},stdout=subprocess.PIPE,text=True); time.sleep(1.2)
@@ -16,42 +17,25 @@ try:
     if 'menu' in parts:
       for W,H in ((1366,768),(1920,1080)):
         g=host(W,H); K=lambda k,n=1:[(g.keyboard.press(k),time.sleep(.06)) for _ in range(n)]
-        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); n=g.evaluate('Object.keys(TT.modes).length'); ck(n==24,f"{n} modes")
-        ids=g.evaluate('Object.keys(TT.modes)'); was=st(g)['pick']; K('ArrowLeft',5); K('ArrowUp',12); K('ArrowLeft'); seen=[]
-        for r in range(9): # three across, the last one on a row of its own
-          for c in range(3 if r<8 else 1): seen.append(st(g)['focus'][2:]); K('ArrowRight') if c<2 and r<8 else None
-          K('ArrowLeft',2) if r<8 else None; K('ArrowDown')
-        ck(st(g)['pick']==was,'moving about picks nothing'); ids=['mix']+ids; seen=[x for x in dict.fromkeys(seen) if x in ids]
-        ck(sorted(seen)==sorted(ids),'arrows reach every mode: '+str(len(set(seen)))); 
-        ids.remove('mix'); g.mouse.move(5,5); bx=g.locator('[data-f=m-gull]').bounding_box(); g.mouse.move(bx['x']+20,bx['y']+10,steps=4); mb=g.locator('.arenas .sign').nth(3).bounding_box(); g.mouse.move(mb['x']+30,mb['y']+30,steps=6); time.sleep(.5); ck(st(g)['pick']==was,'hovering picks nothing'); g.mouse.click(bx['x']+20,bx['y']+10); time.sleep(.1); ck(st(g)['pick']['mode']=='gull','a click picks'); g.mouse.move(5,5)
+        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); ids=g.evaluate('Object.keys(TT.modes)'); ck(len(ids)==16,f"{len(ids)} modes")
+        K('ArrowUp',30); seen=set()
+        for _ in range(30): seen.add(st(g)['focus'][2:]); K('ArrowDown')
+        ck(set(ids)<=seen,'arrows reach every game')
         for m in ids:
-          g.evaluate("m=>{const b=document.querySelector(`[data-f=\"m-${m}\"]`);b.dispatchEvent(new MouseEvent('click',{bubbles:true}))}",m); bb=g.evaluate(OVER,None)
+          pick(g,m); bb=g.evaluate(OVER,None)
           if bb: ck(False,f'{W} {m} '+str(bb))
-        ck(g.evaluate("document.querySelector('.board').getBoundingClientRect().top>document.querySelector('.pickhead').getBoundingClientRect().bottom"),'title and choices do not touch')
-        ar=lambda:st(g)['pick']['arena']; tapm=lambda m:g.evaluate("m=>document.querySelector(`[data-f=\"m-${m}\"]`).dispatchEvent(new MouseEvent('click',{bubbles:true}))",m); g.evaluate("document.querySelector('[data-f=\"m-hill\"]').click()"); g.click('[data-f=a-pinball]'); tapm('scrap'); ck(ar()=='pinball','Scrap plays on the same maps'); tapm('wreck'); ck(ar()=='pinball','and Wreckers'); tapm('hill'); ck(ar()=='pinball','the map picked by hand comes back')
-        # A pad has no Tab: with arrows alone, from the first, middle and last map, every control below must be reachable and nothing picked may change.
-        for m in ('own','overboard'):
-          tapm(m); maps=g.evaluate("[...document.querySelectorAll('.arenas .sign')].map(b=>b.dataset.f)")
-          for f0 in (maps[0],maps[len(maps)//2],maps[-1]):
-            want=['back']+(['sides'] if m=='own' else [])+['games','total','skill','play']+(['time'] if m=='own' else []); tapm(m); g.click(f'[data-f="{f0}"]'); g.evaluate("f=>document.querySelector(`[data-f=\"${f}\"]`).dispatchEvent(new PointerEvent('pointermove',{bubbles:true}))",f0); K('ArrowUp'); was=st(g)['pick']; at=st(g)['focus']; got=set(); [K('ArrowRight') for _ in range(8) if st(g)['focus'][:2]=='a-']; got.add(st(g)['focus'])
-            for _ in range(len(want)+2): K('ArrowDown'); got.add(st(g)['focus'])
-            now=st(g)['pick']; ck(got>=set(want),f'{m} from {at}: arrows alone reach {sorted(got)}'); ck(now==was and now['arena']==f0[2:],f'{m} from {f0}: the pick stays put'); [K('ArrowUp') for _ in range(9) if st(g)['focus'][:2]!='a-']; ck(st(g)['focus'][:2]=='a-','and up goes back to the maps')
-        tapm('own')
-        [K('ArrowRight') for _ in range(9) if st(g)['focus'][:2] in('m-','a-')]; foc=[]
-        for _ in range(9):
-          foc.append(st(g)['focus'])
-          if foc[-1]=='sides': break
-          K('ArrowDown')
-        ck(foc[-1]=='sides','Sides can be reached: '+str(foc))
+          want={'to-game','to-map','total','skill','play','games'}|({'time'} if g.evaluate('m=>!!TT.modes[m].time',m) else set())|({'sides'} if g.evaluate('m=>!!TT.modes[m].either',m) else set()); have=set(g.evaluate("[...document.querySelectorAll('.pick [data-f]')].map(e=>e.dataset.f)")); ck(want==have,f'{m}: the right options '+str(want^have))
+        ar=lambda:st(g)['pick']['arena']; pick(g,'hill','pinball'); pick(g,'scrap'); ck(ar()=='pinball','Scrap plays on the same maps'); pick(g,'wreck'); ck(ar()=='pinball','and Wreckers'); pick(g,'hill'); ck(ar()=='pinball','the map picked by hand comes back')
+        pick(g,'own'); print(st(g)['stage'],st(g)['focus']); [K('ArrowDown') for _ in range(9) if st(g)['focus']!='sides']; ck(st(g)['focus']=='sides','Sides can be reached')
         was=st(g)['pick'].get('teams'); K('ArrowRight'); ck(bool(st(g)['pick'].get('teams'))!=bool(was),'left and right change Solo and Teams'); time.sleep(1); ck(g.evaluate('TT.game.w.mode.id+!!TT.game.w.mode.teams')=='own'+('false' if was else 'true'),'the picture behind follows')
         g.screenshot(path=f'{SH}pick_{W}.png'); g.context.close()
     hud=[x for x in parts if x.startswith('hud')]
     if hud:
       only=hud[0][4:].split(',') if ':' in hud[0] else None; g=host(); g.add_init_script('sessionStorage.clear()')
       SHOW="""([mode,arena,teams,cond])=>{const G=TT.game,S=TT.ui.state();localStorage.setItem('tt.pick',JSON.stringify({mode,arena,teams}));return 1}"""
-      for mode,arena,teams,cond in (('own','slab',True,'w.clock>20'),('hill','pinball',False,'w.clock>14&&w.m.king>=0'),('flag','eye',False,"w.m.goals[0]+w.m.goals[1]>0"),('wreck','zigzag',True,'w.clock>25'),('scrap','lanes',False,'w.tubs.filter(t=>t.state=="out").length==3'),('fuse','peanut',False,'w.m.bombs.some(b=>b.t<1.6)'),('rust','pinball',False,'w.tubs.filter(t=>t.rust).length==4'),('wire','pits',True,'w.clock>20'),('buoy','zigzag',True,'w.clock>12&&w.m.buoys.filter(p=>Math.hypot(p.vx,p.vz)>14).length>1'),('pins','eye',False,'w.clock>15&&w.m.racks.some(r=>r.pins.some(p=>!p.up&&p.t<.3)&&r.pins.some(p=>p.up))'),('bays','pinball',False,'w.m.left<1.6&&w.m.stage>1'),('puffer','peanut',False,'w.clock>14&&w.m.air>6&&w.m.air<8.5')):
+      for mode,arena,teams,cond in (('own','slab',True,'w.clock>20'),('hill','pinball',False,'w.clock>14&&w.m.king>=0'),('flag','eye',False,"w.m.goals[0]+w.m.goals[1]>0"),('wreck','zigzag',True,'w.clock>25'),('scrap','lanes',False,'w.tubs.filter(t=>t.state=="out").length==3'),('fuse','peanut',False,'w.m.bombs.some(b=>b.t<1.6)'),('rust','pinball',False,'w.tubs.filter(t=>t.rust).length==4'),('bays','pinball',False,'w.m.left<1.6&&w.m.stage>1'),('puffer','peanut',False,'w.clock>14&&w.m.air>6&&w.m.air<8.5')):
         if only and mode not in only: continue
-        g.evaluate(SHOW,[mode,arena,teams,'']); g.reload(); g.wait_for_function('window.TT&&TT.ui'); time.sleep(.3); [(g.keyboard.press('Enter'),time.sleep(.08)) for _ in range(3)]; time.sleep(.8); g.keyboard.press('Space'); time.sleep(.4); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.1)) for _ in range(8) if st(g)['screen']=='sides']; time.sleep(.9)
+        g.evaluate(SHOW,[mode,arena,teams,'']); g.reload(); g.wait_for_function('window.TT&&TT.ui'); time.sleep(.3); [(g.keyboard.press('Enter'),time.sleep(.08)) for _ in range(3)]; time.sleep(.8); pick(g); g.keyboard.press('Space'); time.sleep(.4); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.1)) for _ in range(8) if st(g)['screen']=='sides']; time.sleep(.9)
         ck(g.evaluate('TT.game.w.mode.id')==mode and st(g)['screen']=='play',mode+' starts')
         ok=g.evaluate("""async cond=>{const G=TT.game,w=G.w,f=new Function('w','return '+cond);w.tubs.forEach(t=>t.bot=t.bot==null?1:t.bot);const go=n=>{for(let i=0;i<n&&!f(w)&&w.phase!=='over';i++)TT.step(w,1/120)};while(!f(w)&&w.phase!=='over'){go(240);await new Promise(r=>requestAnimationFrame(r))}return w.phase!=='over'}""",cond)
         time.sleep(1.1 if mode in ('rust','hill') else .35); g.screenshot(path=f'{SH}hud_{mode}.png'); o=g.evaluate(OVER,None); ck(ok and not o,f'{mode} cards fit '+str(o))

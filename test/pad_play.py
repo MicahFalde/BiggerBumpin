@@ -2,6 +2,7 @@
 # controllers are plugged, unplugged and swapped. PORT=8815 python test/pad_play.py   (about a minute)
 import subprocess, os, json, urllib.request, time, statistics
 from playwright.sync_api import sync_playwright
+from steps import pick
 PT = os.environ.get('PORT', '8815'); R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); U = 'http://localhost:' + PT
 srv = subprocess.Popen(['node', 'server.js'], cwd=R, env={**os.environ, 'PORT': PT}, stdout=subprocess.DEVNULL); time.sleep(1); errs = []; fails = []
 def check(ok, what):
@@ -21,7 +22,7 @@ try:
     check(sorted(h.evaluate('TT.pad.seat') for h, _ in phones) == list(range(8)), '8 phones seated through the page')
     # timestamp every touch on the phone with the shared wall clock
     for h, _ in phones: h.evaluate("addEventListener('touchmove', () => { window.t0 = performance.timeOrigin + performance.now(); }, {capture: true})")
-    g.wait_for_function("TT.ui.state().screen==='join'"); time.sleep(.4); [h.evaluate("document.getElementById('mgo').click()") for h, _ in phones]; g.wait_for_function("TT.ui.state().screen==='pick'"); time.sleep(.3); g.click('.modes .sign >> text=Overboard'); time.sleep(.2); g.click('[data-f=play]')  # through the real menus
+    g.wait_for_function("TT.ui.state().screen==='join'"); time.sleep(.4); [h.evaluate("document.getElementById('mgo').click()") for h, _ in phones]; g.wait_for_function("TT.ui.state().screen==='pick'"); time.sleep(.3); pick(g, 'overboard'); g.click('[data-f=play]')  # through the real menus
     time.sleep(4.5)
     ok = g.evaluate("TT.ui.state().screen === 'play' && TT.game.opts.seats.filter(s => /^p/.test(s.src || '')).length === 8")
     check(ok, 'match started on the laptop')
@@ -81,9 +82,9 @@ try:
     g.evaluate("gp[0].axes[0] = .15; gp[0].axes[1] = .1"); check(g.evaluate("(r => r.x === 0 && r.z === 0)(TT.input.read('g0'))"), 'small stick drift is ignored (radial dead zone)')
     g.evaluate("gp[0].axes[0] = .6; gp[0].axes[1] = 0"); x = g.evaluate("TT.input.read('g0').x"); check(.4 < x < .65, f'half stick is half steering, analog ({x:.2f})')
     g.evaluate("gp[0].axes[0] = .7; gp[0].axes[1] = .7"); m = g.evaluate("(r => Math.hypot(r.x, r.z))(TT.input.read('g0'))"); check(.99 <= m <= 1.0001, f'full diagonal is full speed ({m:.3f})')
-    g.evaluate("gp[1].buttons[7].value = .6"); check(g.evaluate("TT.input.read('g1').boost"), 'right trigger boosts')
+    g.evaluate("gp[1].buttons[7].value = .6"); check(g.evaluate("TT.input.read('g1').drift && !TT.input.read('g1').boost"), 'right trigger drifts')
     g.evaluate("gp[1].buttons[7].value = 0; gp[1].buttons[0].pressed = true"); check(g.evaluate("TT.input.read('g1').boost"), 'A boosts')
-    g.evaluate("gp[1].buttons[0].pressed = false; gp[1].buttons[1].pressed = true"); check(g.evaluate("TT.input.read('g1').item"), 'B uses the item')
+    g.evaluate("gp[1].buttons[0].pressed = false; gp[1].buttons[1].pressed = true"); check(g.evaluate("TT.input.read('g1').boost && !TT.input.read('g1').item"), 'B boosts')
     g.evaluate("gp[1].buttons[1].pressed = false; gp[1].buttons[2].pressed = true"); check(g.evaluate("TT.input.read('g1').item"), 'X uses the item')
     g.evaluate("gp[1].buttons[2].pressed = false; gp[0].axes[0] = 0; gp[0].axes[1] = 0; gp[0].buttons[9].pressed = true"); time.sleep(.1); g.evaluate("gp[0].buttons[9].pressed = false")
     check('g0:start' in g.evaluate('navs'), 'Start reaches the menus as start')

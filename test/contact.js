@@ -11,4 +11,4 @@ for (let n = 0; n < 60000; n++) {
   const h = TT.touch(t, t.x + (r() - .5) * 4, t.z + (r() - .5) * 4, .95); if (h) long = Math.max(long, Math.abs(Math.hypot(h.nx, h.nz) - 1));
 }
 console.log('60000 squashes: fastest', worst.toFixed(0), 'longest push', jump.toFixed(1), 'direction error', long.toExponential(1));
-const bad = !(worst < 95 && jump < 6 && long < 1e-6); console.log(bad ? 'FAIL' : 'ok'); process.exit(bad ? 1 : 0);
+const bad = !(worst < 95 && jump < 3.6 * TT.PHYS.size && long < 1e-6); console.log(bad ? 'FAIL' : 'ok'); process.exit(bad ? 1 : 0);

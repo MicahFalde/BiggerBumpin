@@ -4,7 +4,7 @@
 // An arena with lanes runs its own saws in every mode; TT.saws.wild (random lanes, for the modes about wrecking) then does nothing.
 // Events: 'saw' {id (the prop's), x1, z1, x2, z2, x, z, warn}, 'sawGo' {x, z}, 'sawHit' {id, x, z}. The prop: {kind:'saw', x, z, vx, vz, r, warn (seconds left), of (the full warning), go (distance left), x1, z1, x2, z2}.
 (function (g) {
-  const TT = g.TT, D = { warn: 1.6, v: 12, r: 1.15, hurt: 30, push: 17 };
+  const TT = g.TT, D = { warn: 1.6, v: 19, r: 1.5, hurt: 30, push: 17 };
   function step(w, p, dt) {
     if (p.warn > 0) { p.warn -= dt; if (p.warn <= 0) w.emit('sawGo', { x: p.x, z: p.z }); return; }
     p.x += p.vx * dt; p.z += p.vz * dt; if ((p.go -= p.v * dt) <= 0) { p.dead = true; return; }
@@ -29,7 +29,7 @@
     lane(w) {
       const stand = w.walls.filter(s => s.kind !== 'rail' && s.kind !== 'board');
       for (let n = 0; n < 24; n++) {
-        const c = TT.kit.spot(w); if (!c) return null; const a = w.rnd() * Math.PI, dx = Math.cos(a), dz = Math.sin(a), far = s => { let d = 0; while (d < 90 && w.floorAt(c.x + dx * s * d, c.z + dz * s * d)) d += .5; return d * s; }, p = far(-1), q = far(1); if (q - p < 14) continue;
+        const c = TT.kit.spot(w); if (!c) return null; const a = w.rnd() * Math.PI, dx = Math.cos(a), dz = Math.sin(a), far = s => { let d = 0; while (d < 160 && w.floorAt(c.x + dx * s * d, c.z + dz * s * d)) d += .5; return d * s; }, p = far(-1), q = far(1); if (q - p < 20) continue;
         let ok = true;
         for (let d = p + 1; d < q - 1 && ok; d += .7) for (const s of stand) { const x = c.x + dx * d, z = c.z + dz * d, ex = s.x2 - s.x1, ez = s.z2 - s.z1, L = ex * ex + ez * ez, u = L ? TT.clamp(((x - s.x1) * ex + (z - s.z1) * ez) / L, 0, 1) : 0; if (Math.hypot(x - s.x1 - ex * u, z - s.z1 - ez * u) < s.r + D.r + .2) { ok = false; break; } }
         if (ok) { const f = w.rnd() < .5; return { x1: c.x + dx * (f ? p : q), z1: c.z + dz * (f ? p : q), x2: c.x + dx * (f ? q : p), z2: c.z + dz * (f ? q : p) }; }

@@ -1,10 +1,11 @@
 # Mix: a phone picks it, and a whole party plays a different game every time. PORT=8857 python test/mix.py
 import subprocess, os, sys, time
 from playwright.sync_api import sync_playwright
+from steps import pick
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PT=os.environ.get('PORT','8857'); SH=R+'/test/shots/mix_'; bad=[]; errs=[]
 def ck(ok,what): print('ok  ' if ok else 'FAIL',what,flush=True); ok or bad.append(what)
 srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':PT},stdout=subprocess.DEVNULL); time.sleep(1.2)
-CUT="()=>[...document.querySelectorAll('.sign,.step,.words button,.mstep,.go,.aim')].filter(e=>!e.closest('.arenas')).filter(e=>e.offsetParent||getComputedStyle(e).position=='fixed').filter(e=>{const r=e.getBoundingClientRect();return r.width&&(e.scrollWidth>e.clientWidth+2||r.left<0||r.right>innerWidth||r.bottom>innerHeight+1||r.top<0)}).map(e=>e.textContent)"
+CUT="()=>[...document.querySelectorAll('.sign,.step,.words button,.mstep,.go,.aim')].filter(e=>!e.closest('.arenas,.modes')).filter(e=>e.offsetParent||getComputedStyle(e).position=='fixed').filter(e=>{const r=e.getBoundingClientRect();return r.width&&(e.scrollWidth>e.clientWidth+2||r.left<0||r.right>innerWidth||r.bottom>innerHeight+1||r.top<0)}).map(e=>e.textContent)"
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio'])
@@ -21,7 +22,7 @@ try:
     for w,h in ((1366,768),(1920,1080)):
       g.set_viewport_size({'width':w,'height':h}); time.sleep(.4); ck(not g.evaluate(CUT),f'TV {w} fits '+str(g.evaluate(CUT))); g.screenshot(path=f'{SH}pick_{w}.png')
     K=lambda k:(g.keyboard.press(k),time.sleep(.08)); g.set_viewport_size({'width':1366,'height':768})
-    g.click('[data-f="m-overboard"]'); time.sleep(.1); K('ArrowLeft'); K('Enter'); time.sleep(.1); ck(st()['pick'].get('mix')==True,'left of the first game is Mix'); [K('ArrowDown') for _ in range(9)]; ck(st()['pick'].get('mix')==True,'walking down the games chooses nothing')
+    pick(g,'overboard'); g.click('[data-f=to-game]'); time.sleep(.1); [K('ArrowUp') for _ in range(26) if st()['focus']!='m-mix']; K('Enter'); time.sleep(.2); ck(st()['pick'].get('mix')==True and st()['stage']=='opts','Mix is first in the list, and goes straight to the options'); g.click('[data-f=to-game]'); time.sleep(.1); [K('ArrowDown') for _ in range(9)]; ck(st()['pick'].get('mix')==True,'walking down the games chooses nothing')
     g.evaluate("document.querySelector('[data-f=\"m-mix\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))"); time.sleep(.2); a.wait_for_function("(document.querySelector('.pgame b')||{}).textContent=='Mix'"); a.click('#mgo'); seen=[]
     n=g.evaluate('TT.ui.state().games')
     for i in range(n):

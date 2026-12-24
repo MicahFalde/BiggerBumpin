@@ -28,7 +28,8 @@
     shield: () => `<path d="M24 5Q32 9.5 41 10Q41.5 32 24 43.5Q6.5 32 7 10Q16 9.5 24 5Z" fill="${SEAL}"/><path d="M24 14L27 21L34.5 21.6L28.8 26.5L30.6 34L24 30L17.4 34L19.2 26.5L13.5 21.6L21 21Z" fill="${MUSTARD}" stroke-width="2.4"/>` + hi('M12 15Q12 24 15.5 30'),
     bomb: () => `<path d="M30 16Q33 7 40 9"/><circle cx="21" cy="28" r="15" fill="${SEA}"/><rect x="26" y="12.5" width="10" height="7" rx="2" transform="rotate(42 31 16)" fill="${MUSTARD}"/><path d="M41 3V7M45.5 5L43 8M46 11H42.5" stroke="${CORAL}" stroke-width="2.8"/>` + hi('M11.5 28Q12 20 19 18')
   };
-  const NAMES = { magnet: 'Magnet', shield: 'Shield', bomb: 'Bomb' };
+  ICONS.heavy = () => `<path d="M17 17A7.5 7.5 0 1 1 31 17" stroke-width="5"/><path d="M14 17H34L41 40Q41 43 38 43H10Q7 43 7 40Z" fill="${INK}"/><path d="M17 23L13.5 36" stroke="${CREAM}" stroke-width="2.6"/>`;
+  const NAMES = { magnet: 'Magnet', shield: 'Shield', heavy: 'Dead Weight', bomb: 'Bomb' };
   TT.itemIcon = id => {
     const f = ICONS[id]; if (!f) return '';
     const name = (TT.items && TT.items[id] && TT.items[id].name) || NAMES[id] || id;
@@ -83,11 +84,12 @@
     const outline = new T.Shape(); outline.moveTo(0, .72); outline.quadraticCurveTo(.3, .56, .62, .54); outline.quadraticCurveTo(.64, -.28, 0, -.74); outline.quadraticCurveTo(-.64, -.28, -.62, .54); outline.quadraticCurveTo(-.3, .56, 0, .72);
     G.shield = new T.ExtrudeGeometry(outline, { depth: .16, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 2 }); G.shield.translate(0, 0, -.08);
     const star = new T.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .15 : .36; if (i) star.lineTo(Math.cos(a) * r, Math.sin(a) * r); else star.moveTo(0, r); } G.star = new T.ExtrudeGeometry(star, { depth: .36, bevelEnabled: false }); G.star.translate(0, 0, -.18);
+    G.weight = mergeInto([[new T.CylinderGeometry(.42, .68, .8, 16)], [new T.CylinderGeometry(.7, .7, .1, 16), [0, -.42, 0]], [new T.TorusGeometry(.27, .09, 8, 18, Math.PI), [0, .4, 0]]]);
     G.guard = mergeInto(Array.from({ length: 12 }, (_, i) => [new T.TorusGeometry(2.15, .1, 6, 6, Math.PI / 9), null, [Math.PI / 2, 0, i * Math.PI / 6]]));
     Object.assign(s.mats, { red: mat(PAL.coral, { roughness: .4 }), cream: mat(PAL.rail, { roughness: .35, metalness: .2 }), guard: mat(C.glass, { roughness: .3 }), star: mat(PAL.mustard) });
     const inst = (g, m, n, shadow) => { const im = new T.InstancedMesh(g, m, n); im.count = 0; im.castShadow = !!shadow; im.frustumCulled = false; root.add(im); return im; };
     s.pk = { glass: inst(G.glass, s.mats.glass, 16, true), net: inst(G.net, s.mats.rope, 16, true), ring: inst(G.ring, s.mats.ring, 16) };
-    s.gv = { magnet: inst(G.magnet, s.mats.red, 8, true), tips: inst(G.tips, s.mats.cream, 8, true), shield: inst(G.shield, s.mats.guard, 8, true), star: inst(G.star, s.mats.star, 8, true), mring: inst(G.ring, s.mats.red, 8), sring: inst(G.ring, s.mats.guard, 8) };
+    s.gv = { magnet: inst(G.magnet, s.mats.red, 8, true), tips: inst(G.tips, s.mats.cream, 8, true), shield: inst(G.shield, s.mats.guard, 8, true), star: inst(G.star, s.mats.star, 8, true), mring: inst(G.ring, s.mats.red, 8), sring: inst(G.ring, s.mats.guard, 8), weight: inst(G.weight, s.mats.iron = mat(0x3b3f44, { roughness: .38, metalness: .55 }), 12, true), wring: inst(G.ring, s.mats.star, 12) };
     const rod = new T.BoxGeometry(1, 1, 1), lit = c => new T.MeshBasicMaterial({ color: c }); s.bolt = { edge: inst(rod, lit(0xffffff), 8 * BOLT), core: inst(rod, lit(0xffffff), 8 * BOLT), n: 0 }; for (const k of ['edge', 'core']) s.bolt[k].instanceColor = new T.InstancedBufferAttribute(new Float32Array(8 * BOLT * 3), 3); // the lightning from a magnet to what it holds
     s.soap = { pad: inst(G.soap, s.mats.soap, 160), sud: inst(G.sud, s.mats.suds, 480) };
     s.kelp = { ball: inst(G.netBall, s.mats.kelp, 16, true), mat: inst(G.netMat, s.mats.kelp, 16), cork: inst(G.corks, s.mats.cork, 16) };
@@ -96,10 +98,10 @@
   function ensure(v) { if (!st || st.v !== v || st.root.parent !== v.fx) st = setup(v); return st; }
   const put = (im, i, x, y, z, rx, ry, rz, sx, sy, sz) => { im.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy == null ? sx : sy, sz == null ? sx : sz))); };
   // Lightning between a car's nose and the puck: a jagged line that jumps about, thick when the grip is strong, a thread while a rival is in the way.
-  const BOLT = 9, tint = new T.Color(), jag = (i, k, n) => { const a = Math.sin((i * 57 + k * 131 + n * 17.3) * 12.9898) * 43758.5453; return (a - Math.floor(a)) * 2 - 1; };
+  const BOLT = 14, tint = new T.Color(), jag = (i, k, n) => { const a = Math.sin((i * 57 + k * 131 + n * 17.3) * 12.9898) * 43758.5453; return (a - Math.floor(a)) * 2 - 1; };
   function bolt(s, v, w, t, i, y, t0) {
     const l = t.link, p = l && l.p; if (!p || p.dead || w.phase === 'over') return; const nose = 1.75 * t.r, x0 = t.x + Math.cos(t.a) * nose, z0 = t.z + Math.sin(t.a) * nose, y0 = y + .75, y1 = floorY(w, p.x, p.z) + (p.y || 0) + Math.min(1.1, (p.r || .75) * .8);
-    const dx = p.x - x0, dz = p.z - z0, L = Math.hypot(dx, dz); if (L < .3) return; const beat = still.matches ? 0 : Math.floor(t0 * 22), wide = l.cut ? .07 : .1 + .2 * l.near, amp = Math.min(1.1, .12 * L) * (l.cut ? 1.4 : 1); let X = x0, Y = y0, Z = z0;
+    const dx = p.x - x0, dz = p.z - z0, L = Math.hypot(dx, dz); if (L < .3) return; const beat = still.matches ? 0 : Math.floor(t0 * 22), wide = l.cut ? .07 : l.far ? .12 : .1 + .2 * l.near, amp = Math.min(1.1, .12 * L) * (l.cut ? 1.4 : 1); let X = x0, Y = y0, Z = z0;
     for (let k = 1; k <= BOLT; k++) { const u = k / BOLT, j = k === BOLT ? 0 : jag(i, k, beat) * amp * Math.sin(Math.PI * u) ** .5, nx = x0 + dx * u - dz / L * j, nz = z0 + dz * u + dx / L * j, ny = y0 + (y1 - y0) * u + (k === BOLT ? 0 : jag(k, i, beat) * .15), ex = nx - X, ey = ny - Y, ez = nz - Z, q = Math.hypot(ex, ey, ez), ry = -Math.atan2(ez, ex), rz = Math.asin(ey / q), b = s.bolt;
       E.set(0, ry, rz, 'YZX'); Q.setFromEuler(E); E.order = 'XYZ'; V.set((X + nx) / 2, (Y + ny) / 2, (Z + nz) / 2); b.edge.setMatrixAt(b.n, M.compose(V, Q, S.set(q + wide * .9, wide * 1.2, wide * 2.4))); b.edge.setColorAt(b.n, tint.setHex(PAL.seats[t.id % 8]).convertSRGBToLinear());
       V.y += wide * .5; b.core.setMatrixAt(b.n, M.compose(V, Q, S.set(q + wide * .4, wide * 1.2, wide))); b.core.setColorAt(b.n++, tint.setHex(l.cut ? PAL.rail : 0xfff27a).convertSRGBToLinear()); X = nx; Y = ny; Z = nz; }
@@ -129,12 +131,16 @@
     update(v, w, dt) {
       const s = ensure(v), t0 = w.t; if (TT.views.saws) TT.views.saws.update(v, w, dt); // this view runs in every mode, so the saws ride on it
       // pickups: glass fishing floats in a rope net, bobbing over a ring on the deck
-      let n = 0, ns = 0, nd = 0, nk = 0, nm = 0, ng = 0, nh = 0;
+      let n = 0, ns = 0, nd = 0, nk = 0, nm = 0, ng = 0, nh = 0, nw = 0, nr = 0;
       for (const p of w.props) {
         if (p.kind === 'pickup' && p.gives) {
           const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = still.matches ? .4 : Math.sin(t0 * 1.4 + p.id) * .5, grow = Math.min(1, p.age * 3) * 1.7, k = grow * (1 + Math.sin(t0 * 2.6 + p.id) * .06);
           if (p.gives === 'magnet' && ng < 8) { put(s.gv.magnet, ng, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.tips, ng, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.mring, ng++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
           else if (p.gives === 'shield' && nh < 8) { put(s.gv.shield, nh, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.star, nh, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.sring, nh++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
+          else if (p.gives === 'heavy' && nw < 10) { put(s.gv.weight, nw++, p.x, y + 1.25 + b, p.z, -.35, sp, 0, grow); put(s.gv.wring, nr++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
+        } else if ((p.kind === 'puck' || p.kind === 'ball') && p.heavy > 0 && nw < 12) { // the weight sits on the puck, lands with a drop and shivers before it lifts off
+          const y = floorY(w, p.x, p.z) + (p.y || 0) + (p.kind === 'ball' ? p.r * 2 : .45), age = TT.ITEM.heavy.time - p.heavy, fall = Math.max(0, 1 - age * 4) ** 2 * 7, sh = p.heavy < 1.4 && !still.matches ? Math.sin(t0 * 40) * .07 : 0, k = (p.r || 1) * 1.15 * Math.min(1, p.heavy * 5);
+          put(s.gv.weight, nw++, p.x + sh, y + .45 * k + fall, p.z, 0, .5, 0, k); put(s.gv.wring, nr++, p.x, floorY(w, p.x, p.z) + .07, p.z, Math.PI / 2, 0, 0, 1.15 + .55 * (p.r || 1));
         } else if (p.kind === 'pickup' && n < 16) {
           const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = t0 * 1.3 + p.id, grow = Math.min(1, p.age * 3);
           put(s.pk.glass, n, p.x, y + 1.05 + b, p.z, 0, sp, 0, grow); put(s.pk.net, n, p.x, y + 1.05 + b, p.z, 0, sp, 0, grow);
@@ -150,7 +156,7 @@
           else if (nm < 16) { const k = Math.min(1, p.life / 1.5); put(s.kelp.mat, nm, p.x, y + .04, p.z, 0, p.id, 0, k); put(s.kelp.cork, nm, p.x, y + .04 + Math.sin(t0 * 2 + p.id) * .03, p.z, 0, p.id, 0, k); nm++; }
         }
       }
-      done(s.gv.magnet, ng); done(s.gv.tips, ng); done(s.gv.mring, ng); done(s.gv.shield, nh); done(s.gv.star, nh); done(s.gv.sring, nh); done(s.pk.glass, n); done(s.pk.net, n); done(s.pk.ring, n); done(s.soap.pad, ns); done(s.soap.sud, nd); done(s.kelp.ball, nk); done(s.kelp.mat, nm); done(s.kelp.cork, nm);
+      done(s.gv.weight, nw); done(s.gv.wring, nr); done(s.gv.magnet, ng); done(s.gv.tips, ng); done(s.gv.mring, ng); done(s.gv.shield, nh); done(s.gv.star, nh); done(s.gv.sring, nh); done(s.pk.glass, n); done(s.pk.net, n); done(s.pk.ring, n); done(s.soap.pad, ns); done(s.soap.sud, nd); done(s.kelp.ball, nk); done(s.kelp.mat, nm); done(s.kelp.cork, nm);
       // effects on tubs
       w.tubs.forEach((t, i) => {
         if (!v.tubs[i]) return; const f = tubFx(s, v, i), on = t.state === 'drive' || t.state === 'fall', fx = t.fx || {};
@@ -177,6 +183,7 @@
       if (e.t === 'horn') { const f = tubFx(s, v, e.id); f.hornT = 1; ring(s, e.x, y(.5), e.z, 1.2, TT.ITEM.horn.reach, .7, C.wave, .85); ring(s, e.x, y(.35), e.z, 1, TT.ITEM.horn.reach * .7, .9, C.wave, .6); }
       if (e.t === 'get') ring(s, e.x, y(.4), e.z, .6, 2.2, .45, C.ring, .9);
       if (e.t === 'power') ring(s, e.x, y(.4), e.z, .6, 2.6, .45, e.gives === 'magnet' ? PAL.coral : C.glass, .9);
+      if (e.t === 'heavy') { ring(s, e.x, y(.2), e.z, .8, 4.4, .55, PAL.mustard, .9); v.shake = Math.min(1.2, (v.shake || 0) + .6); }
       if (e.t === 'bat') { const f = tubFx(s, v, e.id); f.bat = 1; ring(s, e.x, y(.5), e.z, .5, 3.2, .35, C.glass, .9); }
       if (e.t === 'boing') { const f = s.tubs[e.id]; if (f) f.boing = 1; ring(s, e.x, y(.6), e.z, .4, 2.4, .4, C.pad, .8); }
       if (e.t === 'launch') ring(s, e.x, y(.2), e.z, .8, 2.6, .5, C.wave, .7);

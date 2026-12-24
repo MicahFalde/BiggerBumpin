@@ -10,7 +10,7 @@ let bad = 0;
 for (const arena of Object.values(TT.arenas)) {
   if (process.argv[2] && process.argv[2] !== arena.id) continue;
   const A = arena, cells = (() => { let n = 0; const R = A.size; for (let i = -R; i < R; i++) for (let k = -R; k < R; k++) if (A.has((i + .5) * 2, (k + .5) * 2)) n++; return n; })();
-  let maxR = 0; { const R = A.size; for (let i = -R; i <= R; i++) for (let k = -R; k <= R; k++) { const x = i * 2, z = k * 2; if (A.has(x + .01 * Math.sign(-x || 1), z + .01 * Math.sign(-z || 1))) maxR = Math.max(maxR, Math.hypot(x, z)); } }
+  let maxR = 0; { const R = A.size; for (let i = -R; i <= R; i++) for (let k = -R; k <= R; k++) { const x = i * TT.CELL, z = k * TT.CELL; if (A.has(x + .01 * Math.sign(-x || 1), z + .01 * Math.sign(-z || 1))) maxR = Math.max(maxR, Math.hypot(x, z)); } }
   // spawns: distinct, on deck, not inside walls
   const sp = []; let spErr = '';
   for (const n of [2, 3, 4, 8]) { const pts = Array.from({ length: n }, (_, i) => A.spawn(i, n, A.only ? i % 2 : i)); pts.forEach((p, i) => { if (!A.has(p.x, p.z)) spErr = 'spawn off deck ' + n + '/' + i; pts.forEach((q, j) => { if (j > i && Math.hypot(p.x - q.x, p.z - q.z) < 2.5) spErr = 'spawns overlap ' + n + ' ' + i + ',' + j; }); }); }

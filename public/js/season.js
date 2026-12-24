@@ -9,8 +9,8 @@
     { id: 'driftwood', name: 'Driftwood Cup', m: [['overboard', 'peanut'], ['pearls', 'pinball'], ['rust', 'eye']], skill: [0, 0, 0, 0, 0, 1, 1], prize: { c: [5], p: [2] }, gold: { f: [2] } },
     { id: 'bunting', name: 'Bunting Cup', m: [['fuse', 'zigzag'], ['paint', 'eye'], ['hill', 'peanut'], ['ball', 'eye']], skill: [0, 0, 1, 1, 1, 1, 1], prize: { c: [6], f: [3] }, gold: { p: [3] } },
     { id: 'barnacle', name: 'Barnacle Cup', m: [['hockey', 'slab'], ['scrap', 'lanes'], ['gull', 'pits']], skill: [1, 1, 1, 1, 1, 2, 2], prize: { c: [7], p: [4] }, gold: { f: [4] } },
-    { id: 'tidebell', name: 'Tide Bell Cup', m: [['wire', 'pinball'], ['wreck', 'zigzag'], ['flag', 'eye'], ['puffer', 'peanut']], skill: [1, 1, 2, 2, 2, 2, 2], prize: { c: [8], f: [5] }, gold: { p: [5] } },
-    { id: 'goldbuoy', name: 'Gold Buoy Cup', m: [['pins', 'eye'], ['own', 'peanut'], ['bays', 'pinball'], ['buoy', 'zigzag']], skill: [2, 2, 2, 2, 2, 2, 2], prize: { c: [9] }, gold: {} }
+    { id: 'tidebell', name: 'Tide Bell Cup', m: [['ducks', 'pinball'], ['wreck', 'zigzag'], ['flag', 'eye'], ['puffer', 'peanut']], skill: [1, 1, 2, 2, 2, 2, 2], prize: { c: [8], f: [5] }, gold: { p: [5] } },
+    { id: 'goldbuoy', name: 'Gold Buoy Cup', m: [['hill', 'eye'], ['own', 'peanut'], ['bays', 'pinball'], ['wreck', 'zigzag']], skill: [2, 2, 2, 2, 2, 2, 2], prize: { c: [9] }, gold: {} }
   ];
   const START = { c: [0, 1, 2, 3, 4], p: [0, 1], f: [0, 1] };
   const fresh = () => ({ v: 1, open: 1, best: CUPS.map(() => null), unlock: JSON.parse(JSON.stringify(START)), run: null });

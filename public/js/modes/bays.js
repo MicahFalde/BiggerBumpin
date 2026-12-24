@@ -1,15 +1,15 @@
 // No Vacancy: drive about until the bays light up, one or two too few. Whoever is sitting in one at the buzzer stays; the rest are towed. Shove them out while the clock runs. wide: no last-two zoom, as the bay must stay in shot.
 // Last car left takes the round; first to 2, three rounds at most, then the longest stays. Events: 'bays' {n}, 'tick' {x, z}, 'buzz' {}, 'towed' {id, x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, WINS = 2, ROUNDS = 3, HX = 1.9, HZ = 1.45;
+  const TT = g.TT, K = TT.kit, WINS = 2, ROUNDS = 3, HX = 2.4, HZ = 1.8;
   const up = w => w.tubs.filter(t => t.state !== 'out');
   const into = (b, x, z) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.a), s = Math.sin(b.a); return [Math.abs(dx * c + dz * s), Math.abs(dz * c - dx * s)]; };
   function holder(w, b) { let best = -1, bd = 1e9; for (const t of w.tubs) { if (t.state !== 'drive' || t.y > 1.2) continue; const [u, v] = into(b, t.x, t.z), d = Math.hypot(t.x - b.x, t.z - b.z); if (u < HX && v < HZ && d < bd) { bd = d; best = t.id; } } return best; }
   const sawn = (w, c) => (w.arena.lanes || []).some(l => { const dx = l.x2 - l.x1, dz = l.z2 - l.z1, k = TT.clamp(((c.x - l.x1) * dx + (c.z - l.z1) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(c.x - l.x1 - dx * k, c.z - l.z1 - dz * k) < 2; }); // a bay across a saw groove, only when nothing else is free
   function open(w) {
     const m = w.m, n = up(w).length, want = n >= 6 ? n - 2 : n - 1; m.bays = [];
-    for (let i = 0; i < want; i++) { let best = null, bs = -1; for (let q = 0; q < 12; q++) { const c = K.spot(w, null, 2.3); if (!c) continue; const s = Math.min(9, ...m.bays.map(b => Math.hypot(b.x - c.x, b.z - c.z))) + Math.min(4, ...up(w).map(t => Math.hypot(t.x - c.x, t.z - c.z))) - (sawn(w, c) ? 20 : 0); if (s > bs) { bs = s; best = c; } } if (best) m.bays.push({ x: best.x, z: best.z, a: w.rnd() < .5 ? 0 : Math.PI / 2, id: -1 }); }
-    m.stage++; m.left = m.of = Math.max(5, 7.5 - m.stage * .5); w.emit('bays', { n: m.bays.length });
+    for (let i = 0; i < want; i++) { let best = null, bs = -1; for (let q = 0; q < 12; q++) { const c = K.spot(w, null, 2.8); if (!c) continue; const s = Math.min(16, ...m.bays.map(b => Math.hypot(b.x - c.x, b.z - c.z))) + Math.min(4, ...up(w).map(t => Math.hypot(t.x - c.x, t.z - c.z))) - (sawn(w, c) ? 20 : 0); if (s > bs) { bs = s; best = c; } } if (best) m.bays.push({ x: best.x, z: best.z, a: w.rnd() < .5 ? 0 : Math.PI / 2, id: -1 }); }
+    m.stage++; m.left = m.of = Math.max(6, 9 - m.stage * .5); w.emit('bays', { n: m.bays.length });
   }
   function buzz(w) {
     const m = w.m, all = up(w); w.emit('buzz', {}); let stay = m.bays.map(b => holder(w, b)).filter(i => i >= 0);
@@ -18,7 +18,7 @@
     m.bays = []; m.left = null; m.wait = 2.2 + w.rnd() * 2;
   }
   TT.mode({
-    id: 'bays', name: 'No Vacancy', openEdge: false, teams: false, last: true, wide: true, goal: 'Park before the buzzer', max: WINS, rounds: ROUNDS, bay: { HX, HZ },
+    id: 'bays', name: 'No Vacancy', openEdge: false, teams: false, last: true, wide: true, goal: 'Park before the buzzer', what: 'Too few parking bays. Be in one at the buzzer', max: WINS, rounds: ROUNDS, bay: { HX, HZ },
     init(w) { w.m = { bays: [], out: [], stage: 0, wait: 2.6 + w.rnd() * 1.5, left: null }; },
     step(w, dt) {
       const m = w.m; if (m.left == null) {

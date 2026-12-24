@@ -2,10 +2,11 @@
 # Party, two keyboard players and six bots, mode button, arena button, Play. Shots: test/shots/hud_<size>_<mode>_{play,over}.png
 import subprocess, os, sys, time
 from playwright.sync_api import sync_playwright
+from steps import pick
 PT = os.environ.get('PORT', '8814'); R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S = os.path.join(R, 'test', 'shots'); os.makedirs(S, exist_ok=True)
 args = sys.argv[1:]; size = args.pop(0) if args and 'x' in args[0] and args[0][0].isdigit() else '1366x768'; W, H = map(int, size.split('x'))
 RUNS = [('Overboard', 'Zigzag'), ('Hockey', 'Slab'), ('Pearl Rush', 'Pinball'), ('Beach Ball', 'Eye'), ('Fresh Paint', 'Peanut'), ('Gull Trouble', 'Pits'),
-        ('Own the Puck', 'Slab'), ('King of the Hill', 'Pits'), ('Capture the Flag', 'Eye'), ('Wreckers', 'Zigzag'), ('Scrap', 'Pinball'), ('Short Fuse', 'Peanut'), ('Rust', 'Eye'), ('Live Wire', 'Pinball')]
+        ('Own the Puck', 'Slab'), ('King of the Hill', 'Pits'), ('Capture the Flag', 'Eye'), ('Wreckers', 'Zigzag'), ('Scrap', 'Pinball'), ('Short Fuse', 'Peanut'), ('Rust', 'Eye')]
 if args: RUNS = [r for r in RUNS if r[0] in args]
 srv = subprocess.Popen(['node', 'server.js'], cwd=R, env={**os.environ, 'PORT': PT}, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT); time.sleep(1.2); errs, bad = [], []
 CUT = '''() => [...document.querySelectorAll('#hud .nt, .rank span, .sign')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden').map(e => e.textContent)'''
@@ -16,7 +17,7 @@ try:
     g.goto('http://localhost:' + PT); g.wait_for_function('window.TT && TT.ui'); time.sleep(.8)
     g.click('[data-f=party]'); time.sleep(.3); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); g.wait_for_function("TT.ui.state().screen=='pick'"); time.sleep(.2)
     for mode, arena in RUNS:
-      g.click(f'.modes .sign >> text={mode}'); time.sleep(.2); g.click(f'.arenas .sign >> text={arena}'); time.sleep(.2); g.click('[data-f=play]'); time.sleep(.8); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8) if g.evaluate('TT.ui.state().screen') == 'sides']; time.sleep(7.7)
+      pick(g,*g.evaluate('([m,a])=>[Object.values(TT.modes).find(x=>x.name===m).id,Object.values(TT.arenas).find(x=>x.name===a).id]',[mode,arena])); g.click('[data-f=play]'); time.sleep(.8); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8) if g.evaluate('TT.ui.state().screen') == 'sides']; time.sleep(7.7)
       st = g.evaluate('({s: TT.ui.state().screen, m: TT.game.w.mode.name, a: TT.game.w.arena.name, p: TT.game.w.phase, sc: TT.game.w.tubs.map(t => TT.game.w.mode.hud(TT.game.w, t))})'); print(st)
       if st['s'] != 'play' or st['m'] != mode or st['a'] != arena: bad.append(f'{mode}: wrong match {st}')
       cut = g.evaluate(CUT); cut and bad.append(f'{mode}: cut text {cut}')

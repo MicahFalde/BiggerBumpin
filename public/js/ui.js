@@ -4,12 +4,12 @@
 (function () {
   const TT = window.TT, G = TT.game, PAL = TT.PAL, NAME = TT.CONFIG.name;
   const DR = TT.DRIVERS, COLORS = TT.COLORS, PATTERNS = TT.PATTERNS, FLAGS = TT.FLAGS, SEASON = TT.season;
-  const ui = document.getElementById('ui'), layerEl = document.getElementById('layer'), hudEl = document.getElementById('hud'), tagsEl = document.getElementById('tags');
+  const ui = document.getElementById('ui'), shotEl = document.getElementById('shot'), layerEl = document.getElementById('layer'), hudEl = document.getElementById('hud'), tagsEl = document.getElementById('tags');
   const A = TT.audio || {}, au = (f, a, b) => { try { if (A[f]) return A[f](a, b); } catch (e) { /* sound must never break play */ } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
   const seatCol = i => hex(PAL.seats[i % 8]);
-  const inkOn = c => { const n = parseInt(c.slice(1), 16), L = ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; return L > 150 ? '#173a40' : '#ffffff'; };
+  const inkOn = c => { const n = parseInt(c.slice(1), 16), f = v => (v /= 255) <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, L = .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); return 1.05 / (L + .05) < 4 ? '#1a1613' : '#ffffff'; }; // white, unless it would be hard to read
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
   const SKILL = ['Easy', 'Steady', 'Sharp'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
@@ -259,7 +259,7 @@
   function run(kind, opts) {
     try { G.start(opts); } catch (e) { console.warn(e); return false; }
     M = { kind, opts, prev: opts.seats.map(() => ({})), feed: [], t0: performance.now(), count: 0 };
-    G.paused = false; tagsEl.innerHTML = ''; hudEl.hidden = kind === 'bg'; if (kind === 'bg') TT.talk.stop(); else TT.talk.begin(G.w);
+    G.paused = false; if (kind !== 'bg') G.view.leave(0, null); tagsEl.innerHTML = ''; hudEl.hidden = kind === 'bg'; if (kind === 'bg') TT.talk.stop(); else TT.talk.begin(G.w);
     if (kind !== 'bg') {
       buildHud(); buildTags(); musicN++;
       au('music', ['match1', 'match2', 'match3'][musicN % 3]);
@@ -276,6 +276,10 @@
     au('event', e, w); TT.talk.event(e, w);
     const S = M.opts.seats, src = i => (S[i] && S[i].src) || null, pad = i => { const s = src(i); return s && s[0] === 'p' ? +s.slice(1) : -1; };
     const fx = (i, m) => { const p = pad(i); if (p >= 0) TT.net.toPad(p, Object.assign({ t: 'fx' }, m)); }, rum = (i, v) => { const s = src(i); if (s) TT.input.rumble(s, Math.min(1, v)); };
+    const side = i => Math.max(-1, Math.min(1, w.tubs[i].x / (22 * TT.ROOM))) * .6;
+    if (e.t === 'flare') { fx(e.id, { k: 'flare', n: e.k }); rum(e.id, .12 * e.k); if (src(e.id)) au('sfx', 'flare', { k: e.k, pan: side(e.id) }); }
+    if (e.t === 'turbo') { rum(e.id, .3); au('sfx', 'turbo', { k: e.k, pan: side(e.id) }); }
+    if (e.t === 'drift' && !e.on) fx(e.id, { k: 'flare', n: 0 });
     if (e.t === 'hit') { for (const i of [e.a, e.b]) { fx(i, { k: 'hit', p: Math.round(e.power * 10) / 10 }); rum(i, e.power / 20); } }
     else if (e.t === 'wall') rum(e.id, e.power / 40);
     else if (e.t === 'fall') { fx(e.id, { k: 'fall' }); rum(e.id, .45); }
@@ -287,27 +291,15 @@
     else if (e.t === 'bomb' || e.t === 'pass') { const b = w.m.bombs.find(q => q.id === e.id); fx(e.id, { k: 'power', item: 'bomb', s: b ? b.t : 0 }); rum(e.id, .6); if (e.from != null) fx(e.from, { k: 'power', item: null }); }
     else if (e.t === 'boom') { koFeed(-1, e.id, 'out'); fx(e.id, { k: 'fall' }); fx(e.id, { k: 'power', item: null }); rum(e.id, 1); }
     else if (e.t === 'rust') { koFeed(e.by, e.id, 'rusty'); fx(e.id, { k: 'fall' }); rum(e.id, .6); }
-    else if (e.t === 'sling') { fx(e.to, { k: 'hit', p: e.power }); rum(e.to, .35 + e.n * .25); rum(e.id, .3); if (e.n > 1) koFeed(e.id, e.to, 'slung', true); }
-    else if (e.t === 'pin') rum(e.id, .2);
     else if (e.t === 'caught') { feed(e.id, 'stuck in paint'); rum(e.id, .8); }
-    else if (e.t === 'strike') { feed(e.id, 'strike'); rum(e.id, .8); }
     else if (e.t === 'towed') { koFeed(-1, e.id, 'towed'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
     else if (e.t === 'puff') { feed(e.id, 'puffs up'); rum(e.id, .7); }
     else if (e.t === 'bowl') rum(e.to, .5);
     else if (e.t === 'cut') { rum(e.by, .3); rum(e.id, .4); if (e.n > 2) koFeed(e.by, e.id, `lost ${e.n} ducklings`, true); }
-    else if (e.t === 'freeze') { koFeed(e.by, e.id, 'frozen'); fx(e.id, { k: 'fall' }); rum(e.id, .8); rum(e.by, .3); }
-    else if (e.t === 'thaw') rum(e.id, .3);
-    else if (e.t === 'snap') banner('All frozen', TEAM()[e.team], 1.6);
-    else if (e.t === 'gulp') { koFeed(e.by, e.id, 'down the drain'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
-    else if (e.t === 'holed') { feed(e.id, e.n > 1 ? 'long putt' : 'in the cup'); rum(e.id, .5); }
-    else if (e.t === 'load') rum(e.id, .2);
-    else if (e.t === 'fire') rum(e.id, .35);
-    else if (e.t === 'shot') { koFeed(e.by, e.id, 'hit', true); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
-    else if (e.t === 'squash') { koFeed(-1, e.id, 'flattened'); fx(e.id, { k: 'fall' }); rum(e.id, 1); }
     else if (e.t === 'grab') { feed(e.id, 'has the flag'); rum(e.id, .3); }
     else if (e.t === 'crown') rum(e.id, .3);
     else if (e.t === 'spill') { if (e.by != null) rum(e.id, .4); }
-    else if (e.t === 'power') { fx(e.id, { k: 'power', item: e.gives, s: TT.ITEM[e.gives].time }); rum(e.id, .25); }
+    else if (e.t === 'power') { fx(e.id, { k: 'power', item: e.gives, s: e.gives === 'heavy' ? 1.4 : TT.ITEM[e.gives].time }); rum(e.id, .25); }
     else if (e.t === 'go') banner('Go', null, .8);
     else if (e.t === 'roundEnd') { const wi = (e.winners || [])[0]; const nm = 'Round ' + w.round; if (w.mode.teams && wi != null) banner(TEAMN[w.tubs[wi].team], TEAM()[w.tubs[wi].team], 2.4, nm); else if ((e.winners || []).length === 1) banner(nameOfTub(wi), slotColOfTub(wi), 2.4, nm); else banner(nm + ' over', null, 2.4); }
     else if (e.t === 'goal') { const by = e.by != null && e.by >= 0 ? e.by : null; banner(e.own ? 'Own goal' : w.mode.id === 'flag' ? 'Captured' : 'Goal', e.team != null && w.mode.teams ? TEAM()[e.team] : by != null ? slotColOfTub(by) : null, 1.6, by != null && !e.own ? nameOfTub(by) : null); }
@@ -382,9 +374,10 @@
       const b = Math.round(t.boost * 40) / 40; if (c.b !== b) { c.b = b; c.bst.style.transform = `scaleX(${b})`; }
       const st = t.state === 'out' ? 'out' : t.state === 'drive' ? '' : 'away'; if (c.st !== st) { c.st = st; c.el.classList.toggle('away', st === 'away'); c.el.classList.toggle('out', st === 'out'); }
       const pv = M.prev[i]; pv.bt = (pv.bt || 0) + dt; // whirr and spark crackle while the pole sparks: on boost start, then every .7 s
-      if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / 22)) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
+      if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
       const sc = M.opts.seats[i].src; if (sc && sc[0] === 'p' && (pv.boost !== t.boosting || (pv.gt = (pv.gt || 0) + dt) > 1)) { pv.gt = 0; TT.net.toPad(+sc.slice(1), { t: 'fx', k: 'boost', on: t.boosting ? 1 : 0, v: Math.round(t.boost * 100) / 100 }); } // the phone's button drains and fills with it
       pv.boost = t.boosting;
+      const slip = t.state === 'drive' && t.y < .1 ? Math.abs(-t.vx * Math.sin(t.a) + t.vz * Math.cos(t.a)) : 0; pv.sk = (pv.sk || 0) - dt; if (t.drift && slip > 4 && pv.sk <= 0) { pv.sk = .2; au('sfx', 'skid', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: Math.min(1, slip / 12) }); }
       const tag = M.tags[i]; if (tag) {
         const on = t.state === 'drive' && w.phase !== 'over';
         if (on) { const p = G.view.project(t.x, t.y + (w.mode.hp || w.mode.charge ? 4.05 : c.mark === 'bomb' ? 4.1 : c.mark === 'has' && w.mode.id === 'hill' ? 3.8 : c.mark === 'has' && w.mode.id === 'puffer' ? 5.35 : 2.3), t.z); tag.style.transform = `translate(${p.x | 0}px,${p.y | 0}px) translate(-50%,-100%)`; }
@@ -398,25 +391,24 @@
   // ---------- focus and navigation ----------
   let cur = null, layer = null, focusEl = null, lastSrc = null;
   const focusMem = {};
-  const root = () => (layer ? layerEl : ui);
+  const root = () => (layer ? layerEl : ui), spot = () => (layer ? 'layer:' + layer.id : cur === 'pick' ? 'pick:' + stage : cur);
   function stops() { return [...root().querySelectorAll('[data-f]')].filter(el => !el.disabled && el.offsetParent !== null); }
   function setFocus(el, quiet) { // the highlight only: nothing is chosen until it is clicked or confirmed
     if (focusEl === el) return; if (focusEl) focusEl.classList.remove('f'); focusEl = el || null;
-    if (!el) return; el.classList.add('f'); focusMem[layer ? 'layer:' + layer.id : cur] = el.dataset.f;
-    if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!el) return; el.classList.add('f'); focusMem[spot()] = el.dataset.f;
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (!layer && SCR[cur] && SCR[cur].look) SCR[cur].look(el);
     if (!quiet) au('sfx', 'move');
   }
   function restoreFocus() {
-    const k = focusMem[layer ? 'layer:' + layer.id : cur], list = stops(); focusEl = null; if (cur === 'sides' && !layer) return; // everybody has their own bar there
-    let el = (k && list.find(e => e.dataset.f === k)) || root().querySelector('[data-first]') || list[0];
+    const k = focusMem[spot()], list = stops(); focusEl = null; if (cur === 'sides' && !layer) return; // everybody has their own bar there
+    let el = (k && !(cur === 'pick' && !layer && focusEl === null && fresh()) && list.find(e => e.dataset.f === k)) || root().querySelector('[data-first]') || list[0];
     setFocus(el, true);
   }
-  // The map list is longer than its panel. It shows whole rows only, keeps its place when the screen is redrawn, and starts at the chosen map.
-  const hiddenIn = el => { const l = el.closest('.arenas'); if (!l || l.contains(focusEl)) return false; const a = l.getBoundingClientRect(), b = el.getBoundingClientRect(); return b.bottom > a.bottom + 4 || b.top < a.top - 4; };
-  let mapsAt = null;
+  // The lists are longer than the screen. They show whole rows only, keep their place when the screen is redrawn, and start at what is chosen.
+  let listAt = {}; const fresh = () => stage !== 'opts' && listAt[stage] == null, hiddenIn = el => { const l = el.closest('.modes, .arenas'); if (!l || l.contains(focusEl)) return false; const a = l.getBoundingClientRect(), b = el.getBoundingClientRect(); return b.bottom > a.bottom + 4 || b.top < a.top - 4; };
   function fitMaps() {
-    const l = ui.querySelector('.arenas'), one = l && l.querySelector('.sign'); if (!one) { mapsAt = null; return; } l.style.height = ''; const gap = parseFloat(getComputedStyle(l).rowGap) || 0, row = one.offsetHeight + gap, rows = Math.max(1, Math.floor((l.clientHeight + gap + 1) / row)); l.style.height = rows * row - gap + 'px';
-    if (mapsAt == null) { const s = l.querySelector('.sel'); l.scrollTop = s ? Math.max(0, s.offsetTop - l.offsetTop - row) : 0; } else l.scrollTop = mapsAt; mapsAt = l.scrollTop; l.onscroll = () => { mapsAt = l.scrollTop; };
+    const l = cur === 'pick' && ui.querySelector('.modes, .arenas'), one = l && l.querySelector('.sign'); if (!one) return; l.style.height = ''; const st = getComputedStyle(l), gap = parseFloat(st.rowGap) || 0, row = one.getBoundingClientRect().height + gap, pad = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom), rows = Math.max(1, Math.floor((l.clientHeight - pad + gap + 1) / row)); if (rows < l.children.length) l.style.height = rows * row - gap + pad + 'px';
+    const k = stage; if (listAt[k] == null) { const s = l.querySelector('.sel'); l.scrollTop = s ? Math.max(0, s.offsetTop - one.offsetTop - Math.floor(rows / 2) * row) : 0; } else l.scrollTop = listAt[k]; l.onscroll = () => { listAt[k] = l.scrollTop; };
   }
   addEventListener('resize', () => { if (cur === 'pick') fitMaps(); });
   function move(dir) {
@@ -437,7 +429,7 @@
     // Coming into a row of choices lands on the one already chosen, so passing through never changes it.
     const row = best && best.closest('.row, .modes, .arenas'), sel = row && row !== focusEl.closest('.row, .modes, .arenas') && row.querySelector('.sel'); if (sel && list.includes(sel)) best = sel;
     // Left and right change a stepper's value, so on the bottom row Down walks along it instead: every control there is reachable without changing anything.
-    const opts = focusEl.closest('.opts'); if (!best && dir === 'up' && opts) best = ui.querySelector('.arenas .sel') || ui.querySelector('.modes .sel');
+    if (cur === 'pick' && !layer) { if (dir === 'right' && focusEl.closest('.modes, .arenas')) return activate(focusEl); if (dir === 'left') return stage === 'game' ? undefined : back(); if (!best && dir === 'up') best = [...ui.querySelectorAll('.crumb')].filter(e => e !== focusEl).pop(); }
     const end = !best && dir === 'down' && focusEl.closest('.end'); if (end) { const q = list.filter(e => end.contains(e)); best = q[(q.indexOf(focusEl) + 1) % q.length]; }
     if (best) setFocus(best);
   }
@@ -478,9 +470,7 @@
       return move(act);
     }
     if (act === 'tab' || act === 'untab') { const l = stops(), i = l.indexOf(f); if (l.length) setFocus(l[(i + (act === 'tab' ? 1 : -1) + l.length) % l.length]); return; }
-    if (act === 'ok' && cur === 'pick' && !layer && f && f.classList.contains('sel')) return setFocus(f.dataset.act === 'mode' && ui.querySelector('.arenas .sel') || ui.querySelector('[data-f="play"]')); // OK on what is already chosen moves on
     if (act === 'ok') { if (!f) return restoreFocus(); if (cur === 'title' && f.dataset.act === 'party' && src[0] === 'g') { activate(f, src); if (slotOf(src) < 0) join(src); return; } return activate(f, src); }
-    if (act === 'back' && src !== 'kb' && cur === 'pick' && !layer && f && f.closest('.opts') && f.dataset.act !== 'back') { au('sfx', 'back'); return setFocus(ui.querySelector('.arenas .sel') || ui.querySelector('.modes .sel')); } // B steps back out of the options first
     if (act === 'back') return back();
     if (act === 'start') { const p = root().querySelector('[data-primary]'); if (p && !p.disabled) activate(p, src); }
     if (act === 'x' && SCR[cur] && SCR[cur].x) SCR[cur].x(src);
@@ -522,8 +512,6 @@
   const btn = (f, act, label, extra) => `<button type="button" tabindex="-1" class="sign ${extra && extra.cls || ''}" data-f="${f}" data-act="${act}" ${extra && extra.attrs || ''}>${label}</button>`;
   const step = (f, lr, label, value, extra) => `<div class="step ${extra || ''}" data-f="${f}" data-lr="${lr}"><span class="lab">${label}</span><button type="button" tabindex="-1" data-dir="-1" aria-label="less">${ARW(-1)}</button><b class="val">${value}</b><button type="button" tabindex="-1" data-dir="1" aria-label="more">${ARW(1)}</button></div>`;
   const ARW = d => `<svg viewBox="0 0 16 16" class="arw"><path d="${d < 0 ? 'M10 3 L5 8 L10 13' : 'M6 3 L11 8 L6 13'}" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  // Bunting along the top of menu screens. Static on purpose: an animated layer over the WebGL canvas cost frames.
-  const BUNT = () => { const y = x => 6 + 17 * Math.sin(Math.PI * ((x % 800) / 800)); return `<div class="bunting" aria-hidden="true"><svg viewBox="0 0 1600 60" preserveAspectRatio="none"><path d="M0 6 Q400 40 800 6 Q1200 40 1600 6" stroke="#173a40" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/></svg>${Array.from({ length: 24 }, (_, i) => { const x = i * 66 + 20; return `<i style="left:${(x / 16).toFixed(2)}%;top:${(y(x + 20) / 60 * 3.6).toFixed(2)}rem;background:${seatCol(i % 8)}"></i>`; }).join('')}</div>`; };
   function go(name, arg) {
     const was = cur; if (was && SCR[was].leave) SCR[was].leave(name);
     cur = name; layer = null; layerEl.innerHTML = ''; layerEl.className = '';
@@ -535,17 +523,17 @@
   }
   function render() {
     const s = SCR[cur]; ui.className = 'scr-' + cur; focusEl = null;
-    ui.innerHTML = s.html(); mountPv(); fitMaps(); restoreFocus(); tellPhones();
+    ui.innerHTML = s.html(); mountPv(); fitMaps(); restoreFocus(); if (cur === 'pick') { const l = ui.querySelector('.modes, .arenas'); if (l) listAt[stage] = l.scrollTop; } tellPhones();
   }
   function openLayer(l) { layer = l; layerEl.className = 'on ' + (l.cls || ''); layerEl.innerHTML = `<div class="panel">${l.html()}</div>`; restoreFocus(); tellPhones(); }
   function closeLayer() { layer = null; layerEl.className = ''; layerEl.innerHTML = ''; restoreFocus(); tellPhones(); }
 
   // Title
   SCR.title = {
-    enter(arg, was) { P = null; if (!M || M.kind !== 'bg' || G.w.phase === 'over') startBg(); },
-    html: () => `${BUNT()}<h1 class="word" style="--n:${Math.max(6, NAME.length)}">${esc(NAME)}</h1>
-      <nav class="menu">${qrCode()}${btn('party', 'party', 'Party', { attrs: 'data-first data-primary' })}${btn('season', 'season', 'Season')}${btn('settings', 'settings', 'Settings', { cls: 'small' })}</nav>`
+    enter(arg, was) { P = null; if (!M || M.kind !== 'bg' || G.w.phase === 'over') startBg(); G.view.leave(0, null); if (!SCR.title.warm) { SCR.title.warm = true; G.view.update(G.w, 0); G.view.render(); } TT.title.on(G.view); }, leave() { TT.title.off(G.view); }, // warm: the match behind is drawn once first, so leaving the home screen never waits for the graphics card
+    html: () => `<h1 class="unseen">${esc(NAME)}</h1><nav class="menu">${word('party', 'Party', 'data-first data-primary')}${word('season', 'Season')}${word('settings', 'Settings')}</nav>${qrCode()}` // the name itself is the lit sign in title.js
   };
+  const word = (f, label, attrs) => btn(f, f, `<span class="unseen">${label}</span>${TT.letters(label)}`, { attrs });
   const qrCode = () => { const n = TT.net.nets || [], x = n[Math.min(L.net, n.length - 1)]; return x ? `<div class="code">${x.qr}</div>` : ''; };
   ACT.party = () => { dropPhones(); go('join'); }; ACT.season = () => go('season'); ACT.settings = () => go('settings');
 
@@ -577,7 +565,7 @@
           ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">${s.kind === 'g' ? '<kbd class="pad x">X</kbd>' : ''}Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd><kbd class="pad b">B</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
       }).join('');
       const wait = L.slots.filter(s => s && !s.ready), sp = spare();
-      return `${BUNT()}<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
+      return `<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
           ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}<p class="press">${GLYPH.g}<kbd class="pad y">Y</kbd></p></section>
         <section class="seats">${cards}</section>
         <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}
@@ -613,23 +601,45 @@
 
   // Mode and arena
   let previewT = 0;
-  function preview() { clearTimeout(previewT); previewT = setTimeout(() => { if (cur === 'pick' && (!M || M.kind === 'bg') && G.w && !pick.mix && (G.w.mode.id !== pick.mode || G.w.arena.id !== pick.arena || !!M.opts.teams !== sides(pick.mode))) startBg(pick.mode, pick.arena); }, 350); }
+  function preview() { clearTimeout(previewT); previewT = setTimeout(() => { if (cur === 'pick' && stage !== 'map' && (!M || M.kind === 'bg') && G.w && !pick.mix && (G.w.mode.id !== pick.mode || G.w.arena.id !== pick.arena || !!M.opts.teams !== sides(pick.mode))) startBg(pick.mode, pick.arena); }, 350); }
   const ANY = { id: 'any', name: 'Any map' };
+  // Three lists in a row: the game, the map, the options. What has been chosen stays on top as one thin row, and the next list opens under it, a step to the right.
+  // While maps are being looked at, each one fills the screen behind the lists. Looking picks nothing; a click does.
+  let stage = 'game', shotT = 0; const STAGES = ['game', 'map', 'opts'];
+  const at = s => { stage = s === 'map' && pick.mix ? 'opts' : s; focusEl = null; render(); show(); };
+  function show() { // the picture behind the lists, and the room the camera leaves for them
+    clearInterval(shotT); const on = cur === 'pick'; TT.game.view.leave(on ? (stage === 'game' ? .5 : .33) : 0, on ? .03 : null); if (on && stage === 'map') look(focusEl); else shot(null); if (on) preview();
+  }
+  function look(el) {
+    if (cur !== 'pick' || stage !== 'map' || !el || el.dataset.act !== 'arena') return; clearInterval(shotT); if (el.dataset.id !== 'any') return shot(el.dataset.id);
+    const l = arenasFor(TT.modes[pick.mode]), next = () => shot(l[Math.random() * l.length | 0].id); next(); shotT = setInterval(next, 900); // Any map leafs through them
+  }
+  let shown = null;
+  function shot(id) { // one picture over the last: the old one goes only once the new one is there
+    if (shown === id) return; shown = id; const old = [...shotEl.children]; if (!id) { old.forEach(o => { o.classList.add('out'); setTimeout(() => o.remove(), 260); }); return; }
+    const im = new Image(); im.alt = ''; im.src = `maps/big/${id}.webp`; const put = () => { if (shown !== id) return; shotEl.append(im); setTimeout(() => old.forEach(o => o.remove()), 170); }; im.decode().then(put, () => {});
+  }
+  const MIX = { id: 'mix', name: 'Mix', what: 'A different game every time' };
+  const crumb = (s, x) => btn('to-' + s, 'stage', `${ARW(-1)}<span>${esc(x.name)}</span>`, { cls: 'crumb', attrs: `data-to="${s}"` });
   SCR.pick = {
-    enter() { fixPick(); preview(); },
-    back: () => go('join'),
+    enter(arg, was) { fixPick(); stage = was === 'sides' ? 'opts' : 'game'; listAt = {}; setTimeout(show); },
+    leave() { clearInterval(shotT); shot(null); TT.game.view.leave(0, null); },
+    back() { if (stage === 'game') return go('join'); at(stage === 'opts' && !pick.mix ? 'map' : 'game'); },
+    look,
     html() {
-      const mix = pick.mix, m = mix ? { name: 'Mix' } : TT.modes[pick.mode], ar = mix ? maps() : [ANY, ...arenasFor(m)], on = mix ? 'mix' : pick.mode;
-      return `<div class="pickhead"><h2 class="big">${esc(m.name)}${party() && P.i ? ` <span>${P.i + 1}/${P.of}</span>` : ''}</h2></div>
-        <section class="board">
-          <div class="pane"><h3 class="big">Game</h3><div class="modes">${[{ id: 'mix', name: 'Mix' }, ...modeList()].map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === on ? 'sel' : '', attrs: `data-id="${x.id}" ${x.id === on ? 'data-first' : ''}` })).join('')}</div></div>
-          <div class="pane maps"><h3 class="big">Map</h3><div class="arenas">${ar.map(a => btn('a-' + a.id, 'arena', `<img src="maps/${a.id}.webp" alt="" width="400" height="225"><span>${esc(a.name)}</span>`, { cls: !mix && a.id === mapPicked() ? 'sel' : '', attrs: `data-id="${a.id}"${mix ? ' disabled' : ''}` })).join('')}</div></div>
-          <div class="pane opts end">${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('back', 'back', 'Back')}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
-        </section>`;
+      if (pick.mix && stage === 'map') stage = 'opts'; const mix = pick.mix, m = mix ? MIX : TT.modes[pick.mode], on = mix ? 'mix' : pick.mode, a = pick.any ? ANY : TT.arenas[pick.arena], sel = (y, cls) => ({ cls: `${cls}${y ? ' sel' : ''}`, first: y ? ' data-first data-primary' : '' });
+      const row = (f, act, id, y, label) => { const q = sel(y, 'thin'); return btn(f, act, label, { cls: q.cls, attrs: `data-id="${id}"${q.first}` }); };
+      return `<section class="pick at-${stage}">
+        ${stage === 'game' ? btn('back', 'back', `${ARW(-1)}<span>Players</span>`, { cls: 'crumb' }) : crumb('game', m)}${stage === 'opts' && !mix ? crumb('map', a) : ''}${party() && P.i ? `<b class="big count">${P.i + 1}/${P.of}</b>` : ''}
+        ${stage === 'game' ? `<div class="pane modes">${[MIX, ...modeList()].map(x => row('m-' + x.id, 'mode', x.id, x.id === on, `<b>${esc(x.name)}</b><span>${esc(x.what || x.goal || '')}</span>`)).join('')}</div>`
+        : stage === 'map' ? `<div class="pane arenas">${[ANY, ...arenasFor(m)].map(x => row('a-' + x.id, 'arena', x.id, x.id === mapPicked(), `<b>${esc(x.name)}</b>`)).join('')}</div>`
+        : `<div class="pane opts end">${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
+      </section>`;
     }
   };
-  ACT.mode = el => { if ((pick.mix ? 'mix' : pick.mode) === el.dataset.id) return; pickMode(el.dataset.id); render(); preview(); };
-  ACT.arena = el => { if (mapPicked() === el.dataset.id) return; pickArena(el.dataset.id); render(); preview(); };
+  ACT.mode = el => { pickMode(el.dataset.id); at('map'); };
+  ACT.arena = el => { pickArena(el.dataset.id); at('opts'); };
+  ACT.stage = el => at(el.dataset.to);
   LR.sides = () => { pick.teams = !pick.teams; store.set('tt.pick', pick); render(); if (cur === 'pick') preview(); };
   LR.time = (el, d) => { const id = pick.mode, t = Math.max(30, Math.min(600, timeOf(id) + d * 30)); pick.times = Object.assign({}, pick.times); if (t === TT.modes[id].time) delete pick.times[id]; else pick.times[id] = t; store.set('tt.pick', pick); render(); };
   LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
@@ -711,7 +721,7 @@
   ACT.quit = () => { closeLayer(); G.paused = false; const k = M && M.kind; if (k === 'party' && party() && P.i) return ACT.finish(); M = null; P = null; keep(); startBg(); go(k === 'season' ? 'season' : 'title'); };
 
   // Results
-  const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : w.mode.id === 'anvils' ? ['', ' squash'] : w.mode.id === 'plug' ? ['', ' plunge'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? (b === ' squash' ? 'es' : 's') : ''}`; };
+  const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? 's' : ''}`; };
   SCR.results = {
     enter() { au('music', 'results'); settle(); },
     back() { ACT.change(); },
@@ -734,7 +744,7 @@
     back() { ACT.title(); },
     html() {
       const t = standings(), top = [t[1], t[0], t[2]].filter(Boolean), rest = t.slice(3);
-      return `${BUNT()}<section class="podium">${top.map(e => `<div class="stand s${t.indexOf(e)}" style="--s:${seatCol(e.slot)};--si:${inkOn(seatCol(e.slot))}">${pv('top' + e.slot, e.driver, e.tub)}<div class="block"><b class="num">${e.place + 1}</b><span class="nm">${esc(e.name)}</span><span class="pts">${e.pts}</span></div></div>`).join('')}</section>
+      return `<section class="podium">${top.map(e => `<div class="stand s${t.indexOf(e)}" style="--s:${seatCol(e.slot)};--si:${inkOn(seatCol(e.slot))}">${pv('top' + e.slot, e.driver, e.tub)}<div class="block"><b class="num">${e.place + 1}</b><span class="nm">${esc(e.name)}</span><span class="pts">${e.pts}</span></div></div>`).join('')}</section>
         ${rest.length ? `<ol class="rest">${rest.map(e => `<li><b class="pl">${e.place + 1}</b>${chip(e.slot, e.name)}<b class="v">${e.pts}</b></li>`).join('')}</ol>` : ''}
         <footer class="bar">${btn('again', 'again', 'Play again', { cls: 'go', attrs: 'data-first data-primary' })}${btn('change', 'change', 'Change')}${btn('title', 'title', 'Title', { cls: 'small' })}</footer>`;
     }
@@ -761,7 +771,7 @@
           <b class="cn">${esc(c.name)}</b><span class="ms">${c.m.map((x, k) => { const q = SEASON._resolve(x, k + i), mm = q && TT.modes[q.mode], aa = q && TT.arenas[q.arena]; return mm ? `<span>${esc(mm.name)}</span>` : ''; }).join('')}</span>
           <span class="medal">${!open ? '<svg viewBox="0 0 24 24" class="lock"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>' : ''}${live ? `<em>${r.i + 1}/${c.m.length}</em>` : best != null ? `<em class="p${best}">${ORD[best]}</em>` : ''}</span></button>`;
       }).join('');
-      return `${BUNT()}<h2 class="big seasonh">Season</h2><section class="me" style="--s:${seatCol(0)}">${pv('me', p.driver, p.tub)}<div class="col">${rows}</div></section>
+      return `<h2 class="big seasonh">Season</h2><section class="me" style="--s:${seatCol(0)}">${pv('me', p.driver, p.tub)}<div class="col">${rows}</div></section>
         <section class="cups">${cups}</section><footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}</footer>`;
     }
   };
@@ -786,7 +796,7 @@
     html() {
       const r = this.res, c = SEASON.cups[r.cup];
       const un = r.unlocked.map(u => `<li>${pv('unl' + u.kind + u.i, me().driver, Object.assign({}, me().tub, { [u.kind === 'c' ? 'a' : u.kind]: u.i }))}${u.kind === 'c' ? `<i class="sw" style="background:${COLORS[u.i]}"></i>` : `<span>${esc(u.kind === 'p' ? PATTERNS[u.i] : FLAGS[u.i])}</span>`}</li>`).join('');
-      return `${BUNT()}<section class="cupend"><h2 class="big">${esc(c.name)}</h2><b class="place p${r.place}">${ORD[r.place]}</b>${un ? `<ul class="unl">${un}</ul>` : ''}<nav class="menu">${btn('season', 'season', 'Season', { cls: 'go', attrs: 'data-first data-primary' })}</nav></section>`;
+      return `<section class="cupend"><h2 class="big">${esc(c.name)}</h2><b class="place p${r.place}">${ORD[r.place]}</b>${un ? `<ul class="unl">${un}</ul>` : ''}<nav class="menu">${btn('season', 'season', 'Season', { cls: 'go', attrs: 'data-first data-primary' })}</nav></section>`;
     }
   };
 
@@ -795,7 +805,7 @@
     back: () => go('title'),
     html() {
       const v = Math.round((au('getVol') == null ? .8 : au('getVol')) * 10), mu = !!au('muted');
-      return `${BUNT()}<section class="settings"><h2 class="big">Settings</h2><div class="col">
+      return `<section class="settings"><h2 class="big">Settings</h2><div class="col">
         ${step('vol', 'vol', 'Volume', `<span class="meter">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`, '" data-first="')}
         ${btn('mute', 'mute', mu ? 'Sound off' : 'Sound on')}${btn('talk', 'talk', TT.talk.off ? 'Announcers off' : 'Announcers on')}${btn('full', 'full', document.fullscreenElement ? 'Window' : 'Full screen')}
         ${btn('reset', 'reset', this.sure ? 'Reset season?' : 'Reset season', { cls: this.sure ? 'warn' : '' })}${btn('back', 'back', 'Back', { cls: 'small' })}</div></section>`;
@@ -887,5 +897,5 @@
   if (was && Array.isArray(was.slots)) was.slots.forEach((s, i) => { if (s && i < 8) L.slots[i] = s; });
   if (was && was.P && !was.P.done && was.P.i < was.P.of) { P = was.P; bgPick(); go(P.i ? 'pick' : 'join'); }
   else { startBg(); go('title'); }
-  TT.ui = { go, nav, state: () => ({ screen: cur, layer: layer && layer.id, focus: focusEl && focusEl.dataset.f, slots: L.slots.map(s => s && { src: s.src, name: s.name, driver: s.driver, tub: s.tub, row: s.row, side: s.side == null ? null : s.side, ready: !!s.ready }), total: L.total, skill: L.skill, games: L.games, party: P, pick: Object.assign({}, pick), match: M && { kind: M.kind, done: !!M.done } }) };
+  TT.ui = { go, nav, state: () => ({ screen: cur, stage: cur === 'pick' ? stage : null, layer: layer && layer.id, focus: focusEl && focusEl.dataset.f, slots: L.slots.map(s => s && { src: s.src, name: s.name, driver: s.driver, tub: s.tub, row: s.row, side: s.side == null ? null : s.side, ready: !!s.ready }), total: L.total, skill: L.skill, games: L.games, party: P, pick: Object.assign({}, pick), match: M && { kind: M.kind, done: !!M.done } }) };
 })();

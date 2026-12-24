@@ -3,7 +3,7 @@ import subprocess, os, sys, time
 from playwright.sync_api import sync_playwright
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PT=os.environ.get('PORT','8797'); U='http://localhost:'+PT; bad=[]
 srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':PT},stdout=subprocess.DEVNULL); time.sleep(1.2)
-BOX="""()=>{const o={};for(const s of ['tag','ring','item','boost','link']){const e=document.getElementById(s),r=e.getBoundingClientRect();if(r.width)o[s]=[r.left,r.top,r.right,r.bottom].map(Math.round)}return o}"""
+BOX="""()=>{const o={};for(const s of ['tag','ring','item','drift','boost','link']){const e=document.getElementById(s),r=e.getBoundingClientRect();if(r.width)o[s]=[r.left,r.top,r.right,r.bottom].map(Math.round)}return o}"""
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome')
@@ -19,7 +19,7 @@ try:
           if x[0]<0 or x[1]<0 or x[2]>w or x[3]>h: bad.append(f'{w}x{h} {cls}: {k} off screen {x}')
           for m in ks[i+1:]:
             y=o[m]
-            if {k,m}=={'item','boost'} or 'ring' in (k,m):
+            if {k,m}<={'item','boost','drift'} or 'ring' in (k,m):
               cx=lambda r:((r[0]+r[2])/2,(r[1]+r[3])/2); rr=lambda r:(r[2]-r[0])/2
               if 'tag' in (k,m) or 'link' in (k,m):
                 r=x if k=='ring' else y; t=y if k=='ring' else x; a,d=cx(r); hit=((max(t[0],min(a,t[2]))-a)**2+(max(t[1],min(d,t[3]))-d)**2)**.5<rr(r)
