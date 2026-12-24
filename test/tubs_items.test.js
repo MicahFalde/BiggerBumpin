@@ -1,6 +1,6 @@
 // Item tests: each item's effect and its ending, pickups, the trailing bias and no stunlock.  node test/tubs_items.test.js
 const path = require('path'), J = path.join(__dirname, '../public/js'), load = f => require(path.join(J, f));
-load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js'); load('arenas/carousel.js'); load('modes/overboard.js'); load('arenas/barge.js'); load('modes/hockey.js');
+load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js'); load('../../test/old/carousel.js'); load('modes/overboard.js'); load('../../test/old/barge.js'); load('modes/hockey.js');
 const DT = TT.CONFIG.step, IT = TT.ITEM, SZ = TT.PHYS.size, near = (a, b) => Math.abs(a - b) < 1e-9;
 let bad = 0; const ok = (c, msg) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + msg); };
 

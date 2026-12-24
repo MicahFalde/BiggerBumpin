@@ -1,5 +1,5 @@
 // Ice feel against normal deck, then seeded hockey matches with different team sizes.
-const fs = require('fs'), J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/carousel', 'arenas/barge', 'modes/overboard', 'modes/hockey']) require(J + f + '.js');
+const fs = require('fs'), J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', '../../test/old/carousel', '../../test/old/barge', 'modes/overboard', 'modes/hockey']) require(J + f + '.js');
 const dt = TT.CONFIG.step, run = (w, s, f) => { for (let i = 0; i < s / dt; i++) { if (f) f(); TT.step(w, dt); } };
 const glide = (arena, mode) => { const w = TT.createWorld({ arena, mode, items: false, seats: [{}, {}] }), t = w.tubs[0]; run(w, 3.02); Object.assign(t, { x: arena === 'barge' ? -12 : -15, z: 5, vx: 10, vz: 0, a: 0 }); w.a.spin = w.a.want = 0; w.tubs[1].z = -8; const x = t.x; run(w, 1); const v = t.vx; Object.assign(t, { x: -6, z: 6, vx: 10, vz: 0, a: 0 }); run(w, .5, () => (t.input = { x: 0, z: -1 })); return { coasted: +(v).toFixed(1), driftAfterTurn: +t.vx.toFixed(1) }; };
 console.log('speed left after 1s coasting from 10, and sideways drift 0.5s into a turn:', 'deck', glide('carousel', 'overboard'), 'ice', glide('barge', 'hockey'));

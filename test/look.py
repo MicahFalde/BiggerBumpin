@@ -13,7 +13,7 @@ try:
       if a[0]=='@': cond=a[1:]; continue
       m=a.split(':'); name='look_'+'_'.join(m[:3])+(f'_{n}' if len([x for x in args if x==a])>1 else ''); n+=1
       ok=g.evaluate("""async([mode,arena,teams,cond])=>{const f=new Function('w','e','return '+cond),seats=TT.DRIVERS.map((d,i)=>({slot:i,name:d.name,driver:i,bot:1,team:i%2,tub:{a:i,b:(i+3)%10,p:i%6,f:i%6}}));
-        document.getElementById('ui').style.display='none';const G=TT.game;G.start({mode,arena,teams:!!teams,seats,seed:11});G.paused=true;const w=G.w;for(let i=0;i<120*200;i++){TT.step(w,1/120);const ev=w.events.slice();w.events.length=0;if(w.phase!=='count')for(const e of ev)G.view.event(w,e);if(i%4===0)G.view.update(w,1/30);if(w.phase==='play'&&f(w,ev)){for(let k=0;k<3;k++)G.view.update(w,1/60);G.view.render();return true}}return false}""",[m[0],m[1],m[2] if len(m)>2 else '',cond])
+        document.getElementById('ui').style.display='none';const G=TT.game;G.start({mode,arena,teams:!!teams,seats,seed:11});G.paused=true;const w=G.w;for(let i=0;i<120*200;i++){TT.step(w,1/120);const ev=w.events.slice();w.events.length=0;if(w.phase!=='count')for(const e of ev)G.view.event(w,e);if(i%8===0)G.view.update(w,1/15);if(w.phase==='play'&&f(w,ev)){for(let k=0;k<3;k++)G.view.update(w,1/60);G.view.render();return true}}return false}""",[m[0],m[1],m[2] if len(m)>2 else '',cond])
       g.wait_for_timeout(150); g.screenshot(path=f'{R}/test/shots/{name}.png'); print(name,ok,flush=True)
     b.close()
 finally: srv.kill()

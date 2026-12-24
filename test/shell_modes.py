@@ -16,7 +16,7 @@ try:
     g.goto('http://localhost:' + PT); g.wait_for_function('window.TT && TT.ui'); time.sleep(.8)
     g.click('[data-f=party]'); time.sleep(.3); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); g.keyboard.press('ShiftLeft'); g.keyboard.press('Enter'); g.wait_for_function("TT.ui.state().screen=='pick'"); time.sleep(.2)
     for mode, arena in RUNS:
-      g.click(f'.modes .sign >> text={mode}'); time.sleep(.2); g.click(f'.arenas .sign >> text={arena}'); time.sleep(.2); g.click('[data-f=play]'); time.sleep(8.5)
+      g.click(f'.modes .sign >> text={mode}'); time.sleep(.2); g.click(f'.arenas .sign >> text={arena}'); time.sleep(.2); g.click('[data-f=play]'); time.sleep(.8); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8) if g.evaluate('TT.ui.state().screen') == 'sides']; time.sleep(7.7)
       st = g.evaluate('({s: TT.ui.state().screen, m: TT.game.w.mode.name, a: TT.game.w.arena.name, p: TT.game.w.phase, sc: TT.game.w.tubs.map(t => TT.game.w.mode.hud(TT.game.w, t))})'); print(st)
       if st['s'] != 'play' or st['m'] != mode or st['a'] != arena: bad.append(f'{mode}: wrong match {st}')
       cut = g.evaluate(CUT); cut and bad.append(f'{mode}: cut text {cut}')

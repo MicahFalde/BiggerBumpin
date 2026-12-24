@@ -48,7 +48,7 @@
         const g = pad(+src.slice(1)); if (!g) return null;
         let [x, z] = stick(g.axes[0], g.axes[1]);
         if (!x && !z) { x = btn(g, 15) - btn(g, 14); z = btn(g, 13) - btn(g, 12); const m = Math.hypot(x, z) || 1; x /= m; z /= m; }
-        return { x, z, boost: btn(g, 0) || trig(g, 7), item: btn(g, 2) || btn(g, 1) };
+        return { x, z, boost: btn(g, 0) || btn(g, 4) || btn(g, 5) || trig(g, 7), item: btn(g, 2) || btn(g, 1) };
       }
       if (src[0] === 'p') { const s = TT.net && TT.net.seats[+src.slice(1)]; return s && s.on ? s.input : null; }
       return null;

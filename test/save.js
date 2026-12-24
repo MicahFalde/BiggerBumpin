@@ -1,5 +1,5 @@
 // Defending from inside the goal: a car parked in the net, nose at the line, keeps shots out; an empty net lets the same shots in.
-const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/barge', 'modes/hockey']) require(J + f + '.js');
+const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', '../../test/old/barge', 'modes/hockey']) require(J + f + '.js');
 const dt = TT.CONFIG.step, R = TT.arenas.barge.rink; let bad = 0; const ck = (ok, m) => { console.log(ok ? 'ok  ' : 'FAIL', m); if (!ok) bad++; };
 function shot(e, z, v, keeper) { // keeper: null, or the push he gives
   const w = TT.createWorld({ arena: 'barge', mode: 'hockey', items: false, seed: 5, seats: [{}, {}] }); while (w.phase !== 'play') TT.step(w, dt);

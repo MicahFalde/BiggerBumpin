@@ -4,7 +4,7 @@ import subprocess, os, time
 from playwright.sync_api import sync_playwright
 PT = os.environ.get('PORT', '8813'); R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S = os.path.join(R, 'test', 'shots'); os.makedirs(S, exist_ok=True)
 srv = subprocess.Popen(['node', 'server.js'], cwd=R, env={**os.environ, 'PORT': PT}, stdout=subprocess.DEVNULL); time.sleep(1); errs = []
-SETUP = '''(o)=>{const G=TT.game;G.start({arena:'carousel',mode:'overboard',items:o.items,seats:Array.from({length:8},(_,i)=>({name:'D'+i,driver:i,tub:o.paint?{a:i,b:(i+3)%10,p:i%6,f:(i%5)+1}:null,bot:1}))});G.paused=true;
+SETUP = '''(o)=>{const G=TT.game;G.start({arena:'slab',mode:'overboard',items:o.items,seats:Array.from({length:8},(_,i)=>({name:'D'+i,driver:i,tub:o.paint?{a:i,b:(i+3)%10,p:i%6,f:(i%5)+1}:null,bot:1}))});G.paused=true;
  const w=G.w;w.phase='play';w.walls=[];w.tubs.forEach((t,i)=>Object.assign(t,{x:(i-3.5)*o.gap,z:o.z==null?9:o.z,a:o.a==null?Math.PI/2:o.a,vx:0,vz:0,state:'drive'}));
  for(let k=0;k<200;k++)G.view.update(w,1/60);G.view.render();}'''
 try:
@@ -38,7 +38,7 @@ try:
         time.sleep(1.2); g.locator('#pv').screenshot(path=S + '/tubs_preview.png')
         g.evaluate('pv.set(7,{a:1,b:6,p:2,f:4})'); time.sleep(.8); g.locator('#pv').screenshot(path=S + '/tubs_preview2.png'); g.evaluate('pv.stop();document.getElementById("pv").remove()')
         # live bot match with items: fps and a mid-match frame
-        g.evaluate('''()=>{TT.game.start({arena:'carousel',mode:'overboard',seats:Array.from({length:8},(_,i)=>({name:'B'+i,driver:i,bot:2}))});}''')
+        g.evaluate('''()=>{TT.game.start({arena:'slab',mode:'overboard',seats:Array.from({length:8},(_,i)=>({name:'B'+i,driver:i,bot:2}))});}''')
         time.sleep(12); g.screenshot(path=S + '/tubs_match.png')
         fps = g.evaluate('new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t<3000?requestAnimationFrame(f):r(n/3)})()})')
         info = g.evaluate('({calls:TT.game.view.renderer.info.render.calls,tris:TT.game.view.renderer.info.render.triangles,geos:TT.game.view.renderer.info.memory.geometries,uses:TT.game.w.props.length})')

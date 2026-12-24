@@ -8,7 +8,7 @@
   TT.item = d => (TT.items[d.id] = d);
 
   // An arena may limit itself with only:[mode ids]; a mode may limit itself with arenas:[ids]. Menus and tests ask here.
-  TT.fits = (m, a) => !a.old && (!m.rink || !!a.rink) && (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink; rink: it needs one; old: a map no longer offered
+  TT.fits = (m, a) => (!(m.rink || m.nets) || !!a.rink) && (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink; rink, nets: it needs a map with goals
 
   const CELL = TT.CELL = 2;                 // deck hatch size
   const P = TT.PHYS = {
@@ -36,7 +36,7 @@
     w.emit = (t, d) => w.events.push(Object.assign({ t }, d));
     w.cellAt = (x, z) => w.cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
     w.floorAt = (x, z) => {
-      const c = w.cellAt(x, z);
+      const c = w.cellAt(x, z); if (arena.hole && arena.hole(x, z)) return null;
       if (!c) return arena.solid && arena.solid(w, x, z) ? arena.floor ? arena.floor(w, x, z, c) : FLAT : null; if (c.state === 'gone') return null;
       return arena.floor ? arena.floor(w, x, z, c) : FLAT;
     };
@@ -67,7 +67,7 @@
     if (w.arena.init) w.arena.init(w);
     // Free-for-alls draw starting spots afresh each round, so no seat keeps the best one. Teams keep their side.
     const spots = w.tubs.map((_, i) => i); if (!w.mode.teams) for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(w.rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-    w.tubs.forEach((t, i) => { t.score = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
+    w.tubs.forEach((t, i) => { t.score = 0; t.ice = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
     if (w.mode.init) w.mode.init(w);
     w.emit('round', { n: w.round });
   }
@@ -130,18 +130,18 @@
     // The wheel is at the front: it pulls the nose round first and the body follows, so a parked car drags its tail and a fast one throws it wide.
     let want = 0, ahead = 0, bite = 0; const a0 = t.a; t.px = t.pz = 0;
     if (grounded) {
-      const fl = f || FLAT, ctl = 1 - .85 * Math.min(1, t.stun * 2);
+      const fl = f || FLAT, ctl = t.ice > 0 ? 0 : 1 - .85 * Math.min(1, t.stun * 2); // t.ice: frozen solid (Cold Snap), so it only slides
       bite = ctl * (t.fx.tangle ? .25 : 1); if (mag > .12) { const off = angDiff(t.a, Math.atan2(n.z, n.x)); want = clamp(off * P.turn, -P.swing, P.swing) * bite; ahead = clamp(off, -P.lead, P.lead) * bite; }
       const y = t.yaw || 0, W = (want * y >= 0 && Math.abs(want) > Math.abs(y) ? P.whip : P.settle) * dt; t.yaw = y + clamp(want - y, -W, W); t.a += t.yaw * dt;
       // A boost starts on a fresh press with enough in the tank, then runs while held: tapping an empty button does nothing, so it is plain when one is on.
       const press = !!n.boost && !t.boostHeld; t.boostHeld = !!n.boost;
-      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
+      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo && !(t.ice > 0); t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
       if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
       const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
       const acc = (t.boosting ? P.boostAccel : P.accel) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (t.fx.goo ? .3 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
       t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
       // friction acts against motion relative to the floor, sideways grip against skid
-      const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0);
+      const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0, t.ice > 0 ? 1 : 0);
       let rx = t.vx - (fl.vx || 0), rz = t.vz - (fl.vz || 0);
       const d = Math.exp(-P.drag * (1 - slip * .7) * dt); rx *= d; rz *= d;
       const side = -rx * cz + rz * cx, g2 = side * (1 - Math.exp(-P.grip * (1 - slip) * ctl * dt));
@@ -158,7 +158,7 @@
     if (v > cap) { t.vx *= cap / v; t.vz *= cap / v; }
     t.x += t.vx * dt; t.z += t.vz * dt; t.y += t.vy * dt;
     if (t.state === 'drive' && t.y < 0 && w.floorAt(t.x, t.z)) t.y = 0;
-    if (t.state === 'drive') for (const s of w.walls) hitWall(w, t, s);
+    if (t.state === 'drive') for (const s of TT.wallsNear(w, t.x, t.z)) hitWall(w, t, s);
     t.ox = t.x; t.oz = t.z; // where the walls last left this car
     if (t.y < P.outDepth) {
       t.outs++; t.item = null; t.fx = {}; w.emit('splash', { id: t.id, x: t.x, z: t.z });
@@ -170,6 +170,13 @@
     t.itemHeld = n.item;
   }
 
+  // The walls near a spot: a curved outline is hundreds of short walls, and a car only ever meets a few. Sorted into hatches when first asked; everything within 7 units is in the list, and walls that move always are.
+  TT.wallsNear = function (w, x, z) {
+    let I = w.wallIndex; if (!I || I.of !== w.walls || I.n !== w.walls.length) I = w.wallIndex = { of: w.walls, n: w.walls.length, at: new Map() };
+    const i = Math.floor(x / 4), k = Math.floor(z / 4), key = i * 4096 + k; let l = I.at.get(key); if (l) return l;
+    const cx = (i + .5) * 4, cz = (k + .5) * 4; l = w.walls.filter(s => { if (s.vx != null) return true; const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? clamp(((cx - s.x1) * dx + (cz - s.z1) * dz) / L, 0, 1) : 0; return Math.hypot(cx - s.x1 - dx * u, cz - s.z1 - dz * u) < 10 + s.r; });
+    I.at.set(key, l); return l;
+  };
   // Walls are capsules: {x1,z1,x2,z2,r,bounce, vx?,vz? (moving wall velocity), hop? (height it blocks up to)}
   function hitWall(w, t, s) {
     if (t.y > (s.hop || 1.4)) return;

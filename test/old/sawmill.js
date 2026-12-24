@@ -23,7 +23,7 @@
   const saws = w => w.props.filter(p => p.kind === 'saw' && !p.dead);
   TT.arena({
     // Every mode with a closed rim, whatever gets added. Not Overboard: the blades need a wall to come out of and a floor to run on.
-    id: 'sawmill', old: true, name: 'Sawmill', size: 11, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ }, get only() { return Object.keys(TT.modes).filter(id => !TT.modes[id].openEdge); },
+    id: 'sawmill', name: 'Sawmill', size: 11, radius: Math.hypot(HX, HZ), half: { x: HX, z: HZ }, get only() { return Object.keys(TT.modes).filter(id => !TT.modes[id].openEdge); },
     frame: { x: HX + .6, z: HZ + .8 }, lanes: LANES,
     has: (x, z) => Math.abs(x) < HX && Math.abs(z) < HZ && !(Math.abs(x) > HX - 2 && Math.abs(z) > HZ - 2),
     walls: rim,

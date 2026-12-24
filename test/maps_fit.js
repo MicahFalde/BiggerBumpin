@@ -1,12 +1,11 @@
-// Every map leaves room for what every game needs: goals, starting spots, the middle. node test/maps_fit.js
-const J=__dirname+'/../public/js/';for(const f of['config','catalog','sim','arenas/simple'])require(J+f+'.js');let bad=0;
-for(const a of Object.values(TT.arenas)){const e=[],m=a.plain,p=m.shape,area=p.reduce((s,q,i)=>{const o=p[(i+1)%p.length];return s+q[0]*o[1]-o[0]*q[1]},0)/2;
-  if(area<0)e.push('outline runs the wrong way');
-  const near=(x,z)=>Math.min(...p.map((q,i)=>{const o=p[(i+1)%p.length],dx=o[0]-q[0],dz=o[1]-q[1],u=Math.max(0,Math.min(1,((x-q[0])*dx+(z-q[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-q[0]-u*dx,z-q[1]-u*dz)}));
-  const seg=(x,z)=>Math.min(99,...(m.walls||[]).map(q=>{const dx=q[2]-q[0],dz=q[3]-q[1],u=Math.max(0,Math.min(1,((x-q[0])*dx+(z-q[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-q[0]-u*dx,z-q[1]-u*dz)-.5}),...(m.bumps||[]).map(b=>Math.hypot(x-b[0],z-b[1])-b[2]));
-  for(const s of[1,-1])for(const[x,z]of[[26,0],[26,4.8],[26,-4.8],[30.6,0],[30.6,2.7],[30.6,-2.7]]){if(!a.has(s*x,z)||near(s*x,z)<2)e.push('goal '+s*x+','+z+' rim '+near(s*x,z).toFixed(1));if(seg(s*x,z)<2.4)e.push('goal blocked '+s*x+','+z)}
-  for(let i=0;i<8;i++)for(const T of[0,1]){const q=a.spawn(i,8,T);if(!a.has(q.x,q.z)||near(q.x,q.z)<2.2)e.push('start '+q.x+','+q.z+' rim '+near(q.x,q.z).toFixed(1));if(seg(q.x,q.z)<0)e.push('start in wall '+q.x+','+q.z)}
-  if(seg(0,0)<3.6)e.push('middle '+seg(0,0).toFixed(1));for(const[x,z]of p)if(Math.abs(x)>36.01||Math.abs(z)>19.51)e.push('too big '+x+','+z);
-  for(const l of[m.pits,m.belts])for(const q of l||[]){if(q.slice(0,4).some(n=>n%2))e.push('odd edge '+q);if(q[0]>=q[2]||q[1]>=q[3])e.push('backwards '+q)}
-  if(e.length)bad++;console.log(e.length?'FAIL':'ok  ',a.id,Math.round(Math.abs(area)),[...new Set(e)].slice(0,4).join('; '))}
-process.exit(bad?1:0);
+// Every map leaves room for what it claims: one piece, four clear starts a side, every hatch reachable, goals and a face-off spot where it has them. node test/maps_fit.js
+const J=__dirname+'/../public/js/';for(const f of['config','catalog','sim','items','bots','arenas/simple','arenas/weird','modes/hill'])require(J+f+'.js');let bad=0,n=0;
+for(const a of Object.values(TT.arenas)){n++;const e=[],m=a.plain,l=m.loops(),w=TT.createWorld({arena:a.id,mode:'hill',seed:1,items:false,seats:[{},{}]});
+  if(l.length!==1)e.push('in '+l.length+' pieces');for(const o of l)for(const[x,z]of o.out)if(Math.abs(x)>36.05||Math.abs(z)>19.6){e.push('too big '+x.toFixed(1)+','+z.toFixed(1));break}
+  const s=m.starts();for(const k of[0,1]){if(s[k].length<4)e.push('side '+k+' has '+s[k].length+' starts');for(const q of s[k]){if(!a.has(...q)||m.clear(...q)<2.3)e.push('start '+q+' clear '+m.clear(...q).toFixed(1));if(k?q[0]>=0:q[0]<=0)e.push('start on the wrong side '+q)}}
+  const all=[...s[0],...s[1]];all.forEach((p,i)=>all.forEach((q,j)=>{if(i<j&&Math.hypot(p[0]-q[0],p[1]-q[1])<3.8)e.push('starts together '+p+' '+q)}));
+  if(a.rink){const R=a.rink;for(const s of[1,-1]){for(const[x,z]of[[R.GX,-R.GOAL],[R.GX,0],[R.GX,R.GOAL],[R.GX+R.D,0],[R.GX+R.D,2.7],[R.GX+R.D,-2.7]]){const c=m.clear(s*x,s*R.GZ+z);if(c<2)e.push('goal '+s*x+','+(s*R.GZ+z)+' clear '+c.toFixed(1))}const c=m.clear(s*(R.GX-3),s*R.GZ);if(c<3.4)e.push('mouth '+c.toFixed(1))}}
+  if(a.rink){const[x,z]=m.mid||[0,0];if(m.clear(x,z)<3.2)e.push('face-off '+m.clear(x,z).toFixed(1))}
+  const N=TT.nav.of(w),F=TT.nav.flood(w,N,w.tubs[0]);let cut=0;for(const i of N.list)if(N.link[i]&&(!F||F.dist[i]>=1e9))cut++;if(cut)e.push(cut+' hatches cut off');
+  if(e.length){bad++;console.log('FAIL',a.id,[...new Set(e)].slice(0,5).join('; '))}}
+console.log(n+' maps, '+bad+' bad');process.exit(bad?1:0);

@@ -26,7 +26,7 @@
         case 'goal': say(e.own ? 'own_goal' : w.mode.id === 'flag' ? 'capture' : 'goal', 3); break;
         case 'strike': say('strike', 2); break; case 'wreck': say('wrecked', 2); break; case 'boom': say('boom', 3); break;
         case 'puff': if (e.from >= 0 && Math.random() < .5) say('puff', 2); break; case 'rust': say('rusty', 2); break; case 'sawHit': say('saw', 1); break;
-        case 'towed': say('towed', 2); break; case 'sling': if (e.n > 1) say('sling', 1); break; case 'fall': case 'splash': say('fall', 1); break;
+        case 'towed': say('towed', 2); break; case 'sling': if (e.n > 1) say('sling', 1); break; case 'fall': case 'splash': case 'gulp': case 'squash': say('fall', 1); break; case 'shot': case 'freeze': if (w.clock > react) { const k = T.log.length; say('hit', 1); if (T.log.length > k) react = w.clock + 9; } break; case 'snap': say('goal', 3); break;
         case 'hit': if (e.power > (n > 4 ? 17 : 14) && w.clock > react) { const k = T.log.length; say('hit', 1); if (T.log.length > k) react = w.clock + 11; } break;
         case 'sudden': say('sudden', 3); break; case 'roundEnd': say('round', 3); break;
         case 'over': next = null; if (cur) { cur = null; A().shut(); } quiet = 9; say('end', 3); break;

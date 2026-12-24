@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PT=os.environ.get('PORT','8841'); SH=R+'/test/shots/games_'; parts=sys.argv[1:] or ['menu','hud','phone']; bad=[]; errs=[]
 def ck(ok,what): print('ok  ' if ok else 'FAIL',what,flush=True); ok or bad.append(what)
 srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':PT},stdout=subprocess.PIPE,text=True); time.sleep(1.2)
-OVER="""b=>{const q=b||document,out=[];for(const e of q.querySelectorAll('.sign,.step,.pc,.words button,.mstep,.tg,.clock')){if(!e.offsetParent)continue;const r=e.getBoundingClientRect();if(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)out.push('off screen: '+e.textContent.trim().slice(0,30));if(e.scrollWidth>e.clientWidth+2&&!e.matches('.pc'))out.push('text cut: '+e.textContent.trim().slice(0,30))}return out}"""
+OVER="""b=>{const q=b||document,out=[];for(const e of q.querySelectorAll('.sign,.step,.pc,.words button,.mstep,.tg,.clock')){if(!e.offsetParent||e.closest('.arenas'))continue;const r=e.getBoundingClientRect();if(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)out.push('off screen: '+e.textContent.trim().slice(0,30));if(e.scrollWidth>e.clientWidth+2&&!e.matches('.pc'))out.push('text cut: '+e.textContent.trim().slice(0,30))}return out}"""
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio'])
@@ -16,11 +16,11 @@ try:
     if 'menu' in parts:
       for W,H in ((1366,768),(1920,1080)):
         g=host(W,H); K=lambda k,n=1:[(g.keyboard.press(k),time.sleep(.06)) for _ in range(n)]
-        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); n=g.evaluate('Object.keys(TT.modes).length'); ck(n==18,f"{n} modes")
+        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); n=g.evaluate('Object.keys(TT.modes).length'); ck(n==24,f"{n} modes")
         ids=g.evaluate('Object.keys(TT.modes)'); was=st(g)['pick']; K('ArrowLeft',5); K('ArrowUp',12); K('ArrowLeft'); seen=[]
-        for r in range(10):
-          for c in range(2): seen.append(st(g)['focus'][2:]); K('ArrowRight') if c<1 and r<9 else None
-          K('ArrowLeft') if r<9 else None; K('ArrowDown')
+        for r in range(9): # three across, the last one on a row of its own
+          for c in range(3 if r<8 else 1): seen.append(st(g)['focus'][2:]); K('ArrowRight') if c<2 and r<8 else None
+          K('ArrowLeft',2) if r<8 else None; K('ArrowDown')
         ck(st(g)['pick']==was,'moving about picks nothing'); ids=['mix']+ids; seen=[x for x in dict.fromkeys(seen) if x in ids]
         ck(sorted(seen)==sorted(ids),'arrows reach every mode: '+str(len(set(seen)))); 
         ids.remove('mix'); g.mouse.move(5,5); bx=g.locator('[data-f=m-gull]').bounding_box(); g.mouse.move(bx['x']+20,bx['y']+10,steps=4); mb=g.locator('.arenas .sign').nth(3).bounding_box(); g.mouse.move(mb['x']+30,mb['y']+30,steps=6); time.sleep(.5); ck(st(g)['pick']==was,'hovering picks nothing'); g.mouse.click(bx['x']+20,bx['y']+10); time.sleep(.1); ck(st(g)['pick']['mode']=='gull','a click picks'); g.mouse.move(5,5)
@@ -51,7 +51,7 @@ try:
       SHOW="""([mode,arena,teams,cond])=>{const G=TT.game,S=TT.ui.state();localStorage.setItem('tt.pick',JSON.stringify({mode,arena,teams}));return 1}"""
       for mode,arena,teams,cond in (('own','slab',True,'w.clock>20'),('hill','pinball',False,'w.clock>14&&w.m.king>=0'),('flag','eye',False,"w.m.goals[0]+w.m.goals[1]>0"),('wreck','zigzag',True,'w.clock>25'),('scrap','lanes',False,'w.tubs.filter(t=>t.state=="out").length==3'),('fuse','peanut',False,'w.m.bombs.some(b=>b.t<1.6)'),('rust','pinball',False,'w.tubs.filter(t=>t.rust).length==4'),('wire','pits',True,'w.clock>20'),('buoy','zigzag',True,'w.clock>12&&w.m.buoys.filter(p=>Math.hypot(p.vx,p.vz)>14).length>1'),('pins','eye',False,'w.clock>15&&w.m.racks.some(r=>r.pins.some(p=>!p.up&&p.t<.3)&&r.pins.some(p=>p.up))'),('bays','pinball',False,'w.m.left<1.6&&w.m.stage>1'),('puffer','peanut',False,'w.clock>14&&w.m.air>6&&w.m.air<8.5')):
         if only and mode not in only: continue
-        g.evaluate(SHOW,[mode,arena,teams,'']); g.reload(); g.wait_for_function('window.TT&&TT.ui'); time.sleep(.3); [(g.keyboard.press('Enter'),time.sleep(.08)) for _ in range(3)]; time.sleep(.8); g.keyboard.press('Space'); time.sleep(.3)
+        g.evaluate(SHOW,[mode,arena,teams,'']); g.reload(); g.wait_for_function('window.TT&&TT.ui'); time.sleep(.3); [(g.keyboard.press('Enter'),time.sleep(.08)) for _ in range(3)]; time.sleep(.8); g.keyboard.press('Space'); time.sleep(.4); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.1)) for _ in range(8) if st(g)['screen']=='sides']; time.sleep(.9)
         ck(g.evaluate('TT.game.w.mode.id')==mode and st(g)['screen']=='play',mode+' starts')
         ok=g.evaluate("""async cond=>{const G=TT.game,w=G.w,f=new Function('w','return '+cond);w.tubs.forEach(t=>t.bot=t.bot==null?1:t.bot);const go=n=>{for(let i=0;i<n&&!f(w)&&w.phase!=='over';i++)TT.step(w,1/120)};while(!f(w)&&w.phase!=='over'){go(240);await new Promise(r=>requestAnimationFrame(r))}return w.phase!=='over'}""",cond)
         time.sleep(1.1 if mode in ('rust','hill') else .35); g.screenshot(path=f'{SH}hud_{mode}.png'); o=g.evaluate(OVER,None); ck(ok and not o,f'{mode} cards fit '+str(o))

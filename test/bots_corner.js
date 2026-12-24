@@ -11,6 +11,7 @@
 const fs = require('fs'), path = require('path'), J = process.env.JS || path.join(__dirname, '../public/js'), load = f => require(path.join(J, f));
 load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js');
 for (const d of ['arenas', 'modes']) for (const f of fs.readdirSync(path.join(J, d)).sort()) load(d + '/' + f);
+for (const f of require('fs').readdirSync(__dirname + '/old')) require(__dirname + '/old/' + f); // bare floors these scenes are set on
 const [, , only, N = '20', sk] = process.argv, dt = TT.CONFIG.step, EVERY = 12, WIN = Math.round(3 / (dt * EVERY)), END = 56;
 for (const arena of Object.values(TT.arenas)) {
   if (!TT.fits(TT.modes.overboard, arena) || (only && only !== 'all' && only !== arena.id)) continue;

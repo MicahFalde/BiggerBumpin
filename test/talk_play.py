@@ -6,9 +6,13 @@ def ck(c,m): print(('ok   ' if c else 'FAIL ')+m,flush=True); c or bad.append(m)
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio','--autoplay-policy=no-user-gesture-required']); g=b.new_page(viewport={'width':1366,'height':768}); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.on('response',lambda r:r.status>=400 and er.append(r.url))
-    for a in sys.argv[1:] or ['hockey:barge']:
+    for a in sys.argv[1:] or ['hockey:slab']:
       m,ar=a.split(':'); g.goto('http://localhost:'+PT); g.wait_for_function('window.TT&&TT.ui'); g.evaluate("([m,a])=>localStorage.setItem('tt.pick',JSON.stringify({mode:m,arena:a}))",[m,ar]); g.reload(); g.wait_for_function('window.TT&&TT.ui'); time.sleep(.3)
       for k in ('Enter','Enter','Enter','Space'): g.keyboard.press(k); time.sleep(.8)
+      for _ in range(8):
+        if g.evaluate('TT.ui.state().screen')!='sides': break
+        g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"); time.sleep(.15)
+      time.sleep(1); ck(g.evaluate('TT.ui.state().screen')=='play','the match is on')
       g.evaluate("()=>{TT.game.w.tubs.forEach(t=>t.bot=t.bot==null?1:t.bot);window.S={n:0,on:0,pk:0,clip:0};window.I=setInterval(()=>{S.n++;S.on+=TT.talk.busy()?1:0;const q=TT.audio._peak();S.pk=Math.max(S.pk,q);S.clip+=q>=.999?1:0},40)}"); time.sleep(19); r=g.evaluate("()=>{clearInterval(I);return {talk:Math.round(100*S.on/S.n),peak:+S.pk.toFixed(2),clip:S.clip,log:TT.talk.log.map(q=>q[0])}}"); print(m,r); ck(15<r['talk']<92 and len(r['log'])>2,f"{m}: they talk {r['talk']}% of the time"); ck(r['clip']==0,f'{m}: nothing clips')
     g.keyboard.press('Escape'); time.sleep(.3); n=g.evaluate("TT.talk.log.length"); time.sleep(3); ck(not g.evaluate("TT.talk.busy()") and g.evaluate("TT.talk.log.length")==n,'silent while paused')
     g.evaluate("TT.ui.go('settings')"); time.sleep(.3); g.click('[data-act=talk]'); ck(g.locator('[data-act=talk]').inner_text()=='Announcers off' and g.evaluate('TT.talk.off'),'the switch in Settings works'); g.screenshot(path='test/shots/talk_settings.png'); g.click('[data-act=talk]'); ck(not g.evaluate('TT.talk.off'),'and back on'); ck(not er,'no page errors '+str(er[:2]))

@@ -45,7 +45,7 @@
     return { x: bx, z: bz, dash: true };
   }
   TT.mode({
-    id: 'ball', name: 'Beach Ball', teams: true, puck: true, openEdge: false, goal: 'Knock the ball into their goal', time: TIME,
+    id: 'ball', name: 'Beach Ball', teams: true, nets: true, puck: true, openEdge: false, goal: 'Knock the ball into their goal', time: TIME,
     init(w) {
       w.m = { goals: [0, 0], wait: 0, ball: null }; w.m.nets = setGoals(w); K.clock(w, TIME);
       for (const q of w.m.nets) if (q.made) { // generated goals: open the rail across the mouth

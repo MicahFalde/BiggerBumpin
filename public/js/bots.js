@@ -16,8 +16,8 @@
     TT.endMatch(w, r); return true;
   };
   K.wallDist = (w, x, z) => {
-    let best = 1e9;
-    for (const s of w.walls) { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((x - s.x1) * dx + (z - s.z1) * dz) / L, 0, 1) : 0; best = Math.min(best, Math.hypot(x - s.x1 - dx * u, z - s.z1 - dz * u) - s.r); }
+    let best = 1e9; const l = TT.wallsNear(w, x, z);
+    for (const s of l.length ? l : w.walls) { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((x - s.x1) * dx + (z - s.z1) * dz) / L, 0, 1) : 0; best = Math.min(best, Math.hypot(x - s.x1 - dx * u, z - s.z1 - dz * u) - s.r); }
     return best;
   };
   // Open floor away from foes: the best of 16 headings, wary of walls, corners and the rim.
@@ -53,12 +53,12 @@
     }
     p.x += p.vx * dt; p.z += p.vz * dt;
     // Squeezed right through a wall by a car since the last step: back to the side it came from.
-    const back = () => { if (p.was) for (const s of w.walls) {
+    const back = () => { if (p.was) for (const s of TT.wallsNear(w, p.x, p.z)) {
       if (s.vx != null || p.y > (s.hop || o.rail || 1.4) || (o.through && o.through.includes(s.kind))) continue; const ex = s.x2 - s.x1, ez = s.z2 - s.z1, mx = p.x - p.was[0], mz = p.z - p.was[1], den = mx * ez - mz * ex; if (Math.abs(den) < 1e-9) continue;
       const q = ((s.x1 - p.was[0]) * ez - (s.z1 - p.was[1]) * ex) / den, u = ((s.x1 - p.was[0]) * mz - (s.z1 - p.was[1]) * mx) / den;
       if (q > 0 && q <= 1 && u >= 0 && u <= 1) { p.x = p.was[0]; p.z = p.was[1]; const L = Math.hypot(ex, ez), nx = -ez / L, nz = ex / L, v = p.vx * nx + p.vz * nz; if (v * (mx * nx + mz * nz) > 0) { p.vx -= 1.4 * v * nx; p.vz -= 1.4 * v * nz; } break; }
     } }; back();
-    for (const s of w.walls) {
+    for (const s of TT.wallsNear(w, p.x, p.z)) {
       if (p.y > (s.hop || o.rail || 1.4) || (o.through && o.through.includes(s.kind))) continue;
       const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L = dx * dx + dz * dz, u = L ? TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / L, 0, 1) : 0;
       let nx = p.x - (s.x1 + dx * u), nz = p.z - (s.z1 + dz * u), d = Math.hypot(nx, nz); const need = p.r + s.r; if (d >= need) continue;
@@ -90,6 +90,9 @@
     if (t.state !== 'drive' || t.safe > 0 || w.phase !== 'play' || !(n >= .5)) return false; t.hp -= n; w.emit('hurt', { id: t.id, n, x: t.x, z: t.z }); if (t.hp > 0) return false;
     t.hp = 0; t.item = null; t.fx = {}; t.outs++; return true;
   };
+  // Last car standing with lives: call lose() when something finishes a car off, last() every step. It is true once only one is left, and ends the match.
+  K.lose = (w, t) => { t.outs++; t.item = null; t.fx = {}; t.boosting = false; if (--t.lives > 0) { t.state = 'wait'; t.wait = TT.PHYS.respawn; return true; } t.state = 'out'; w.m.gone.push(t.id); t.score = w.m.gone.length - 1; return false; };
+  K.last = w => { const up = w.tubs.filter(t => t.state !== 'out'); if (up.length > 1) return false; for (const t of up) t.score = w.tubs.length - 1; TT.endMatch(w, TT.rank(w, t => (t.state === 'out' ? w.m.gone.indexOf(t.id) : 99))); return true; };
   // Goals for Beach Ball: the arena's, or two generated ones across the x axis.
   K.goals = w => {
     if (w.arena.goals) return w.arena.goals(w);
@@ -143,13 +146,13 @@
     N.walls = w.walls.filter(s => s.vx == null && Math.abs(s.x1) < 900);
     for (const c of w.cells.values()) { const i = (c.i + R) * S + c.k + R; N.cells[i] = c; N.list.push(i); }
     const inWall = new Uint8Array(n);
-    for (const i of N.list) { const c = N.cells[i]; let m = 9; for (const s of N.walls) m = Math.min(m, ptSeg(c.x, c.z, s.x1, s.z1, s.x2, s.z2) - s.r); inWall[i] = m < .3 ? 1 : 0; N.tight[i] = m < CAR + .2 ? 5 : 0; }
+    for (const i of N.list) { const c = N.cells[i]; let m = 9; for (const s of TT.wallsNear(w, c.x, c.z)) if (s.vx == null) m = Math.min(m, ptSeg(c.x, c.z, s.x1, s.z1, s.x2, s.z2) - s.r); inWall[i] = m < .3 ? 1 : 0; N.tight[i] = m < CAR + .2 ? 5 : 0; }
     for (const i of N.list) {
       if (inWall[i]) continue; const c = N.cells[i];
       for (let d = 0; d < 8; d++) {
         const j = i + N.step[d], o = N.cells[j]; if (!o || inWall[j]) continue;
         if (d > 3 && !(N.cells[i + DI[d] * S] && N.cells[i + DK[d]])) continue;
-        let ok = true; for (const s of N.walls) if (segDist(c.x, c.z, o.x, o.z, s) < s.r + (d > 3 ? .8 : .3)) { ok = false; break; }
+        let ok = true; for (const s of TT.wallsNear(w, c.x, c.z)) if (s.vx == null && segDist(c.x, c.z, o.x, o.z, s) < s.r + (d > 3 ? .8 : .3)) { ok = false; break; }
         if (ok) N.link[i] |= 1 << d;
       }
     }
@@ -191,7 +194,8 @@
   function clear(N, ax, az, bx, bz) {
     const L = Math.hypot(bx - ax, bz - az); if (L < .01) return true; const ux = (bx - ax) / L, uz = (bz - az) / L;
     for (const s of N.still.length ? N.walls.concat(N.still) : N.walls) {
-      const d = segDist(ax, az, bx, bz, s); if (d >= s.r + CAR) continue;
+      const far = s.r + CAR; if (Math.max(s.x1, s.x2) < Math.min(ax, bx) - far || Math.min(s.x1, s.x2) > Math.max(ax, bx) + far || Math.max(s.z1, s.z2) < Math.min(az, bz) - far || Math.min(s.z1, s.z2) > Math.max(az, bz) + far) continue;
+      const d = segDist(ax, az, bx, bz, s); if (d >= far) continue;
       if (d <= s.r || d < Math.min(ptSeg(ax, az, s.x1, s.z1, s.x2, s.z2), ptSeg(bx, bz, s.x1, s.z1, s.x2, s.z2), s.r + CAR) - .05) return false;
     }
     for (let q = 1; q < L; q += .8) {
@@ -269,7 +273,7 @@
     if (!goal) goal = TT.botChase(w, t) || wander(w, t);
     goal = pickup(w, t, S, goal);
     // Something in the way: steer for the next corner of the route instead. On ice there is nothing to go round, and the rink's goals lie behind its boards.
-    if ((w.floorAt(t.x, t.z) || TT.FLAT).trac == null) { const to = goal.foe || goal, via = detour(w, t, to.x, to.z); if (via) goal = { x: via.x, z: via.z, avoid: goal.avoid, via: true }; }
+    const under = w.floorAt(t.x, t.z) || TT.FLAT; if (under.trac == null || under.mud || under.ice) { const to = goal.foe || goal, via = detour(w, t, to.x, to.z); if (via) goal = { x: via.x, z: via.z, avoid: goal.avoid, via: true }; }
     const dx = goal.x - t.x, dz = goal.z - t.z, dist = Math.hypot(dx, dz) || 1e-6;
     const fl = w.floorAt(t.x, t.z) || TT.FLAT, trac = fl.trac == null ? 1 : fl.trac;
     // Steer to cancel sideways drift (moving floors, slopes, wind) as well as head for the goal.

@@ -1,5 +1,5 @@
 // How a car turns: nose first, tail whipping round behind it, without extra slide. node test/turn.js
-const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/barge', 'arenas/carousel', 'arenas/market', 'modes/hockey', 'modes/overboard', 'modes/pearls']) require(J + f + '.js');
+const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', '../../test/old/barge', '../../test/old/carousel', '../../test/old/market', 'modes/hockey', 'modes/overboard', 'modes/pearls']) require(J + f + '.js');
 if (process.env.PHYS) Object.assign(TT.PHYS, JSON.parse(process.env.PHYS)); // try other settings: PHYS='{"whip":60}'
 const dt = TT.CONFIG.step, out = {}; let bad = 0; const ck = (ok, m) => { console.log(ok ? 'ok  ' : 'FAIL', m); if (!ok) bad++; };
 const world = ice => { const w = TT.createWorld({ arena: ice ? 'barge' : 'market', mode: ice ? 'hockey' : 'pearls', items: false, seed: 5, seats: [{}, {}] }); while (w.phase !== 'play') TT.step(w, dt); return w; };

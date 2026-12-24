@@ -31,7 +31,7 @@
     });
   }
   TT.arena({
-    id: 'boatyard', old: true, name: 'Boatyard', size: 12, radius: Math.hypot(LX, WZ), half: { x: LX, z: LZ, wx: WX, wz: WZ }, boom: BOOM,
+    id: 'boatyard', name: 'Boatyard', size: 12, radius: Math.hypot(LX, WZ), half: { x: LX, z: LZ, wx: WX, wz: WZ }, boom: BOOM,
     has: (x, z) => (Math.abs(x) < LX && Math.abs(z) < WZ) || (Math.abs(x) < WX && Math.abs(z) < LZ),
     walls(open) { const out = [{ x1: 0, z1: 0, x2: 0, z2: 0, r: .7, bounce: .9, kind: 'mast' }]; return open ? out : out.concat(rim()); },
     goals: () => [{ x: -(LX - E), z: 0, w: MOUTH * 2, axis: 'x' }, { x: LX - E, z: 0, w: MOUTH * 2, axis: 'x' }],

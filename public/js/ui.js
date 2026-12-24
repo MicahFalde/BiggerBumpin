@@ -224,22 +224,26 @@
   const inMatch = () => M && M.kind !== 'bg' && !M.done;
   const modeList = () => Object.values(TT.modes);
   const fits = (m, a) => TT.fits ? TT.fits(m, a) : (!m.arenas || m.arenas.includes(a.id));
-  const arenasFor = m => Object.values(TT.arenas).filter(a => !m || fits(m, a));
+  const maps = () => { const l = Object.values(TT.arenas); return [...l.filter(a => a.odd), ...l.filter(a => !a.odd)]; }; // the odd shapes come first
+  const arenasFor = m => maps().filter(a => !m || fits(m, a));
   const TEAM = () => (TT.TEAM || [0xe4572e, 0x2a7de1]).map(hex), TEAMN = ['Coral', 'Blue'];
   const pick = store.get('tt.pick', {});
   // A mode with a home map is offered there; leaving it goes back to the map picked by hand.
   function pickMode(id) { pick.mix = id === 'mix'; if (pick.mix) return store.set('tt.pick', pick); const m = TT.modes[id], fits = a => a && arenasFor(m).some(x => x.id === a); if (!pick.mine && !TT.modes[pick.mode].home) pick.mine = pick.arena; pick.mode = id; if (fits(m.home)) pick.arena = m.home; else if (fits(pick.mine)) pick.arena = pick.mine; fixPick(); store.set('tt.pick', pick); }
-  function pickArena(id) { pick.arena = id; if (!TT.modes[pick.mode].home) pick.mine = id; store.set('tt.pick', pick); }
+  function pickArena(id) { pick.any = id === 'any'; if (pick.any) return store.set('tt.pick', pick); pick.arena = id; if (!TT.modes[pick.mode].home) pick.mine = id; store.set('tt.pick', pick); }
   function fixPick() {
     if (!TT.modes[pick.mode]) pick.mode = (TT.modes.overboard ? 'overboard' : Object.keys(TT.modes)[0]);
     const ok = arenasFor(TT.modes[pick.mode]); if (!ok.some(a => a.id === pick.arena)) pick.arena = ok[0] && ok[0].id;
   }
   fixPick();
-  // Mix: every game of the party is a different one, on a different map from the last.
+  // Any map: one that has not been on for a while. The last dozen are remembered.
+  const lately = []; function anyArena(m) { const ok = arenasFor(m), fresh = ok.filter(a => !lately.includes(a.id)), l = fresh.length ? fresh : ok, a = l[Math.random() * l.length | 0].id; return a; }
+  const played = id => { lately.push(id); if (lately.length > 12) lately.shift(); }, mapPicked = () => (pick.any ? 'any' : pick.arena);
+  // Mix: every game of the party is a different one, each on a map that has not been on lately.
   function mixNext() {
     let left = modeList().filter(m => !P.seen.includes(m.id)); if (!left.length) { P.seen = P.seen.slice(-1); left = modeList().filter(m => !P.seen.includes(m.id)); }
-    const any = l => l[Math.random() * l.length | 0], m = any(left), was = M && M.kind === 'party' ? M.opts.arena : '', ok = arenasFor(m), fresh = ok.filter(a => a.id !== was); P.seen.push(m.id);
-    return { mode: m.id, arena: m.home && ok.some(a => a.id === m.home) ? m.home : any(fresh.length ? fresh : ok).id, teams: !!m.either && Math.random() < .5 };
+    const any = l => l[Math.random() * l.length | 0], m = any(left); P.seen.push(m.id);
+    return { mode: m.id, arena: m.home && arenasFor(m).some(a => a.id === m.home) ? m.home : anyArena(m), teams: !!m.either && Math.random() < .5 };
   }
   const bgPick = () => pick.mix ? startBg() : startBg(pick.mode, pick.arena);
   // Timed games: half a minute to ten, remembered for each game. Left alone, a game keeps its own time and its own finish line.
@@ -290,6 +294,16 @@
     else if (e.t === 'towed') { koFeed(-1, e.id, 'towed'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
     else if (e.t === 'puff') { feed(e.id, 'puffs up'); rum(e.id, .7); }
     else if (e.t === 'bowl') rum(e.to, .5);
+    else if (e.t === 'cut') { rum(e.by, .3); rum(e.id, .4); if (e.n > 2) koFeed(e.by, e.id, `lost ${e.n} ducklings`, true); }
+    else if (e.t === 'freeze') { koFeed(e.by, e.id, 'frozen'); fx(e.id, { k: 'fall' }); rum(e.id, .8); rum(e.by, .3); }
+    else if (e.t === 'thaw') rum(e.id, .3);
+    else if (e.t === 'snap') banner('All frozen', TEAM()[e.team], 1.6);
+    else if (e.t === 'gulp') { koFeed(e.by, e.id, 'down the drain'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
+    else if (e.t === 'holed') { feed(e.id, e.n > 1 ? 'long putt' : 'in the cup'); rum(e.id, .5); }
+    else if (e.t === 'load') rum(e.id, .2);
+    else if (e.t === 'fire') rum(e.id, .35);
+    else if (e.t === 'shot') { koFeed(e.by, e.id, 'hit', true); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
+    else if (e.t === 'squash') { koFeed(-1, e.id, 'flattened'); fx(e.id, { k: 'fall' }); rum(e.id, 1); }
     else if (e.t === 'grab') { feed(e.id, 'has the flag'); rum(e.id, .3); }
     else if (e.t === 'crown') rum(e.id, .3);
     else if (e.t === 'spill') { if (e.by != null) rum(e.id, .4); }
@@ -397,6 +411,14 @@
     let el = (k && list.find(e => e.dataset.f === k)) || root().querySelector('[data-first]') || list[0];
     setFocus(el, true);
   }
+  // The map list is longer than its panel. It shows whole rows only, keeps its place when the screen is redrawn, and starts at the chosen map.
+  const hiddenIn = el => { const l = el.closest('.arenas'); if (!l || l.contains(focusEl)) return false; const a = l.getBoundingClientRect(), b = el.getBoundingClientRect(); return b.bottom > a.bottom + 4 || b.top < a.top - 4; };
+  let mapsAt = null;
+  function fitMaps() {
+    const l = ui.querySelector('.arenas'), one = l && l.querySelector('.sign'); if (!one) { mapsAt = null; return; } l.style.height = ''; const gap = parseFloat(getComputedStyle(l).rowGap) || 0, row = one.offsetHeight + gap, rows = Math.max(1, Math.floor((l.clientHeight + gap + 1) / row)); l.style.height = rows * row - gap + 'px';
+    if (mapsAt == null) { const s = l.querySelector('.sel'); l.scrollTop = s ? Math.max(0, s.offsetTop - l.offsetTop - row) : 0; } else l.scrollTop = mapsAt; mapsAt = l.scrollTop; l.onscroll = () => { mapsAt = l.scrollTop; };
+  }
+  addEventListener('resize', () => { if (cur === 'pick') fitMaps(); });
   function move(dir) {
     mouseMoved = false; // someone is steering with keys, a pad or a phone: a mouse lying under the redrawn buttons must not take over
     const list = stops(); if (!list.length) return;
@@ -404,7 +426,7 @@
     const r = focusEl.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     let best = null, bs = 1e9; const pane = dir === 'up' || dir === 'down' ? focusEl.closest('.pane') : null; // up and down stay in their own panel, left and right cross over
     for (const el of list) {
-      if (el === focusEl || pane && !pane.contains(el)) continue; const q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
+      if (el === focusEl || pane && !pane.contains(el) || hiddenIn(el)) continue; const q = el.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
       const along = dir === 'right' ? q.left - r.right + 1 : dir === 'left' ? r.left - q.right + 1 : dir === 'down' ? q.top - r.bottom + 1 : r.top - q.bottom + 1;
       const dAlong = dir === 'right' ? x - cx : dir === 'left' ? cx - x : dir === 'down' ? y - cy : cy - y;
       if (dAlong <= 4 || along < -(dir === 'left' || dir === 'right' ? Math.min(r.width, q.width) : Math.min(r.height, q.height)) / 2) continue;
@@ -513,7 +535,7 @@
   }
   function render() {
     const s = SCR[cur]; ui.className = 'scr-' + cur; focusEl = null;
-    ui.innerHTML = s.html(); mountPv(); restoreFocus(); tellPhones();
+    ui.innerHTML = s.html(); mountPv(); fitMaps(); restoreFocus(); tellPhones();
   }
   function openLayer(l) { layer = l; layerEl.className = 'on ' + (l.cls || ''); layerEl.innerHTML = `<div class="panel">${l.html()}</div>`; restoreFocus(); tellPhones(); }
   function closeLayer() { layer = null; layerEl.className = ''; layerEl.innerHTML = ''; restoreFocus(); tellPhones(); }
@@ -592,25 +614,26 @@
   // Mode and arena
   let previewT = 0;
   function preview() { clearTimeout(previewT); previewT = setTimeout(() => { if (cur === 'pick' && (!M || M.kind === 'bg') && G.w && !pick.mix && (G.w.mode.id !== pick.mode || G.w.arena.id !== pick.arena || !!M.opts.teams !== sides(pick.mode))) startBg(pick.mode, pick.arena); }, 350); }
+  const ANY = { id: 'any', name: 'Any map' };
   SCR.pick = {
     enter() { fixPick(); preview(); },
     back: () => go('join'),
     html() {
-      const mix = pick.mix, m = mix ? { name: 'Mix' } : TT.modes[pick.mode], ar = mix ? Object.values(TT.arenas) : arenasFor(m), on = mix ? 'mix' : pick.mode;
+      const mix = pick.mix, m = mix ? { name: 'Mix' } : TT.modes[pick.mode], ar = mix ? maps() : [ANY, ...arenasFor(m)], on = mix ? 'mix' : pick.mode;
       return `<div class="pickhead"><h2 class="big">${esc(m.name)}${party() && P.i ? ` <span>${P.i + 1}/${P.of}</span>` : ''}</h2></div>
         <section class="board">
           <div class="pane"><h3 class="big">Game</h3><div class="modes">${[{ id: 'mix', name: 'Mix' }, ...modeList()].map(x => btn('m-' + x.id, 'mode', esc(x.name), { cls: x.id === on ? 'sel' : '', attrs: `data-id="${x.id}" ${x.id === on ? 'data-first' : ''}` })).join('')}</div></div>
-          <div class="pane maps"><h3 class="big">Map</h3><div class="arenas">${ar.map(a => btn('a-' + a.id, 'arena', `<img src="maps/${a.id}.webp" alt="" width="400" height="225"><span>${esc(a.name)}</span>`, { cls: !mix && a.id === pick.arena ? 'sel' : '', attrs: `data-id="${a.id}"${mix ? ' disabled' : ''}` })).join('')}</div></div>
+          <div class="pane maps"><h3 class="big">Map</h3><div class="arenas">${ar.map(a => btn('a-' + a.id, 'arena', `<img src="maps/${a.id}.webp" alt="" width="400" height="225"><span>${esc(a.name)}</span>`, { cls: !mix && a.id === mapPicked() ? 'sel' : '', attrs: `data-id="${a.id}"${mix ? ' disabled' : ''}` })).join('')}</div></div>
           <div class="pane opts end">${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('back', 'back', 'Back')}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-primary' })}</div>
         </section>`;
     }
   };
   ACT.mode = el => { if ((pick.mix ? 'mix' : pick.mode) === el.dataset.id) return; pickMode(el.dataset.id); render(); preview(); };
-  ACT.arena = el => { if (pick.arena === el.dataset.id) return; pickArena(el.dataset.id); render(); preview(); };
+  ACT.arena = el => { if (mapPicked() === el.dataset.id) return; pickArena(el.dataset.id); render(); preview(); };
   LR.sides = () => { pick.teams = !pick.teams; store.set('tt.pick', pick); render(); if (cur === 'pick') preview(); };
   LR.time = (el, d) => { const id = pick.mode, t = Math.max(30, Math.min(600, timeOf(id) + d * 30)); pick.times = Object.assign({}, pick.times); if (t === TT.modes[id].time) delete pick.times[id]; else pick.times[id] = t; store.set('tt.pick', pick); render(); };
   LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
-  ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.arena, teams: sides(pick.mode) }; launch(g); };
+  ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.any ? anyArena(TT.modes[pick.mode]) : pick.arena, teams: sides(pick.mode) }; played(g.arena); launch(g); };
 
   // Team games first ask who is on which side: everybody slides their own bar left or right, then readies up. Bots even it out.
   let T = null; const SIDE = 4; // T: the game about to start; at most four cars a side
@@ -688,7 +711,7 @@
   ACT.quit = () => { closeLayer(); G.paused = false; const k = M && M.kind; if (k === 'party' && party() && P.i) return ACT.finish(); M = null; P = null; keep(); startBg(); go(k === 'season' ? 'season' : 'title'); };
 
   // Results
-  const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? 's' : ''}`; };
+  const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : w.mode.id === 'anvils' ? ['', ' squash'] : w.mode.id === 'plug' ? ['', ' plunge'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? (b === ' squash' ? 'es' : 's') : ''}`; };
   SCR.results = {
     enter() { au('music', 'results'); settle(); },
     back() { ACT.change(); },
@@ -811,7 +834,7 @@
     if (!inSetup()) return Object.assign(base, { at: 'away' });
     if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
-    return Object.assign(base, { at: 'setup', mode: pick.mix ? 'mix' : pick.mode, arena: pick.arena, modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names(arenasFor(TT.modes[pick.mode])), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
+    return Object.assign(base, { at: 'setup', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
   }
   function tellPhones() {
     paintCap(); clearTimeout(tellT); tellT = setTimeout(() => {
@@ -833,7 +856,7 @@
       if (a === 'sides') { if (!pick.mix && TT.modes[pick.mode].either) { LR.sides(); au('sfx', 'move'); if (cur !== 'pick') go('pick'); } return; }
       if (a === 'time') { if (!pick.mix && TT.modes[pick.mode].time) { LR.time(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'total' || a === 'skill' || a === 'games') return LR[a](null, v === '-1' ? -1 : 1);
-      if (a === 'mode' && (v === 'mix' || modeList().some(x => x.id === v))) pickMode(v); else if (a === 'arena' && !pick.mix && arenasFor(TT.modes[pick.mode]).some(x => x.id === v)) pickArena(v); else return;
+      if (a === 'mode' && (v === 'mix' || modeList().some(x => x.id === v))) pickMode(v); else if (a === 'arena' && !pick.mix && (v === 'any' || arenasFor(TT.modes[pick.mode]).some(x => x.id === v))) pickArena(v); else return;
       au('sfx', 'move'); if (cur === 'pick') { render(); preview(); } else go('pick');
       return;
     }

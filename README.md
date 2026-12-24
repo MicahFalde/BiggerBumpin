@@ -18,7 +18,7 @@ On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scannin
 | | Join | Drive | Boost | Item |
 |---|---|---|---|---|
 | Phone | Scan the code, tap Join | Left thumb | Boost | Item |
-| Xbox controller | Any button | Left stick | A or right trigger | B or X |
+| Xbox controller | Any button | Left stick | A, either bumper or the right trigger | B or X |
 
 On the keyboard, Left Shift joins with W A S D, and Enter joins with the arrow keys.
 
@@ -26,7 +26,7 @@ Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is R
 
 ## What works
 
-Eighteen games on 27 maps:
+Twenty-four games on 65 maps:
 
 | Game | Aim |
 |---|---|
@@ -48,10 +48,17 @@ Eighteen games on 27 maps:
 | Ninepins | Smash the racks; a clean sweep is a strike |
 | No Vacancy | Too few parking bays: be in one at the buzzer or get towed |
 | Puffer | One car swells up and scores; knock the air out of it and take over |
+| Ducklings | Grow the longest line of ducklings; drive through a rival's line to scatter it |
+| Cold Snap | Hit rivals to freeze them, nudge friends to thaw them; freeze the whole side for a bonus |
+| Plughole | A drain opens and pulls everyone in; three lives |
+| Putters | Everyone has a golf ball and there is one cup |
+| Cannonball | Pick up a ball, point the car, fire |
+| Anvils | They fall where the shadows are; three lives |
 
 - Own the Puck, King of the Hill, Wreckers, Scrap, Live Wire, Wrecking Buoy and Ninepins can be played solo or in teams
 - Timed games run from half a minute to ten minutes, and never end in a draw: the next point wins
-- Mix: every game of the party is a different one
+- 65 maps: paperclip, pretzel, duck, skull, waffle, clover, cogs, a record that turns, a frozen pond and more, with ice, mud, springs, tunnels, turning floors and sliding walls
+- Mix: every game of the party is a different one. Any map: every match is on a different map
 - Pickups, including a magnet that pulls the puck and a shield that knocks it away
 - Long, box-shaped cars that steer from the front: the nose leads, and the tail whips round to hit things
 - Parties of 1 to 10 games that end on a leaderboard, run from the TV or from a phone

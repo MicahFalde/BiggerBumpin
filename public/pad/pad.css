@@ -220,6 +220,7 @@ body.ask #code { display: block; }
 .mhead { margin: 0; font: normal 36px/1 Striper, Pilcrow, sans-serif; text-align: left; }
 #menu.list .words { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 #menu.list .words button { min-height: 40px; font-size: 20px; line-height: 1; padding: 4px 8px; }
+#menu.list .words.modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } #menu.list .words.modes button { font-size: 16.5px; min-height: 44px; padding: 4px 5px; }
 .mapgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .mapgrid button { background: var(--sea); color: var(--rail); border-radius: 12px; overflow: hidden; display: block; font-size: 16px; }
 .mapgrid { align-items: start; } .mapgrid span { display: block; padding: 9px 2px 11px; line-height: 1; }
@@ -228,9 +229,10 @@ body.ask #code { display: block; }
   .picks { grid-template-columns: 1fr 1fr; } .pgame { align-content: center; }
   .pmap img { aspect-ratio: auto; height: clamp(84px, 32vh, 150px); }
   #menu.list .words { grid-template-columns: repeat(4, minmax(0, 1fr)); } #menu.list .words button { min-height: 38px; font-size: 17px; }
+  #menu.list .words.modes { grid-template-columns: repeat(5, minmax(0, 1fr)); } #menu.list .words.modes button { min-height: 36px; font-size: 16px; }
   .mapgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .mapgrid button { font-size: 15px; }
 }
-@media (orientation: landscape) and (max-width: 740px) { .pgame b { font-size: 30px; } .pmap b { font-size: 19px; padding: 9px 12px 12px 6px; } .pmap span { padding: 9px 0 12px 12px; font-size: 16px; } #menu.list .words button { font-size: 15px; } }
+@media (orientation: landscape) and (max-width: 740px) { .pgame b { font-size: 30px; } .pmap b { font-size: 19px; padding: 9px 12px 12px 6px; } .pmap span { padding: 9px 0 12px 12px; font-size: 16px; } #menu.list .words button { font-size: 15px; } #menu.list .words.modes button { font-size: 14px; } }
 
 /* boost button as a gauge */
 #boost { background: #8c3018; overflow: hidden; }

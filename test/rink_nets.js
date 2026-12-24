@@ -1,5 +1,5 @@
 // The rink: how much a car slides, that cars fit in the goals and round behind them, that a car and puck can be shoved in, and that only shots through the mouth count.
-const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/carousel', 'arenas/barge', 'modes/overboard', 'modes/hockey', 'modes/ball']) require(J + f + '.js');
+const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', '../../test/old/carousel', '../../test/old/barge', 'modes/overboard', 'modes/hockey', 'modes/ball']) require(J + f + '.js');
 const dt = TT.CONFIG.step, R = TT.arenas.barge.rink; let bad = 0; const ck = (ok, m) => { console.log(ok ? 'ok  ' : 'FAIL', m); if (!ok) bad++; };
 const world = (mode, seats) => { const w = TT.createWorld({ arena: 'barge', mode, items: false, seed: 5, seats }); while (w.phase !== 'play') TT.step(w, dt); return w; };
 const park = (w, keep) => { w.tubs.forEach((t, i) => { if (!keep.includes(i)) Object.assign(t, { x: 0, z: i % 2 ? 12 : -12, vx: 0, vz: 0 }); }); if (w.m.puck) Object.assign(w.m.puck, { x: 0, z: 9, vx: 0, vz: 0 }); };

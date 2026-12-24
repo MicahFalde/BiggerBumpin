@@ -144,17 +144,17 @@ kbd.pad.y { background: #f2b632; color: var(--ink); }
 /* mode and arena */
 .pickhead { position: fixed; left: 2rem; top: 1.6rem; background: var(--paper); border-radius: .9rem; padding: .7rem 1.6rem 1rem; box-shadow: var(--edge); max-width: 46vw; }
 .pickhead .big { font-size: 4.2rem; line-height: 1; }
-.board { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) minmax(0, 17rem); gap: 1rem; width: min(95vw, 112rem); }
+.board { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); display: grid; grid-template-columns: minmax(0, 30rem) minmax(0, 1fr) minmax(0, 17rem); gap: 1rem; width: min(95vw, 112rem); }
 .board .pane { background: var(--paper); border-radius: 1rem; padding: .7rem 1rem 1rem; box-shadow: var(--edge); }
-.board .pane.maps { background: var(--sea); color: var(--paper); }
+.board .pane.maps { background: var(--sea); color: var(--paper); display: flex; flex-direction: column; min-height: 0; padding-right: .5rem; }
 .board .pane .big { font-size: 1.9rem; line-height: 1; margin: 0 0 .55rem .1rem; }
-.board .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .42rem; }
-.board .arenas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
+.board .modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .42rem; }
+.board .arenas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: .5rem; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; padding-right: .5rem; scrollbar-width: thin; scrollbar-color: var(--paper) transparent; }
 .board .modes .sign { font-size: 1.12rem; padding: .48rem .2rem .56rem; background: rgba(23, 58, 64, .08); box-shadow: none; }
 .board .modes .sign.sel { background: var(--ink); }
 .board .sign.sel.f { background: var(--ink); color: var(--paper); }
 .board .modes .sign.f:not(.sel) { background: var(--sun); }
-.board .arenas .sign { display: grid; padding: 0; overflow: hidden; font-size: 1.06rem; border-radius: .5rem; box-shadow: none; }
+.board .arenas .sign { scroll-snap-align: start; align-self: start; display: grid; padding: 0; overflow: hidden; font-size: 1.06rem; border-radius: .5rem; box-shadow: none; }
 .board .arenas img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
 .board .arenas span { padding: .3rem 0 .42rem; white-space: nowrap; }
 .board .arenas .sign.sel { background: var(--ink); }

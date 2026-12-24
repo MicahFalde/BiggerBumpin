@@ -1,5 +1,6 @@
 // Rules of Wrecking Buoy, Ninepins, No Vacancy and Puffer: node test/party.test.js
 const fs = require('fs'), P = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'saws', ...['arenas', 'modes'].flatMap(d => fs.readdirSync(P + d).map(f => d + '/' + f.slice(0, -3)))]) require(P + f + '.js');
+for (const f of require('fs').readdirSync(__dirname + '/old')) require(__dirname + '/old/' + f); // bare floors these scenes are set on
 let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; }, near = (a, b, e) => Math.abs(a - b) < (e || .15), dt = 1 / 120;
 function world(mode, n, o) { const w = TT.createWorld(Object.assign({ mode, arena: 'market', seed: 5, items: false, seats: Array.from({ length: n }, () => ({ bot: null })) }, o)); w.phase = 'play'; w.phaseT = 0; w.walls = []; w.arena = Object.assign({}, w.arena, { step: null, lanes: [] }); w.tubs.forEach((t, i) => put(t, -14 + i * 4, 10)); w.events.length = 0; return w; }
 function put(t, x, z, vx, vz, a) { Object.assign(t, { x, z, vx: vx || 0, vz: vz || 0, y: 0, safe: 0, stun: 0, state: 'drive', spin: 0 }); if (a != null) t.a = a; t.input = { x: 0, z: 0 }; }

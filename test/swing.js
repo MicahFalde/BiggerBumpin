@@ -1,5 +1,5 @@
 // The long car: a parked car that swings its nose hits a rival and slaps the puck; shapes never end up inside each other or a wall.
-const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/barge', 'arenas/carousel', 'modes/hockey', 'modes/overboard']) require(J + f + '.js');
+const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', '../../test/old/barge', '../../test/old/carousel', 'modes/hockey', 'modes/overboard']) require(J + f + '.js');
 const dt = TT.CONFIG.step; let bad = 0; const ck = (ok, m) => { console.log(ok ? 'ok  ' : 'FAIL', m); if (!ok) bad++; };
 const world = () => { const w = TT.createWorld({ arena: 'barge', mode: 'hockey', items: false, seed: 5, seats: [{}, {}] }); while (w.phase !== 'play') TT.step(w, dt); w.events.length = 0; return w; };
 { const w = world(), [a, b] = w.tubs, p = w.m.puck; Object.assign(a, { x: 0, z: 5, a: 0, vx: 0, vz: 0 }); b.x = -9; b.z = -8; Object.assign(p, { x: 1.2, z: 6.85, vx: 0, vz: 0 }); a.input = { x: 0, z: .2 }; let top = 0; for (let s = 0; s < .5; s += dt) { TT.step(w, dt); top = Math.max(top, Math.hypot(p.vx, p.vz)); } ck(top > 8, 'swinging the nose slaps the puck at ' + top.toFixed(1)); }
