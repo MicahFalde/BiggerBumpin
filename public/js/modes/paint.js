@@ -19,7 +19,7 @@
     }
   }
   TT.mode({
-    id: 'paint', name: 'Fresh Paint', teams: false, openEdge: false, goal: 'Hold squares. Close a loop to fill it', time: TIME,
+    id: 'paint', name: 'Fresh Paint', teams: false, openEdge: false, goal: 'Hold squares. Close a loop to fill it', what: 'Every square you hold pays each second', time: TIME,
     init(w) { w.m = { dry: {}, n: {}, tick: {}, pts: w.tubs.map(() => 0) }; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m;

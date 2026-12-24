@@ -11,7 +11,7 @@
     if (p.lost) { p.dead = true; w.emit('spill', { id: -1, by: -1, n: p.v, x: p.x, z: p.z, sea: true }); }
   }
   TT.mode({
-    id: 'pearls', name: 'Pearl Rush', teams: false, openEdge: false, goal: 'Carry the most pearls', time: TIME,
+    id: 'pearls', name: 'Pearl Rush', teams: false, openEdge: false, goal: 'Carry the most pearls', what: 'Grab pearls. Get hit and you drop them', time: TIME,
     init(w) { w.m = { next: 1.2, wave: 2.5, big: 20 }; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m, on = w.props.filter(p => p.kind === 'pearl');

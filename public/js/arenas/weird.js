@@ -23,7 +23,7 @@
   // ---------- odds and ends ----------
   map({ id: 'eight', name: 'Figure Eight', mat: 'tile', floor: 0x86c6c0, wall: 0x1f5f73, area: less(melt(4, disc(16.5, 0, 19.4), disc(-16.5, 0, 19.4)), oval(14.6, 0, 6, 6), oval(-14.6, 0, 6, 6)), goal: [27, 0] });
   map({ id: 'heart', name: 'Heart', mat: 'rubber', floor: 0xe4607a, wall: 0x8c1f3f, goal: false, area: melt(3, flip(melt(2, disc(12.8, -7, 12.4), poly([[0, 18.6], [-1, -9], [24.4, -3]]))), poly([[0, 18.6], [-23.4, 0], [0, -8], [23.4, 0]])) });
-  map({ id: 'bone', name: 'Dog Bone', mat: 'concrete', floor: 0xe8dfc6, wall: 0x8a7350, area: melt(7, rect(0, 0, 26, 9.6), ...four([[25.4, 8.8, 10.5]]).map(q => disc(...q))) });
+  map({ id: 'bone', name: 'Dog Bone', mat: 'concrete', floor: 0xe8dfc6, wall: 0x8a7350, goal: [24, 0], area: melt(7, rect(0, 0, 26, 9.6), ...four([[25.4, 8.8, 10.5]]).map(q => disc(...q))) });
   map({ id: 'key', name: 'Old Key', mat: 'metal', floor: 0xd6a83a, wall: 0x6a4a14, goal: false, area: less(any(oval(-19, 0, 17, 19), rect(14, 0, 21.8, 5.2, 1), rect(29.6, 9.4, 5.6, 9.6, 1), rect(15.6, 8, 4.4, 8, 1)), oval(-19, 0, 6.4, 7.6)) });
   map({ id: 'moustache', name: 'Moustache', mat: 'wood', floor: 0xa8703f, wall: 0x3a2417, goal: false, area: melt(3, flip(any(...curve(u => [3.6 + 28 * u, 1 + 11 * Math.sin(u * PI * .82) - 17 * u * u * u, 9.4 - 5.7 * u * u], 30).map(q => disc(...q)))), disc(0, 1, 7)) });
   map({ id: 'jigsaw', name: 'Jigsaw', mat: 'wood', floor: 0x74a9c9, wall: 0x234e6b, goal: false, area: less(any(rect(-4, 2, 26, 14, 1), disc(28.4, 2, 7), rect(21, 2, 4, 4, 0), disc(-4, -14, 5.4), rect(-4, -11, 3.6, 3, 0)), disc(-25.4, 2, 6), rect(-31, 2, 4, 3.4, 0), disc(-4, 12.6, 4.4), rect(-4, 16, 2.8, 3, 0)) });

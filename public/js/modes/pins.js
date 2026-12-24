@@ -15,7 +15,7 @@
     if (r.first < 0) r.first = w.t; r.by[by] = (r.by[by] || 0) + 1; if (r.by[by] === 9 && w.t - r.first < FAST) { t.score += BONUS; if (m.goals) m.goals[t.team] += BONUS; w.emit('strike', { id: by, x: r.x, z: r.z }); }
   }
   TT.mode({
-    id: 'pins', name: 'Ninepins', either: true, openEdge: false, goal: 'Knock down the most pins', time: TIME,
+    id: 'pins', name: 'Ninepins', either: true, openEdge: false, goal: 'Knock down the most pins', what: 'Smash the racks for strikes', time: TIME,
     init(w) { const n = TT.clamp(Math.ceil(w.tubs.length / 2), 2, 4); w.m = { racks: Array.from({ length: n }, () => ({ x: 99, z: 99, pins: [], t: 0 })) }; if (w.mode.teams) w.m.goals = [0, 0]; for (const r of w.m.racks) rack(w, r); K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; for (const r of m.racks) {

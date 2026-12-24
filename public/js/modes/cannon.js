@@ -24,7 +24,7 @@
   // The rival most nearly in front of a car with nothing in the way: [car, how far off the nose].
   function mark(w, t, reach) { let best = null, bd = 9; const N = TT.nav.of(w); for (const o of w.tubs) { if (!live(o) || o.team === t.team || o.safe > 0) continue; const d = Math.hypot(o.x - t.x, o.z - t.z); if (d > reach) continue; const k = d / SPEED, off = Math.abs(TT.angDiff(t.a, Math.atan2(o.z + o.vz * k - t.z, o.x + o.vx * k - t.x))); if (off < bd && TT.nav.clear(N, t.x, t.z, o.x, o.z)) { bd = off; best = o; } } return best && [best, bd]; }
   TT.mode({
-    id: 'cannon', name: 'Cannonball', either: true, openEdge: false, goal: 'Load a ball, boost to fire', time: TIME,
+    id: 'cannon', name: 'Cannonball', either: true, openEdge: false, goal: 'Load a ball, boost to fire', what: 'Pick up a ball, point the car, fire', time: TIME,
     init(w) { const n = Math.max(3, Math.ceil(w.tubs.length * .8)); w.m = { load: w.tubs.map(() => false), held: w.tubs.map(() => true), aim: w.tubs.map(() => 0), owe: [] }; if (w.mode.teams) w.m.goals = [0, 0]; for (let i = 0; i < n; i++) w.m.owe.push(.1); K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; m.owe = m.owe.map(s => s - dt); while (m.owe.some(s => s <= 0)) { m.owe.splice(m.owe.findIndex(s => s <= 0), 1); const on = w.props.filter(p => p.kind === 'shot'), c = K.spot(w, c => on.every(p => Math.hypot(p.x - c.x, p.z - c.z) > 6) && w.tubs.every(t => Math.hypot(t.x - c.x, t.z - c.z) > 4), 1.8); if (c) ball(w, c.x, c.z, { y: 5 }); else m.owe.push(1); }

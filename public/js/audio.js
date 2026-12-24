@@ -15,7 +15,7 @@
     hit: [6, .04], wall: [4, .05], drop: [3, .06], shake: [1, .25], boost: [4, .06], fall: [4, .05], splash: [4, .05],
     land: [4, .04], pickup: [3, .05], item: [4, .04], goal: [2, .3], ko: [3, .08], count: [2, .1], go: [1, .2],
     win: [1, .5], round: [2, .2], join: [4, .04], leave: [3, .05], move: [2, .03], ok: [2, .05], back: [2, .05],
-    unlock: [2, .1], reverse: [2, .15], gull: [3, .12],
+    unlock: [2, .1], skid: [3, .05], flare: [3, .08], turbo: [4, .06], reverse: [2, .15], gull: [3, .12],
     pearl: [3, .05], spill: [2, .12], paint: [2, .09], swoop: [2, .15], mark: [2, .12],
     boing: [3, .08], horn: [1, .4], launch: [3, .1], tangle: [2, .12], sink: [2, .15], tear: [2, .1], spawn: [2, .12],
     puck: [4, .035], faceoff: [1, .3], sudden: [1, .6],
@@ -191,11 +191,23 @@
       }
       if (p > .6) duckMusic(p);
     },
+    // tyres let go: a howl with grit under it, higher the faster the slide
+    skid(o) {
+      const p = clamp(o.power == null ? .5 : +o.power || 0, 0, 1), v = voice('skid', o.pan, .3); if (!v) return; const t = T(), f = (620 + 420 * p) * rnd(.95, 1.05);
+      noise(v, t, .28, .05 + .09 * p, 'bandpass', f * 1.6, { q: 5 }); tone(v, 'triangle', f, t, .27, .018 + .03 * p, { f1: f * .92, a: .04 }); tone(v, 'triangle', f * 1.07, t, .25, .012 + .02 * p, { f1: f * .97, a: .05 });
+    },
+    // a burst is stored: one bright tick, a higher one for the second
+    flare(o) { const v = voice('flare', o.pan, .16); if (!v) return; const t = T(), f = o.k > 1 ? 1480 : 1110; tone(v, 'square', f, t, .06, .05, { flt: ['lowpass', 3200] }); tone(v, 'sine', f * 1.5, t + .045, .1, .07); },
+    // and let go: the turbo dumps its air
+    turbo(o) {
+      const v = voice('turbo', o.pan, .6); if (!v) return; const t = T(), k = o.k > 1 ? 1.25 : 1;
+      noise(v, t, .42 * k, .22, 'bandpass', 2600, { q: 1.2 }); noise(v, t + .05, .3 * k, .12, 'highpass', 5200, { q: .7 }); tone(v, 'sawtooth', 92, t, .5 * k, .13, { f1: 250 * k, ft: .4, a: .03, flt: ['lowpass', 700, 2100, 2] });
+    },
     boost(o) {
       const v = voice('boost', o.pan, .55); if (!v) return; const t = T();
-      // electric motor whirr rising in pitch
-      tone(v, 'sawtooth', 170, t, .48, .1, { f1: 600, ft: .42, a: .05, flt: ['bandpass', 900, 2200, 2] });
-      tone(v, 'sine', 340, t, .45, .045, { f1: 1200, ft: .42, a: .05 });
+      // an engine pulling through the revs, with the turbo's whistle over it
+      tone(v, 'sawtooth', 88, t, .5, .13, { f1: 265, ft: .42, a: .04, flt: ['lowpass', 600, 2400, 3] }); tone(v, 'square', 44, t, .48, .06, { f1: 132, ft: .42, a: .04, flt: ['lowpass', 420] });
+      tone(v, 'sine', 900, t, .45, .03, { f1: 2100, ft: .42, a: .08 });
       // spark crackle: a few filtered noise pops
       const g = noise(v, t, .3, 0, 'highpass', 4200, { q: 1, gate: true }).gain;
       let k = t + .01;
@@ -299,7 +311,7 @@
     charge(o) { const n = clamp(o.n | 0, 1, 10), v = voice('charge', o.pan, .15); if (!v) return; const t = T(), f = 294 * Math.pow(2, n / 12); tone(v, 'square', f, t, .1, .07, { flt: ['lowpass', 1800] }); tone(v, 'sine', f * 2, t, .08, .07); },
     full(o) { const v = voice('full', o.pan, .5); if (!v) return; const t = T(); [587, 740, 880].forEach((f, i) => tone(v, 'square', f, t + i * .05, .16, .08, { flt: ['lowpass', 2600] })); },
     bank(o) { const n = clamp(o.n | 0, 1, 3), v = voice('bank', o.pan, .3); if (!v) return; const t = T(), f = 784 * Math.pow(2, (n - 1) * 4 / 12); tone(v, 'triangle', f, t, .07, .14); tone(v, 'sine', f * 1.5, t + .05, .2, .14); },
-    power(o) { const v = voice('power', o.pan, .6); if (!v) return; const t = T(); if (o.gives === 'magnet') { const s = tone(v, 'triangle', 220, t, .5, .2, { f1: 330, a: .03 }); lfo(v, 'sine', 14, 24, s.frequency, t, t + .53); tone(v, 'sine', 880, t, .3, .06); } else { tone(v, 'triangle', 523, t, .3, .16); tone(v, 'sine', 1410, t, .4, .1); noise(v, t, .05, .2, 'bandpass', 2600, { q: 3 }); } },
+    power(o) { const v = voice('power', o.pan, .6); if (!v) return; const t = T(); if (o.gives === 'magnet') { const s = tone(v, 'triangle', 220, t, .5, .2, { f1: 330, a: .03 }); lfo(v, 'sine', 14, 24, s.frequency, t, t + .53); tone(v, 'sine', 880, t, .3, .06); } else if (o.gives === 'heavy') { tone(v, 'sine', 120, t + .22, .32, .5, { f1: 42 }); noise(v, t + .22, .12, .35, 'lowpass', 700); tone(v, 'triangle', 640, t + .22, .5, .07, { f1: 620 }); } else { tone(v, 'triangle', 523, t, .3, .16); tone(v, 'sine', 1410, t, .4, .1); noise(v, t, .05, .2, 'bandpass', 2600, { q: 3 }); } },
     bat(o) { const v = voice('bat', o.pan, .4); if (!v) return; const t = T(); tone(v, 'sine', 190, t, .14, .34, { f1: 90 }); tone(v, 'triangle', 1180, t, .26, .14, { f1: 1120 }); },
     goal(o) {
       const v = voice('goal', o.pan, 1.7); if (!v) return; const t = T();

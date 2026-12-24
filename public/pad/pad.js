@@ -1,5 +1,5 @@
-// Phone controller. Make a tub, then drive: floating stick on the left half, boost and item on the right half.
-// Talks to server.js over /pad: join, in {x,z,b,i}, look, ping. Hears seat, fx, state, host, nohost, kicked, no.
+// Phone controller. Pick a car, then drive: floating stick on the left half; boost, drift (held) and item on the right half.
+// Talks to server.js over /pad: join, in {x,z,b,i,d}, look, ping. Hears seat, fx, state, host, nohost, kicked, no.
 (function () {
   const TT = window.TT || {}, $ = id => document.getElementById(id), body = document.body;
   const DRIVERS = TT.DRIVERS || [{ name: 'Driver' }], COLORS = TT.COLORS || ['#e4572e'], PATTERNS = TT.PATTERNS || ['Plain'], FLAGS = TT.FLAGS || ['None'];
@@ -17,36 +17,29 @@
   const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
   const show = s => { if (body.dataset.s !== s) { release(); body.dataset.s = s; } };
 
-  // ---------- the tub preview (top-down) ----------
+  // ---------- the car preview (top-down) ----------
   const NS = 'http://www.w3.org/2000/svg';
+  // Paint patterns as they lie on the car, nose up, inside a circle or body of half-length r.
   function patternSvg(p, a, b, r) {
-    const k = [];
-    if (p === 1) for (let i = 0; i < 12; i += 2) { const a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6; k.push(`<path d="M0 0L${r * Math.cos(a0)} ${r * Math.sin(a0)}A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)}Z" fill="${b}"/>`); }
-    if (p === 2) k.push(`<circle r="${r * .72}" fill="none" stroke="${b}" stroke-width="${r * .16}"/><circle r="${r * .34}" fill="none" stroke="${b}" stroke-width="${r * .16}"/>`);
-    if (p === 3) for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; k.push(`<circle cx="${r * Math.cos(t)}" cy="${r * Math.sin(t)}" r="${r * .28}" fill="${b}"/>`); }
-    if (p === 4) { const s = r / 2.5; for (let x = -3; x < 4; x++) for (let y = -4; y < 4; y++) if ((x + y) & 1) k.push(`<rect x="${x * s}" y="${y * s}" width="${s}" height="${s}" fill="${b}"/>`); }
-    if (p === 5) [[0, 0], [.55, .2], [-.5, .35], [.15, -.6], [-.35, -.45], [.3, .62], [-.7, -.05], [.7, -.35]].forEach(([x, y]) => k.push(`<circle cx="${x * r}" cy="${y * r}" r="${r * .15}" fill="${b}"/>`));
-    return k.join('');
+    const P = d => `<path d="${d}" fill="${b}"/>`, n = q => (q * r).toFixed(1), at = pts => 'M' + pts.map(([x, y]) => n(x) + ' ' + n(y)).join('L') + 'Z';
+    if (p === 1) return P(at([[-.3, -1.2], [-.08, -1.2], [-.08, 1.2], [-.3, 1.2]])) + P(at([[.08, -1.2], [.3, -1.2], [.3, 1.2], [.08, 1.2]]));
+    if (p === 2) return P(at([[-1.2, .1], [1.2, -.15], [1.2, 1.3], [-1.2, 1.3]]));
+    if (p === 3) return P(`M${n(-1)} ${n(-1.2)}H${n(1)}V${n(-.1)}Q${n(.8)} ${n(-.5)} ${n(.62)} ${n(-.45)}T${n(.34)} ${n(.45)}Q${n(.3)} ${n(-.35)} ${n(.14)} ${n(-.4)}T${n(-.12)} ${n(.2)}Q${n(-.14)} ${n(-.4)} ${n(-.32)} ${n(-.38)}T${n(-.56)} ${n(.5)}Q${n(-.6)} ${n(-.3)} ${n(-1)} ${n(-.2)}Z`);
+    if (p === 4) { const k = [], s = r / 2.5; for (let x = -3; x < 4; x++) for (let y = -4; y < 4; y++) if ((x + y) & 1) k.push(`<rect x="${x * s}" y="${y * s}" width="${s}" height="${s}" fill="${b}"/>`); return k.join(''); }
+    if (p === 5) return P(at([[.05, -.95], [-.6, .1], [-.12, .1], [-.3, .95], [.6, -.2], [.1, -.2], [.42, -.95]]));
+    return '';
   }
-  // Top-down bumper car, nose up: rubber bumper all round, painted body, seat, wheel, pole at the back.
+  // Top-down street car, nose up, in this player's paint: tyres, body, glass, lights and the wing.
   function drawTub() {
-    const a = COLORS[look.tub.a], b = COLORS[look.tub.b], f = look.tub.f, svg = $('tub'), INK = '#173a40', CREAM = '#f4f1e6';
-    let flag = '';
-    if (f) { // the flag flies from the pole at the back, in the trim colour
-      const shapes = ['', `<path d="M0 0H26L0 12Z"/>`, `<path d="M0 0H24L22 5L24 10H0Z"/><path d="M8 0V10M16 0V10" stroke="${CREAM}" stroke-width="2"/>`, `<path d="M0 6C8 -2 18 -2 26 6C18 14 8 14 0 6Z"/><circle cx="20" cy="5" r="1.8" fill="${INK}"/>`, `<path d="M6 6L6 -6A12 12 0 0 1 18 6ZM6 6L18 6A12 12 0 0 1 6 18Z" transform="translate(-6 -6)"/>`, `<rect x="0" y="-2" width="14" height="18" rx="5"/><rect x="4" y="2" width="6" height="10" rx="3" fill="#f2b632"/>`];
-      flag = `<g transform="translate(4 31) scale(.8)" fill="${b}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round">${shapes[f] || ''}</g>`;
-    }
-    svg.innerHTML = `<defs><clipPath id="body"><rect x="-33" y="-42" width="66" height="84" rx="24"/></clipPath></defs>
-      <rect x="-41" y="-47" width="82" height="100" rx="32" fill="${INK}" opacity=".16"/>
-      <rect x="-41" y="-50" width="82" height="100" rx="32" fill="${INK}"/>
-      <rect x="-37" y="-46" width="74" height="92" rx="28" fill="none" stroke="#2f5c63" stroke-width="2"/>
-      <g clip-path="url(#body)"><rect x="-33" y="-42" width="66" height="84" fill="${a}"/>${patternSvg(look.tub.p, a, b, 40)}</g>
-      <rect x="-33" y="-42" width="66" height="84" rx="24" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="2"/>
-      <rect x="-18" y="0" width="36" height="25" rx="10" fill="${b}" stroke="${INK}" stroke-width="2.5"/>
-      <rect x="-14" y="18" width="28" height="5" rx="2.5" fill="${INK}" opacity=".3"/>
-      <path d="M0 -4V-10" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cy="-14" r="8" fill="none" stroke="${INK}" stroke-width="3.5"/>
-      <circle cy="36" r="4.5" fill="${INK}"/>${flag}
-      ${seat >= 0 ? `<text y="-32" text-anchor="middle" dominant-baseline="central" font-family="Striper" font-size="22" fill="${CREAM}" stroke="${INK}" stroke-width="4" paint-order="stroke">${num + 1}</text>` : ''}`;
+    const a = COLORS[look.tub.a], b = COLORS[look.tub.b], f = look.tub.f, svg = $('tub'), DARK = '#1a1613', PALE = '#f6efe0', BODY = 'M0 -52C14 -52 23 -49 25 -40L27 -24C25 -14 24 -4 25 6L28 24C28 38 27 46 23 50C14 53 -14 53 -23 50C-27 46 -28 38 -28 24L-25 6C-24 -4 -25 -14 -27 -24L-25 -40C-23 -49 -14 -52 0 -52Z';
+    const wing = ['', `<rect x="-22" y="45" width="44" height="6" rx="3" fill="${b}"/>`, `<rect x="-28" y="42" width="56" height="8" rx="2.5" fill="${b}"/>`, `<path d="M-14 38V46M14 38V46" stroke="${DARK}" stroke-width="3.5"/><rect x="-33" y="44" width="66" height="11" rx="2.5" fill="${b}"/>`, `<rect x="-31" y="37" width="62" height="7" rx="2.5" fill="${b}"/><rect x="-31" y="47" width="62" height="7" rx="2.5" fill="${b}"/>`, `<rect x="-17" y="-8" width="34" height="7" rx="3.5" fill="${DARK}"/>${[-12, -4, 4, 12].map(x => `<circle cx="${x}" cy="-4.5" r="2.7" fill="#ffe9b0"/>`).join('')}`][f] || '';
+    svg.innerHTML = `<defs><clipPath id="body"><path d="${BODY}"/></clipPath></defs>
+      ${[[-29, -32], [29, -32], [-30, 32], [30, 32]].map(([x, y]) => `<rect x="${x - 5}" y="${y - 10}" width="10" height="20" rx="3.5" fill="${DARK}"/>`).join('')}
+      <g clip-path="url(#body)"><rect x="-34" y="-56" width="68" height="112" fill="${a}"/>${patternSvg(look.tub.p, a, b, 48)}</g>
+      <path d="${BODY}" fill="none" stroke="${DARK}" stroke-opacity=".35" stroke-width="2"/>
+      <path d="M-20 -20Q0 -28 20 -20L16 -7Q0 -11 -16 -7Z M-15 24Q0 28 15 24L19 35Q0 40 -19 35Z M-22 -13L-18.5 -3V20L-22.5 28Z M22 -13L18.5 -3V20L22.5 28Z" fill="${DARK}"/>
+      <path d="M-23 -44L-13 -48L-15 -42L-23 -37Z M23 -44L13 -48L15 -42L23 -37Z" fill="#fff3d0"/><path d="M-23 46H-12V50H-22Z M23 46H12V50H22Z" fill="#e23a22"/>${wing}
+      ${seat >= 0 ? `<text y="8" text-anchor="middle" dominant-baseline="central" font-family="Striper" font-size="24" fill="${PALE}" stroke="${DARK}" stroke-width="4" paint-order="stroke">${num + 1}</text>` : ''}`;
     $('who').textContent = DRIVERS[look.driver].name; $('face').src = face(look.driver);
   }
   // portraits rendered from the real cars by test/pad_portraits.py
@@ -176,7 +169,7 @@
 
   function paintSeat() {
     const c = SEATS[seat] || COLORS[look.tub.a], r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
-    body.style.setProperty('--seat', c); body.style.setProperty('--seatInk', (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#173a40' : '#f4f1e6');
+    body.style.setProperty('--seat', c); body.style.setProperty('--seatInk', 1.05 / (.05 + [r, g, b].reduce((s, v, i) => s + [.2126, .7152, .0722][i] * ((v /= 255) <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), 0)) < 4 ? '#1a1613' : '#ffffff');
     $('num').textContent = num + 1; $('me').textContent = $('mme').textContent = look.name || DRIVERS[look.driver].name; $('mnum').textContent = num + 1; drawTub();
     document.querySelector('meta[name=theme-color]').content = c;
   }
@@ -214,23 +207,24 @@
     if (m.k === 'hit') buzz(Math.round(18 + p * 4));
     else if (m.k === 'fall') buzz([70, 50, 140]);
     else if (m.k === 'boost') tank(!!m.on, +m.v || 0);
+    else if (m.k === 'flare') { drift.dataset.k = +m.n || 0; if (m.n) buzz(m.n > 1 ? 26 : 14); } // the drift has stored a burst
     else if (m.k === 'win') buzz([40, 60, 40, 60, 160]);
     else if (m.k === 'power') { power(m.item, +m.s || 0); if (m.item) buzz(m.item === 'bomb' ? [90, 40, 90] : [14, 40, 14]); }
     else if (m.k === 'item') { setItem(m.item || null); if (m.item) buzz([14, 40, 14]); }
   }
 
   // ---------- input ----------
-  const out = { x: 0, z: 0, b: 0, i: 0 }; let sent = '', lastSend = 0, pend = 0, lastPong = 0, rtt = 0;
+  const out = { x: 0, z: 0, b: 0, i: 0, d: 0 }; let sent = '', lastSend = 0, pend = 0, lastPong = 0, rtt = 0;
   // Send on change, at most one message per 16 ms; anything newer than the last send goes out when the gap is up.
   function flush(force) {
-    const now = performance.now(), key = out.x + ',' + out.z + ',' + out.b + ',' + out.i;
+    const now = performance.now(), key = out.x + ',' + out.z + ',' + out.b + ',' + out.i + ',' + out.d;
     if (!force && key === sent) return;
     if (!force && now - lastSend < 16) { if (!pend) pend = setTimeout(() => { pend = 0; flush(); }, 16 - (now - lastSend)); return; }
-    if (tx({ t: 'in', x: out.x, z: out.z, b: out.b, i: out.i })) { sent = key; lastSend = now; }
+    if (tx({ t: 'in', x: out.x, z: out.z, b: out.b, i: out.i, d: out.d })) { sent = key; lastSend = now; }
   }
   setInterval(() => { if (seat >= 0) { tx({ t: 'ping', n: performance.now() }); if (performance.now() - lastSend > 900) flush(true); } }, 1000); // keepalive, and resend the held state
 
-  const ring = $('ring'), knob = $('knob'), boost = $('boost'), item = $('item');
+  const ring = $('ring'), knob = $('knob'), boost = $('boost'), item = $('item'), drift = $('drift'), KEYS = { b: boost, i: item, d: drift };
   const touches = new Map(); // id -> {kind:'stick'|'btn', ox, oy, x, y, on}
   let stickId = null;
   const R = () => ring.offsetWidth / 2 || 70;
@@ -248,11 +242,12 @@
   }
   const menu = v => tx({ t: 'menu', v }); // the laptop decides whether it applies right now
   const centre = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
-  function nearest(x, y) { const a = centre(boost), b = centre(item); return Math.hypot(x - a[0], y - a[1]) <= Math.hypot(x - b[0], y - b[1]) * 1.15 ? 'b' : 'i'; }
+  // whichever button's rim is closest to the finger
+  function nearest(x, y) { let best = 'b', d = 1e9; for (const k in KEYS) { const c = centre(KEYS[k]), q = Math.hypot(x - c[0], y - c[1]) - KEYS[k].offsetWidth / 2; if (q < d) { d = q; best = k; } } return best; }
   function buttons() {
-    let b = 0, i = 0; touches.forEach(t => { if (t.kind === 'btn') { if (t.on === 'b') b = 1; else i = 1; } });
-    if (b && !out.b || i && !out.i) buzz(8);
-    out.b = b; out.i = i; boost.classList.toggle('down', !!b); item.classList.toggle('down', !!i);
+    const now = { b: 0, i: 0, d: 0 }; touches.forEach(t => { if (t.kind === 'btn') now[t.on] = 1; });
+    if (Object.keys(now).some(k => now[k] && !out[k])) buzz(8);
+    for (const k in KEYS) { out[k] = now[k]; KEYS[k].classList.toggle('down', !!now[k]); }
   }
   function start(id, x, y) {
     if (body.dataset.s !== 'drive' || touches.has(id)) return;
@@ -266,7 +261,7 @@
     if (t.kind === 'stick') { stickId = null; out.x = out.z = 0; rest(); }
     buttons(); flush();
   }
-  function release() { touches.clear(); stickId = null; out.x = out.z = out.b = out.i = 0; boost.classList.remove('down'); item.classList.remove('down'); rest(); flush(); }
+  function release() { touches.clear(); stickId = null; out.x = out.z = out.b = out.i = out.d = 0; for (const k in KEYS) KEYS[k].classList.remove('down'); rest(); flush(); }
 
   const drive = $('drive'), opt = { passive: false };
   const isTag = e => e.target && e.target.closest && e.target.closest('#tag'); // the seat tag: change car between matches, pause during one

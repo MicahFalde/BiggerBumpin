@@ -14,7 +14,7 @@
     if (v < FAST) { p.vx += (m.cup.x - p.x) * 26 * dt; p.vz += (m.cup.z - p.z) * 26 * dt; } // the lip
   }
   TT.mode({
-    id: 'putt', name: 'Putters', either: true, openEdge: false, goal: 'Knock your own ball in the cup', time: TIME,
+    id: 'putt', name: 'Putters', either: true, openEdge: false, goal: 'Knock your own ball in the cup', what: 'Everyone has a golf ball. One cup', time: TIME,
     init(w) { w.m = { balls: w.tubs.map(() => null), back: w.tubs.map(() => 0), cup: null }; if (w.mode.teams) w.m.goals = [0, 0]; cup(w); w.tubs.forEach((t, i) => tee(w, i)); K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; if (m.move) { m.move = false; cup(w); }

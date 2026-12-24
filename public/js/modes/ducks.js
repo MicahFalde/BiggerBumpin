@@ -18,7 +18,7 @@
   }
   function spawn(w) { const on = w.props.filter(p => p.kind === 'duck'), c = K.spot(w, c => !on.some(p => Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 4)); if (c) loose(w, c.x, c.z, { y: 3 }); }
   TT.mode({
-    id: 'ducks', name: 'Ducklings', either: true, openEdge: false, goal: 'Grow the longest line', time: TIME,
+    id: 'ducks', name: 'Ducklings', either: true, openEdge: false, goal: 'Grow the longest line', what: 'Grow a line of ducklings. Cut through theirs', time: TIME,
     init(w) { w.m = { next: .9, trail: w.tubs.map(t => [[t.x, t.z]]), hurt: w.tubs.map(() => -9), n: 0 }; if (w.mode.teams) w.m.goals = [0, 0]; for (let i = 0; i < w.tubs.length + 3; i++) spawn(w); K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m, free = w.props.filter(p => p.kind === 'duck' && !p.dead); m.next -= dt; m.n++;

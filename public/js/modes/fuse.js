@@ -13,7 +13,7 @@
   }
   function swap(w, a, c) { for (const b of w.m.bombs) if (b.id === a.id && b.hot <= 0 && !w.m.bombs.some(q => q.id === c.id)) { b.id = c.id; b.from = a.id; b.hot = HOT; w.emit('pass', { id: c.id, from: a.id, x: c.x, z: c.z }); return true; } return false; }
   TT.mode({
-    id: 'fuse', name: 'Short Fuse', teams: false, openEdge: false, goal: 'Pass the bomb', last: true,
+    id: 'fuse', name: 'Short Fuse', teams: false, openEdge: false, goal: 'Pass the bomb', what: 'You have the bomb. Give it to somebody', last: true,
     init(w) { w.m = { bombs: [], wait: 1.5, n: 0, gone: [] }; },
     step(w, dt) {
       const m = w.m; for (const b of m.bombs) { const q = b.t < 2 ? 4 : 1; if (b.t < 5 && Math.floor(b.t * q) !== Math.floor((b.t - dt) * q)) w.emit('tick', { x: w.tubs[b.id].x, z: w.tubs[b.id].z }); b.t -= dt; b.hot -= dt; if (b.t <= 0) { boom(w, b); b.done = true; } } const had = m.bombs.length; m.bombs = m.bombs.filter(b => !b.done); if (had > m.bombs.length && !m.bombs.length) m.wait = 1.6;

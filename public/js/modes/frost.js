@@ -5,7 +5,7 @@
   const live = t => t.state === 'drive';
   function thaw(w, t, by) { t.ice = 0; w.m.warm[t.id] = w.t; w.emit('thaw', { id: t.id, by, x: t.x, z: t.z }); }
   TT.mode({
-    id: 'frost', name: 'Cold Snap', teams: true, openEdge: false, goal: 'Freeze the other team', time: TIME,
+    id: 'frost', name: 'Cold Snap', teams: true, openEdge: false, goal: 'Freeze the other team', what: 'Freeze rivals, thaw friends', time: TIME,
     init(w) { w.m = { goals: [0, 0], warm: w.tubs.map(() => -9) }; for (const t of w.tubs) t.ice = 0; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; for (const t of w.tubs) if (t.ice > 0 && ((t.ice -= dt) <= 0 || !live(t))) thaw(w, t, -1);

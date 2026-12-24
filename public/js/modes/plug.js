@@ -7,7 +7,7 @@
   // How hard the drain pulls at a distance, as a share of what the wheels can do without boost.
   const pull = (w, d) => { const h = w.m.hole; return d >= h.r ? 0 : power(w) * h.k * Math.pow(1 - d / h.r, .8); };
   TT.mode({
-    id: 'plug', name: 'Plughole', teams: false, openEdge: false, goal: 'Stay out of the drain', lives: LIVES,
+    id: 'plug', name: 'Plughole', teams: false, openEdge: false, goal: 'Stay out of the drain', what: 'A drain opens and drags everyone in', lives: LIVES,
     init(w) { w.m = { gone: [], hole: null, to: null, t: 2.5 }; for (const t of w.tubs) t.lives = LIVES; w.m.to = place(w); },
     step(w, dt) {
       const m = w.m; m.t -= dt;

@@ -3,6 +3,7 @@
 # Screenshots land in test/shots/shell_<size>_*.png. Prints problems and exits 1 on any console error.
 import subprocess, os, sys, json, urllib.request, time
 from playwright.sync_api import sync_playwright
+from steps import pick
 PT = os.environ.get('PORT', '8814'); R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S = os.path.join(R, 'test', 'shots'); os.makedirs(S, exist_ok=True)
 PART = next((a for a in sys.argv[1:] if a in ('party', 'season')), ''); W, H = map(int, next((a for a in sys.argv[1:] if a[0].isdigit()), '1366x768').split('x')); tag = f'{W}x{H}'
 PADS = '''window.__pads=[];navigator.getGamepads=()=>{const a=[];for(const p of window.__pads)if(p&&p.connected)a[p.index]=p;return a};
@@ -30,7 +31,7 @@ try:
       v = g.evaluate('[TT.audio.getVol(), TT.audio.muted()]'); check(abs(v[0] - .7) < .01 and v[1] is True, f'volume/mute by mouse {v}')
       g.click('[data-f=mute]'); g.click('[data-f=vol] [data-dir="1"]'); g.click('[data-f=back]'); time.sleep(.3); check(st()['screen'] == 'title', 'mouse back to title')
       # controller: go to party with A
-      g.evaluate('mkpad(0)'); time.sleep(.2); tap(LEFT); tap(LEFT); tap(A); time.sleep(.3); check(st()['screen'] == 'join', 'pad A on Party opens join')
+      g.evaluate('mkpad(0)'); time.sleep(.2); [tap(UP) for _ in range(3)]; tap(A); time.sleep(.3); check(st()['screen'] == 'join', 'pad A on Party opens join')
       # phone joins
       room = json.load(urllib.request.urlopen('http://localhost:' + PT + '/room.json'))['room']
       c = b.new_context(viewport={'width': 780, 'height': 360}, has_touch=True, is_mobile=True); c.add_init_script('window.__got=[];const W=window.WebSocket;window.WebSocket=function(u,p){const w=new W(u,p);w.addEventListener("message",e=>{try{__got.push(JSON.parse(e.data))}catch(x){}});return w};window.WebSocket.prototype=W.prototype;Object.assign(window.WebSocket,{OPEN:1,CLOSED:3,CONNECTING:0,CLOSING:2});'); ph = c.new_page(); ph.on('pageerror', lambda e: errs.append('pad ' + str(e)))
@@ -53,12 +54,11 @@ try:
       tap(Y); time.sleep(.6); check(st()['screen'] == 'join', 'the keyboard players are not ready yet'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter', 'Enter')]; time.sleep(.7); check(st()['screen'] == 'join', 'the phone is not ready yet'); ph.click('#mgo'); time.sleep(.8); check(st()['screen'] == 'pick', 'all ready goes to mode pick')
       # keyboard on pick: Escape back, Space forward
       g.keyboard.press('Escape'); time.sleep(.2); check(st()['screen'] == 'join', 'Esc back to join'); g.keyboard.press('Space'); tap(Y); time.sleep(.7); check(st()['screen'] == 'join' and not g.evaluate("!!document.querySelector('[data-f=next]')"), 'nothing skips the ready up'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter')]; ph.click('#mgo'); time.sleep(.9); check(st()['screen'] == 'pick', 'all ready again')
-      t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.2); check(st()['total'] == t0 - 1, 'mouse changes the cars'); g.click('[data-f=total] [data-dir="1"]')
+      pick(g); t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.2); check(st()['total'] == t0 - 1, 'mouse changes the cars'); g.click('[data-f=total] [data-dir="1"]')
       # mouse picks hockey if offered, else walk modes with pad
       modes = g.evaluate('Object.keys(TT.modes)'); print('modes', modes)
-      g.hover('.modes .sign:nth-child(2)'); g.mouse.move(10, 10); g.hover('.modes .sign:nth-child(2)'); time.sleep(.6); shot('4_pick')
-      for k in range(len(modes)): tap(RIGHT); time.sleep(.25)
-      g.click('.modes .sign >> text=Overboard'); time.sleep(.2); check(st()['pick']['mode'] == 'overboard', 'mouse picks mode')
+      g.click('[data-f=to-game]'); g.hover('.modes .thin:nth-child(2)'); time.sleep(.6); shot('4_pick')
+      pick(g, 'overboard'); check(st()['pick']['mode'] == 'overboard', 'mouse picks mode')
       g.click('[data-f=play]'); time.sleep(1.2); check(st()['screen'] == 'play', 'Play starts the match')
       time.sleep(2.5); shot('5_count'); time.sleep(3)
       g.evaluate('__pads[0].axes[0]=-1;__pads[0].buttons[0].pressed=true'); time.sleep(.4); seatpad = g.evaluate("TT.game.opts.seats.findIndex(s=>s.src==='g0')")
@@ -79,7 +79,7 @@ try:
       check(over and over[-1].get('place') == 2 and over[-1].get('color', '').startswith('#'), 'over message has place and colour')
       tap(RIGHT); tap(A); time.sleep(.5); check(st()['screen'] == 'pick', 'results Change by pad: ' + st()['screen'])
       if 'hockey' in modes:
-        g.click('.modes .sign >> text=Hockey'); time.sleep(.3); g.click('[data-f=play]'); time.sleep(.5); check(st()['screen'] == 'sides', 'hockey asks for sides'); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8)]; time.sleep(6.5); shot('9b_hockey')
+        pick(g, 'hockey'); g.click('[data-f=play]'); time.sleep(.5); check(st()['screen'] == 'sides', 'hockey asks for sides'); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8)]; time.sleep(6.5); shot('9b_hockey')
         g.evaluate('(()=>{const w=TT.game.w;w.m.goals=[5,3];TT.endMatch(w, TT.rank(w, t=>w.m.goals[t.team]*100+t.score))})()'); time.sleep(5); shot('9c_hockey_results')
         check(st()['screen'] == 'results', 'hockey results'); g.keyboard.press('Escape'); time.sleep(.3)
       g.keyboard.press('Escape'); time.sleep(.3); g.keyboard.press('Escape'); time.sleep(.3)

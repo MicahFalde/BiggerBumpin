@@ -19,7 +19,7 @@
     w.emit('sling', { id: t.id, to: o.id, n, power: own, x: p.x, z: p.z });
   }
   TT.mode({
-    id: 'buoy', name: 'Wrecking Buoy', either: true, openEdge: false, goal: 'Sling your buoy at them', time: TIME, rope: ROPE,
+    id: 'buoy', name: 'Wrecking Buoy', either: true, openEdge: false, goal: 'Sling your buoy at them', what: 'Tow a buoy and sling it into the others', time: TIME, rope: ROPE,
     init(w) { w.m = { buoys: w.tubs.map(t => { const p = { id: t.id, r: R, on: true }; hang(p, t); return p; }), hit: w.tubs.map(() => -9) }; if (w.mode.teams) w.m.goals = [0, 0]; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; for (const p of w.flip ? m.buoys : m.buoys.slice().reverse()) {

@@ -17,7 +17,7 @@
     }
   }
   TT.mode({
-    id: 'anvils', name: 'Anvils', teams: false, openEdge: false, goal: 'Mind your head', lives: LIVES,
+    id: 'anvils', name: 'Anvils', teams: false, openEdge: false, goal: 'Mind your head', what: 'They land where the shadows are', lives: LIVES,
     init(w) { w.m = { gone: [], list: [], next: 1.2, n: 0 }; for (const t of w.tubs) t.lives = LIVES; },
     step(w, dt) {
       const m = w.m; m.next -= dt; if (m.next <= 0) { m.next = (1.05 - .8 * late(w)) * (.7 + .6 * w.rnd()) / (1 + Math.max(0, w.clock - 70) / 14); aim(w); }

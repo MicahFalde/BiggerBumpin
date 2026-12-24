@@ -3,7 +3,7 @@
 // The spot jumps every STAY seconds. Most points after two minutes.
 // Events: 'charge' {id, n}, 'spill' {id, by, n, x, z}, 'spark' {id, x, z}, 'bank' {id, n (points), x, z}, 'spotNext' {x, z}, 'spot' {x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 120, FULL = 10, PAD = 2.1, SPOT = 2.7, STAY = 16, WARN = 3, FILL = .42, DRAIN = .22, HARD = 8, LOOSE = 9, GRACE = 1;
+  const TT = g.TT, K = TT.kit, TIME = 120, FULL = 10, PAD = 2.6, SPOT = 3.3, STAY = 16, WARN = 3, FILL = .42, DRAIN = .22, HARD = 8, LOOSE = 9, GRACE = 1;
   const worth = n => (n > 8 ? 3 : n > 4 ? 2 : 1), value = n => { let v = 0; for (let i = 1; i <= n; i++) v += worth(i); return v; };
   const live = t => t.state === 'drive', near = (t, p, r) => live(t) && t.y < 1.2 && Math.hypot(t.x - p.x, t.z - p.z) < r, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   function next(w) { const m = w.m, c = K.spot(w, c => m.pads.every(p => dist(p, c) > 6) && (!m.spot || dist(m.spot, c) > 8), 2) || { x: 0, z: 0 }; return { x: c.x, z: c.z }; }
@@ -13,10 +13,10 @@
   }
   function spark(w, p, dt) {
     K.roll(w, p, dt, { fric: 1.6, bounce: .45, slope: .5, wall: .6 }); if (p.lost || p.age > LOOSE) { p.dead = true; return; } if (p.age < .35) return;
-    for (const t of w.flip ? w.tubs : w.tubs.slice().reverse()) if (t.charge < FULL && !(p.of === t.id && p.age < 1) && near(t, p, 1.7) && p.y < 1.6) { p.dead = true; t.charge++; w.emit('spark', { id: t.id, x: p.x, z: p.z }); return; }
+    for (const t of w.flip ? w.tubs : w.tubs.slice().reverse()) if (t.charge < FULL && !(p.of === t.id && p.age < 1) && near(t, p, 2.3) && p.y < 1.6) { p.dead = true; t.charge++; w.emit('spark', { id: t.id, x: p.x, z: p.z }); return; }
   }
   TT.mode({
-    id: 'wire', name: 'Live Wire', either: true, openEdge: false, goal: 'Charge up, then park on the light', time: TIME, charge: FULL,
+    id: 'wire', name: 'Live Wire', either: true, openEdge: false, goal: 'Charge up, then park on the light', what: 'Charge up, then park on the light', time: TIME, charge: FULL,
     init(w) {
       const m = w.m = { pads: [], spot: null, to: null, t: STAY, park: w.tubs.map(() => 0), pay: w.tubs.map(() => 0), lost: {} }, n = w.tubs.length > 5 ? 3 : 2; if (w.mode.teams) m.goals = [0, 0];
       for (let i = 0; i < n; i++) { let best = null, bd = -1; for (let q = 0; q < 14; q++) { const c = K.spot(w, null, 2); if (!c) continue; const d = Math.min(20, ...m.pads.map(p => dist(p, c))); if (d > bd) { bd = d; best = c; } } m.pads.push({ x: best ? best.x : i * 6 - 6, z: best ? best.z : 0 }); }
@@ -43,8 +43,8 @@
       if (c > 0 && (b.run || rush)) return { x: at.x, z: at.z, dash: true, busy: true, avoid: S.wits ? dodge : [] };
       const loose = w.props.filter(p => p.kind === 'spark' && !p.dead && dist(p, t) < 4 + 5 * S.wits).sort((a, b) => dist(a, t) - dist(b, t))[0]; if (loose && c < FULL) return { x: loose.x + loose.vx * .2, z: loose.z + loose.vz * .2 };
       if (S.wits && c < 2) { const o = TT.botChase(w, t, o => o.charge >= 8 && dist(o, t) < 8); if (o) return o; } // a full car close by is quicker than a pad
-      let pad = null, bd = 1e9; for (const p of m.pads) { const busy = w.tubs.filter(o => o !== t && near(o, p, 2.6)).length, d = go(p) + busy * (S.wits ? 7 : 2); if (d < bd) { bd = d; pad = p; } }
-      const sat = foes.find(o => near(o, pad, 2.8)); if (sat && !near(t, pad, PAD) && dist(sat, t) < 9) return TT.botChase(w, t, o => o === sat);
+      let pad = null, bd = 1e9; for (const p of m.pads) { const busy = w.tubs.filter(o => o !== t && near(o, p, 3.4)).length, d = go(p) + busy * (S.wits ? 7 : 2); if (d < bd) { bd = d; pad = p; } }
+      const sat = foes.find(o => near(o, pad, 3.6)); if (sat && !near(t, pad, PAD) && dist(sat, t) < 9) return TT.botChase(w, t, o => o === sat);
       return { x: pad.x, z: pad.z, slow: true };
     },
     hud: (w, t) => t.score, value, pad: PAD, spot: SPOT

@@ -1,8 +1,8 @@
-// Keyboard and gamepads. TT.input.read(src) -> {x,z,boost,item}. Sources: 'k1','k2','g0'..'g7','p0'..'p7' (phones).
+// Keyboard and gamepads. TT.input.read(src) -> {x,z,boost,item,drift}. Sources: 'k1','k2','g0'..'g7','p0'..'p7' (phones).
 // 'gN' is a controller SLOT, not the browser's gamepad index: a controller that drops out (cable pulled, Bluetooth
 // asleep) and comes back gets its old slot again, so it keeps its seat even if the browser hands it a new index.
 (function () {
-  const TT = window.TT, down = new Set(), K = { k1: ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ShiftLeft', 'KeyE'], k2: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'ShiftRight'] };
+  const TT = window.TT, down = new Set(), K = { k1: ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ShiftLeft', 'KeyE', 'KeyQ'], k2: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'ShiftRight', 'Slash'] };
   addEventListener('keydown', e => { down.add(e.code); if (/^Arrow|^Space$/.test(e.code) && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });
   addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
   document.addEventListener('visibilitychange', () => document.hidden && down.clear());
@@ -43,12 +43,12 @@
     pads: () => { sync(); const out = []; slots.forEach((s, i) => { const g = pad(i); if (g) out.push({ index: i, src: 'g' + i, id: g.id, mapping: g.mapping, connected: true, axes: g.axes, buttons: g.buttons }); }); return out; },
     read(src) {
       if (typeof src !== 'string') return null;
-      if (K[src]) { const k = K[src], h = c => down.has(c) ? 1 : 0; const x = h(k[1]) - h(k[0]), z = h(k[3]) - h(k[2]); const m = Math.hypot(x, z) || 1; return { x: x / m, z: z / m, boost: !!h(k[4]), item: !!h(k[5]) }; }
+      if (K[src]) { const k = K[src], h = c => down.has(c) ? 1 : 0; const x = h(k[1]) - h(k[0]), z = h(k[3]) - h(k[2]); const m = Math.hypot(x, z) || 1; return { x: x / m, z: z / m, boost: !!h(k[4]), item: !!h(k[5]), drift: !!h(k[6]) }; }
       if (src[0] === 'g') {
         const g = pad(+src.slice(1)); if (!g) return null;
         let [x, z] = stick(g.axes[0], g.axes[1]);
         if (!x && !z) { x = btn(g, 15) - btn(g, 14); z = btn(g, 13) - btn(g, 12); const m = Math.hypot(x, z) || 1; x /= m; z /= m; }
-        return { x, z, boost: btn(g, 0) || btn(g, 4) || btn(g, 5) || trig(g, 7), item: btn(g, 2) || btn(g, 1) };
+        return { x, z, drift: trig(g, 7), boost: btn(g, 0) || btn(g, 1) || btn(g, 4) || btn(g, 5) || trig(g, 6), item: btn(g, 2) };
       }
       if (src[0] === 'p') { const s = TT.net && TT.net.seats[+src.slice(1)]; return s && s.on ? s.input : null; }
       return null;

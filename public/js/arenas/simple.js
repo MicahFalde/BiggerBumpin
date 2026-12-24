@@ -2,7 +2,7 @@
 //   shape: outline points; walls: [x1,z1,x2,z2] lines inside; bumps: [x,z,r] springy posts; pits: [x1,z1,x2,z2] holes; belts: [x1,z1,x2,z2,push, down?] strips that push along x, or along z when the last one is true. Pits and belts sit on whole hatches (even numbers).
 // Every map here keeps the same two goals, so every game, hockey too, works on all of them.
 (function (g) {
-  const TT = g.TT, L = 36, W = 19.5, GOAL = 4.8, GX = 26, D = 4.6, NC = 2.1; // half length, half width, half goal mouth, goal line, goal depth, goal's back corner radius
+  const TT = g.TT, L = 36, W = 19.5, GOAL = 5.6, GX = 25.5, D = 5.8, NC = 2.1; // half length, half width, half goal mouth, goal line, goal depth, goal's back corner radius
   const ICE = Object.assign({}, TT.FLAT, { slip: .2 }), arc = (x, z, r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const q = a + (b - a) * i / n; return [x + r * Math.cos(q), z + r * Math.sin(q)]; }), PI = Math.PI;
   const box = (l, w, c) => [...arc(l - c, w - c, c, 0, PI / 2, 8), ...arc(-l + c, w - c, c, PI / 2, PI, 8), ...arc(-l + c, -w + c, c, PI, PI * 1.5, 8), ...arc(l - c, -w + c, c, PI * 1.5, PI * 2, 8)];
   const line = (p, shut) => p.slice(shut ? 0 : 1).map((q, i) => { const o = shut ? p[(i + p.length - 1) % p.length] : p[i]; return [o[0], o[1], q[0], q[1]]; }).filter(s => Math.hypot(s[0] - s[2], s[1] - s[3]) > .01);
@@ -59,9 +59,9 @@
     const clear = (x, z) => { let d = -area(x, z); for (const q of m.walls || []) d = Math.min(d, toSeg(x, z, ...q) - .5); for (const q of m.rubber || []) d = Math.min(d, toSeg(x, z, ...q) - .5); for (const q of m.bumps || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); for (const q of m.holes || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); for (const q of m.pits || []) if (near(q, x, z, 2.4)) d = Math.min(d, 2); for (const q of m.spins || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2] - .5); for (const q of m.springs || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); for (const q of m.tunnels || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - 1.6, Math.hypot(x - q[2], z - q[3]) - 1.6); for (const q of m.slides || []) for (const u of [-1, 0, 1]) d = Math.min(d, toSeg(x, z, q[0] + q[4] * u, q[1] + q[5] * u, q[2] + q[4] * u, q[3] + q[5] * u) - .5); return d; }; m.clear = clear;
     // Starting spots, four a side: the usual ones when they are free, else the roomiest, spread out.
     function starts() {
-      if (spots) return spots; const usual = [[8, 0], [21, 0], [14, 12], [14, -12]], fine = (x, z) => solid(x, z) && clear(x, z) > 2.5; if (usual.every(([x, z]) => fine(x, z) && fine(-x, z))) return (spots = [usual, usual.map(([x, z]) => [-x, z])]);
+      if (spots) return spots; const usual = [[8, 0], [21, 0], [14, 12], [14, -12]], fine = (x, z) => solid(x, z) && clear(x, z) > 2.7; if (usual.every(([x, z]) => fine(x, z) && fine(-x, z))) return (spots = [usual, usual.map(([x, z]) => [-x, z])]);
       const pickN = ok => { const l = []; for (let x = 3; x < L; x += 1) for (let z = -W + 1; z < W; z += 1) if (ok(x, z)) l.push([x, z]); const got = []; while (got.length < 4 && l.length) { let best = null, bs = -1e9; for (const q of l) { const s = Math.min(11, ...got.map(o => Math.hypot(o[0] - q[0], o[1] - q[1]))) * 2 - Math.abs(q[0] - 15) * .25 - Math.abs(q[1]) * .1 + Math.min(4, clear(q[0], q[1])); if (s > bs) { bs = s; best = q; } } got.push(best); } return got; };
-      for (const k of [1, -1]) { const r = pickN((x, z) => fine(x, z) && fine(-x, z * k)); if (r.length === 4 && r.every((a, i) => r.every((b, j) => i === j || Math.hypot(a[0] - b[0], a[1] - b[1]) > 4))) return (spots = [r, r.map(([x, z]) => [-x, z * k])]); }
+      for (const k of [1, -1]) { const r = pickN((x, z) => fine(x, z) && fine(-x, z * k)); if (r.length === 4 && r.every((a, i) => r.every((b, j) => i === j || Math.hypot(a[0] - b[0], a[1] - b[1]) > 5.4))) return (spots = [r, r.map(([x, z]) => [-x, z * k])]); }
       return (spots = [pickN(fine), pickN((x, z) => fine(-x, z)).map(([x, z]) => [-x, z])]);
     }
     m.starts = starts;
@@ -98,7 +98,7 @@
       if (w.a.move.length) { w.a.turn += dt; def.shift(w); } if (waiting) return;
       if (m.springs) { for (const t of w.tubs) if (t.state === 'drive' && t.y <= .02 && t.vy <= 0 && any(m.springs, t.x, t.z) && !(t.fx.tangle > 0)) { t.y = .03; t.vy = 12.5; w.emit('spring', { id: t.id, x: t.x, z: t.z }); } for (const p of w.props) if (p.kind === 'ball' && p.y <= .02 && any(m.springs, p.x, p.z)) { p.y = .03; p.vy = 12; } }
       if (m.tunnels) for (const t of w.tubs) {
-        if (t.state !== 'drive' || t.y > 1) continue; let at = null; for (const q of m.tunnels) for (const [a, b, c, d] of [q, [q[2], q[3], q[0], q[1]]]) if (Math.hypot(t.x - a, t.z - b) < (t.tun ? 2.6 : 1.7)) at = [a, b, c, d];
+        if (t.state !== 'drive' || t.y > 1) continue; let at = null; for (const q of m.tunnels) for (const [a, b, c, d] of [q, [q[2], q[3], q[0], q[1]]]) if (Math.hypot(t.x - a, t.z - b) < (t.tun ? 3.2 : 2.1)) at = [a, b, c, d];
         if (!at) t.tun = false; else if (!t.tun) { t.tun = true; w.emit('tunnel', { id: t.id, x: t.x, z: t.z, x2: at[2], z2: at[3] }); t.ox = t.x = at[2] + (t.x - at[0]) * .4; t.oz = t.z = at[3] + (t.z - at[1]) * .4; t.safe = Math.max(t.safe, .4); }
       }
     };
