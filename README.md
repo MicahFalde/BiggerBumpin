@@ -13,7 +13,7 @@ npm install
 node server.js --open
 ```
 
-On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scanning the QR code on the same Wi-Fi.
+`--open` only works on Windows. On a Mac, run `node server.js` and open http://localhost:8765. On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scanning the QR code on the same Wi-Fi.
 
 | | Join | Drive | Boost | Item |
 |---|---|---|---|---|
@@ -72,6 +72,16 @@ Most testing uses simulated phones and controllers.
 ## Announcers
 
 Their script is `tools/lines.txt`. After changing it, run `ELEVENLABS_API_KEY=... python3 tools/voices.py` to record the new lines (needs ffmpeg; only new or changed lines are paid for). The voices were designed and generated with [ElevenLabs](https://elevenlabs.io) and are not recordings of anyone.
+
+## iPhone and iPad app
+
+`ios/` is a small app that scans the code on the TV and opens the phone controller full screen. It is not on TestFlight yet; `ios/README.md` has the steps. Phones without it use the browser as before.
+
+## Tests
+
+- `node test/net.test.js` and the other `test/*.js` files need only Node. Whole bot matches are slow in one go, so run slices side by side: `node test/sim.test.js hockey slab,peanut,eye`.
+- `test/*.py` drive a real browser and need Python with Playwright, plus Chrome or Edge. On a Mac, change `--use-angle=d3d11` to `--use-angle=metal` in a scratch copy first.
+- Results that look like failures but are not: 404s for the two fonts, which are left out on purpose; `arenas_check.js` reporting falls on maps with holes; and `fuzz.js` reporting matches that never end, because its idle pretend players may never score and level games play on.
 
 ## Code
 
