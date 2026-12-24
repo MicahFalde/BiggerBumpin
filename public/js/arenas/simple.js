@@ -20,24 +20,28 @@
   S.melt = (k, ...f) => (x, z) => { let d = f[0](x, z); for (let i = 1; i < f.length; i++) { const e = f[i](x, z), h = Math.max(0, k - Math.abs(d - e)) / k; d = Math.min(d, e) - h * h * k / 4; } return d; }; // like any, with the inner corners filled round
   S.flip = (f, z) => (X, Z) => Math.min(f(X, Z), f(-X, z ? -Z : Z)); // and its mirror image; z: turned half round instead
   // The edges of a region as closed loops: [{out: points, holes: [points]}]. Outlines and holes run opposite ways round.
-  S.loops = (f, step) => {
+  // out: that far outside the region instead (less than 0: inside). A region is measured once and remembered, since every rim and strip asks again.
+  const measured = new WeakMap();
+  S.loops = (f, step, out) => {
     const q = step || .7, X0 = -40 * B, Z0 = -23.5 * B, nx = Math.round(-2 * X0 / q), nz = Math.round(-2 * Z0 / q), v = new Float32Array((nx + 1) * (nz + 1)), at = (i, k) => v[i * (nz + 1) + k];
-    for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) { let d = f(X0 + i * q, Z0 + k * q); if (Math.abs(d) < 1e-5) d = 1e-5; v[i * (nz + 1) + k] = i && k && i < nx && k < nz ? d : Math.max(d, .01); }
+    let had = step ? null : measured.get(f); if (!had) { had = new Float64Array(v.length); for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) had[i * (nz + 1) + k] = f(X0 + i * q, Z0 + k * q); if (!step) measured.set(f, had); }
+    for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) { let d = had[i * (nz + 1) + k] - (out || 0); if (Math.abs(d) < 1e-5) d = 1e-5; v[i * (nz + 1) + k] = i && k && i < nx && k < nz ? d : Math.max(d, .01); }
     const next = new Map(), mix = (ax, az, a, bx, bz, b) => { const u = a / (a - b); return [ax + (bx - ax) * u, az + (bz - az) * u]; };
     for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
-      const c = [at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)], P = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]].map(([a, b]) => [X0 + a * q, Z0 + b * q]), cut = [];
+      const c = [at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)], low = c[0] < 0; if (low === c[1] < 0 && low === c[2] < 0 && low === c[3] < 0) continue; // no edge here
+      const P = [[i, k], [i + 1, k], [i + 1, k + 1], [i, k + 1]].map(([a, b]) => [X0 + a * q, Z0 + b * q]), cut = [];
       for (let e = 0; e < 4; e++) { const g = (e + 1) % 4, id = [i * 2 + (e & 1 ? (e === 1 ? 2 : 0) : 1), k * 2 + (e & 1 ? 1 : e ? 2 : 0)]; /* the name of this side of the square, shared with its neighbour */ if ((c[e] < 0) !== (c[g] < 0)) cut.push([c[e] < 0, mix(...(e < 2 ? [...P[e], c[e], ...P[g], c[g]] : [...P[g], c[g], ...P[e], c[e]])), id[0] * 1000 + id[1]]); }
       const link = (a, b) => { if (a[0]) next.set(a[2], [a[1], b[2]]); else next.set(b[2], [b[1], a[2]]); };
       if (cut.length === 2) link(cut[0], cut[1]); else if (cut.length === 4) { const mid = (c[0] + c[1] + c[2] + c[3]) < 0; if (mid === cut[0][0]) { link(cut[0], cut[1]); link(cut[2], cut[3]); } else { link(cut[1], cut[2]); link(cut[3], cut[0]); } }
     }
     const all = []; while (next.size) { let [k, e] = next.entries().next().value; const p = []; while (e) { next.delete(k); p.push(e[0]); k = e[1]; e = next.get(k); } if (p.length > 5) all.push(thin(p)); }
     const size = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2, big = all.length ? Math.sign(size(all.reduce((a, b) => (Math.abs(size(b)) > Math.abs(size(a)) ? b : a)))) : 1;
-    const out = all.filter(p => size(p) * big > .3).map(p => ({ out: p, holes: [] })); for (const h of all) if (size(h) * big < -.3) { let best = null; for (const o of out) if (inside(o.out, h[0][0], h[0][1]) && (!best || Math.abs(size(o.out)) < Math.abs(size(best.out)))) best = o; if (best) best.holes.push(h); }
-    return out;
+    const lands = all.filter(p => size(p) * big > .3).map(p => ({ out: p, holes: [] })); for (const h of all) if (size(h) * big < -.3) { let best = null; for (const o of lands) if (inside(o.out, h[0][0], h[0][1]) && (!best || Math.abs(size(o.out)) < Math.abs(size(best.out)))) best = o; if (best) best.holes.push(h); }
+    return lands;
   };
   // The strip between two distances from a region's edge, however thin: from a to b outside it (less than 0: inside).
   S.band = (f, a, b) => {
-    const far = S.loops((x, z) => f(x, z) - b), by = S.loops((x, z) => f(x, z) - a), has = (o, h) => inside(o, h[0][0], h[0][1]);
+    const far = S.loops(f, 0, b), by = S.loops(f, 0, a), has = (o, h) => inside(o, h[0][0], h[0][1]);
     return [...far.map(o => ({ out: o.out, holes: by.filter(q => has(o.out, q.out)).map(q => q.out) })), ...by.flatMap(q => q.holes.map(h => ({ out: h, holes: far.flatMap(o => o.holes).filter(k => has(h, k)) })))];
   };
   function thin(p) { // drop points that lie on a line anyway
