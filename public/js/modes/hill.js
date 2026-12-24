@@ -1,8 +1,8 @@
 // King of the Hill, solo or in teams: one ring scores a point a second. Solo, the king is whoever has stood in it longest; knock them out to take over.
 // In teams the side with more cars in it scores. The ring moves every 18 seconds. Events: 'crown' {id}, 'hill' {x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 120, R = 5.4, STAY = 18, WARN = 3, SLIP = .8; // a king knocked out keeps the crown if back within SLIP seconds
-  function next(w) { const m = w.m, c = K.spot(w, c => Math.hypot(c.x - m.x, c.z - m.z) > 8, R * .75); return c ? { x: c.x, z: c.z } : { x: 0, z: 0 }; }
+  const TT = g.TT, K = TT.kit, TIME = 120, R = 7, STAY = 18, WARN = 3, SLIP = .8; // a king knocked out keeps the crown if back within SLIP seconds
+  function next(w) { const m = w.m, c = K.spot(w, c => Math.hypot(c.x - m.x, c.z - m.z) > 16, R * .75); return c ? { x: c.x, z: c.z } : { x: 0, z: 0 }; }
   const inside = (w, t) => t.state === 'drive' && t.y < 1.2 && Math.hypot(t.x - w.m.x, t.z - w.m.z) < R;
   TT.mode({
     id: 'hill', name: 'King of the Hill', either: true, ice: true, openEdge: false, goal: 'Hold the ring', what: 'Stay in the ring and push everyone out', time: TIME, ring: R,

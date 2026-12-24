@@ -28,7 +28,7 @@ Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is R
 
 ## What works
 
-Twenty-four games on 65 maps:
+Sixteen games on 65 maps:
 
 | Game | Aim |
 |---|---|
@@ -45,19 +45,11 @@ Twenty-four games on 65 maps:
 | Scrap | No coming back: last car running, with saws out of the walls |
 | Short Fuse | Pass the bomb |
 | Rust | Stay clean |
-| Live Wire | Charge up, then park on the light |
-| Wrecking Buoy | Every car tows a buoy; swing round and sling it into the others |
-| Ninepins | Smash the racks; a clean sweep is a strike |
 | No Vacancy | Too few parking bays: be in one at the buzzer or get towed |
 | Puffer | One car swells up and scores; knock the air out of it and take over |
 | Ducklings | Grow the longest line of ducklings; drive through a rival's line to scatter it |
-| Cold Snap | Hit rivals to freeze them, nudge friends to thaw them; freeze the whole side for a bonus |
-| Plughole | A drain opens and pulls everyone in; three lives |
-| Putters | Everyone has a golf ball and there is one cup |
-| Cannonball | Pick up a ball, point the car, fire |
-| Anvils | They fall where the shadows are; three lives |
 
-- Own the Puck, King of the Hill, Wreckers, Scrap, Live Wire, Wrecking Buoy and Ninepins can be played solo or in teams
+- Own the Puck, King of the Hill, Wreckers, Scrap and Ducklings can be played solo or in teams
 - Timed games run from half a minute to ten minutes, and never end in a draw: the next point wins
 - 65 maps: paperclip, pretzel, duck, skull, waffle, clover, cogs, a record that turns, a frozen pond and more, with ice, mud, springs, tunnels, turning floors and sliding walls
 - Mix: every game of the party is a different one. Any map: every match is on a different map
@@ -82,6 +74,7 @@ Their script is `tools/lines.txt`. After changing it, run `ELEVENLABS_API_KEY=..
 ## Tests
 
 - `node test/net.test.js` and the other `test/*.js` files need only Node. Whole bot matches are slow in one go, so run slices side by side: `node test/sim.test.js hockey slab,peanut,eye`.
+- `node test/all.js` plays every game on every map it can use, several at a time.
 - `test/*.py` drive a real browser and need Python with Playwright, plus Chrome or Edge. On a Mac, change `--use-angle=d3d11` to `--use-angle=metal` in a scratch copy first.
 - Results that look like failures but are not: 404s for the two fonts, which are left out on purpose; `arenas_check.js` reporting falls on maps with holes; and `fuzz.js` reporting matches that never end, because its idle pretend players may never score and level games play on.
 

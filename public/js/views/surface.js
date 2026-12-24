@@ -60,6 +60,7 @@
     const N = 40, cars = new T.InstancedMesh(new T.BoxGeometry(1.1, .3, .4), new T.MeshBasicMaterial({ color: 0xffffff }), N), at = Array.from({ length: N }, (_, i) => [r() * 190 - 95, i % 2, 7 + r() * 5]), M = new T.Matrix4(), road = new T.Mesh(new T.BoxGeometry(200, .8, 5), roof); cars.instanceColor = new T.InstancedBufferAttribute(new Float32Array(N * 3), 3); cars.frustumCulled = false;
     at.forEach((q, i) => cars.setColorAt(i, TT.col(q[1] ? 0xff3a24 : 0xfff0cc))); road.position.set(0, -4.4, -42.6); G.add(road, cars);
     const step = dt => { at.forEach((q, i) => { q[0] += (q[1] ? 1 : -1) * q[2] * dt; if (q[0] > 95) q[0] = -95; if (q[0] < -95) q[0] = 95; cars.setMatrixAt(i, M.makeTranslation(q[0], -3.8, q[1] ? -43.7 : -41.5)); }); cars.instanceMatrix.needsUpdate = true; }; step(0);
+    G.scale.setScalar(TT.ROOM); G.position.y = -5.2 * (1 - TT.ROOM); // the city keeps its place round the bigger maps, standing on the same water
     return { group: G, step };
   };
   // the colours of the shore, as the water smears them: one strip, read across
@@ -79,12 +80,12 @@
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform float uT; uniform sampler2D uN, uS; uniform mat3 normalMatrix;')
         .replace('#include <normal_fragment_maps>', 'vec3 r1 = texture2D(uN, vP * .045 + uT * vec2(.011, .007)).xyz, r2 = texture2D(uN, vP * .021 - uT * vec2(.006, .009)).xyz; vec2 tilt = (r1.xy + r2.xy - 1.004) * .42; normal = normalize(normalMatrix * vec3(tilt, 1.)); float crest = r1.z * .5 + r2.z * .5; diffuseColor.rgb = mix(diffuseColor.rgb * .66, diffuseColor.rgb * 1.5 + vec3(.0, .03, .025), smoothstep(.36, .68, crest)); vec3 sign = texture2D(uS, vec2(vP.x * .0085 + tilt.x * .055, .5)).rgb; totalEmissiveRadiance += sign * sign * smoothstep(-34., 52., vP.y) * smoothstep(.28, .62, crest) * 1.15;');
     };
-    const mesh = new T.Mesh(new T.PlaneGeometry(420, 420), m); mesh.rotation.x = -PI / 2; mesh.receiveShadow = true; return { mesh, step(dt) { time.value += dt; } };
+    const mesh = new T.Mesh(new T.PlaneGeometry(760, 760), m); mesh.rotation.x = -PI / 2; mesh.receiveShadow = true; return { mesh, step(dt) { time.value += dt; } };
   };
 
   // ---------- tyre marks: drawn once into a picture of the floor, which slowly wears clean ----------
   TT.marks = () => {
-    const W = 80, H = 47, rt = new T.WebGLRenderTarget(1600, 940, { depthBuffer: false, stencilBuffer: false }), cam = new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -1, 1), s = new T.Scene(), fade = new T.Scene(), MAX = 48;
+    const W = 80 * TT.ROOM, H = 47 * TT.ROOM, rt = new T.WebGLRenderTarget(2048, 1204, { depthBuffer: false, stencilBuffer: false }), cam = new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -1, 1), s = new T.Scene(), fade = new T.Scene(), MAX = 48;
     const q = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthTest: false, depthWrite: false }), MAX); q.frustumCulled = false; q.count = 0; s.add(q);
     fade.add(new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .955, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.SrcAlphaFactor })));
     const mesh = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshBasicMaterial({ map: rt.texture, color: 0x000000, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); mesh.rotation.x = -PI / 2; mesh.position.y = .008; mesh.renderOrder = -1; mesh.visible = false;

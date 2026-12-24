@@ -10,10 +10,11 @@
   // An arena may limit itself with only:[mode ids]; a mode may limit itself with arenas:[ids]. Menus and tests ask here.
   TT.fits = (m, a) => (!(m.rink || m.nets) || !!a.rink) && (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink; rink, nets: it needs a map with goals
 
-  const CELL = TT.CELL = 2;                 // deck hatch size
+  const ROOM = TT.ROOM = 1.75;             // how much longer and wider every map is than its plan in arenas/ is drawn: the one number to change for bigger or smaller floors
+  const CELL = TT.CELL = 2 * ROOM;          // deck hatch size: grows with the maps, so pits and belts stay on whole hatches and a map has no more hatches than before
   const P = TT.PHYS = {
     size: 1.8, // every car, on screen and in a crash; t.r starts here
-    accel: 48, boostAccel: 88, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
+    accel: 57, boostAccel: 104, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 36, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
     botPace: [.82, .93, 1], botShove: [.55, .78, .95], botGive: [1.35, 1.14, 1.05], // bots by level: how fast they drive, how hard they shove people, how far people shove them
@@ -73,7 +74,7 @@
     if (w.arena.init) w.arena.init(w);
     // Free-for-alls draw starting spots afresh each round, so no seat keeps the best one. Teams keep their side.
     const spots = w.tubs.map((_, i) => i); if (!w.mode.teams) for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(w.rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-    w.tubs.forEach((t, i) => { t.score = 0; t.ice = 0; t.drift = false; t.lean = t.slid = t.turbo = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
+    w.tubs.forEach((t, i) => { t.score = 0; t.drift = false; t.lean = t.slid = t.turbo = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
     if (w.mode.init) w.mode.init(w);
     w.emit('round', { n: w.round });
   }
@@ -138,7 +139,7 @@
     return angDiff(t.a, go + turn + t.lean);
   }
   function drifting(w, t, mag, ok, dt) {
-    const v = Math.hypot(t.vx, t.vz), can = ok && !(t.ice > 0) && !(t.stun > .12) && !t.fx.goo && !t.fx.tangle && mag > .12, held = !!t.input.drift;
+    const v = Math.hypot(t.vx, t.vz), can = ok && !(t.stun > .12) && !t.fx.goo && !t.fx.tangle && mag > .12, held = !!t.input.drift;
     if (t.drift && !held && can) { const k = stage(t); if (k) { t.turbo = P.burst[k - 1]; w.emit('turbo', { id: t.id, k, x: t.x, z: t.z }); } }
     if (!held || !can) { if (t.drift) w.emit('drift', { id: t.id, on: false }); t.drift = false; t.lean = 0; t.slid = 0; return; }
     if (!t.drift && v > P.slide) { t.drift = true; t.lean = 0; t.slid = 0; w.emit('drift', { id: t.id, on: true }); }
@@ -154,21 +155,21 @@
     const f = w.floorAt(t.x, t.z), floating = t.fx.float > 0;
     const grounded = t.y <= 0.02 && (f || floating) && t.state === 'drive';
     // The wheel is at the front: it pulls the nose round first and the body follows, so a parked car drags its tail and a fast one throws it wide.
-    drifting(w, t, mag, grounded, dt); if (t.turbo > 0) t.turbo = grounded && !(t.ice > 0) && !(t.stun > .12) ? Math.max(0, t.turbo - dt) : 0;
+    drifting(w, t, mag, grounded, dt); if (t.turbo > 0) t.turbo = grounded && !(t.stun > .12) ? Math.max(0, t.turbo - dt) : 0;
     let want = 0, ahead = 0, bite = 0; const a0 = t.a; t.px = t.pz = 0;
     if (grounded) {
-      const fl = f || FLAT, ctl = t.ice > 0 ? 0 : 1 - .85 * Math.min(1, t.stun * 2); // t.ice: frozen solid (Cold Snap), so it only slides
+      const fl = f || FLAT, ctl = 1 - .85 * Math.min(1, t.stun * 2);
       bite = ctl * (t.fx.tangle ? .25 : 1); if (mag > .12) { let off = angDiff(t.a, Math.atan2(n.z, n.x)); if (t.drift) off = slide(w, t, n, dt); want = clamp(off * P.turn, -P.swing, P.swing) * bite; ahead = clamp(off, -P.lead, P.lead) * bite; }
       const y = t.yaw || 0, W = (want * y >= 0 && Math.abs(want) > Math.abs(y) ? P.whip : P.settle) * dt; t.yaw = y + clamp(want - y, -W, W); t.a += t.yaw * dt;
       // A boost starts on a fresh press with enough in the tank, then runs while held: tapping an empty button does nothing, so it is plain when one is on.
       const press = !!n.boost && !t.boostHeld; t.boostHeld = !!n.boost;
-      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo && !(t.ice > 0); t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
+      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
       if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
       const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
       const acc = (t.turbo > 0 ? P.surge : t.boosting ? P.boostAccel : P.accel) * (t.drift ? P.thrust : 1) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (t.fx.goo ? .3 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
       t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
       // friction acts against motion relative to the floor, sideways grip against skid
-      const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0, t.ice > 0 ? 1 : 0);
+      const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0);
       let rx = t.vx - (fl.vx || 0), rz = t.vz - (fl.vz || 0);
       const d = Math.exp(-P.drag * (1 - slip * .7) * (t.drift ? P.hold : 1) * dt); rx *= d; rz *= d;
       const side = -rx * cz + rz * cx, g2 = side * (1 - Math.exp(-P.grip * (1 - slip) * ctl * (t.drift ? .06 : 1) * dt));

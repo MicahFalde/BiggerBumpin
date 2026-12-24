@@ -1,11 +1,11 @@
 // Short Fuse: someone has the bomb. Bump a car to hand it over; whoever holds it when it blows is out. Last car left wins.
 // Six or more cars means two bombs. Events: 'bomb' {id}, 'pass' {id, from}, 'boom' {id, x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, HOT = .55, BLAST = 6;
+  const TT = g.TT, K = TT.kit, HOT = .55, BLAST = 7.5;
   const alive = w => w.tubs.filter(t => t.state !== 'out');
   function give(w) {
     const m = w.m, up = alive(w).filter(t => t.state === 'drive' && !m.bombs.some(b => b.id === t.id)); if (!up.length) return; const t = up[Math.floor(w.rnd() * up.length)];
-    const secs = Math.max(6.5, 12 - m.n * .8) + w.rnd() * 1.5; m.n++; m.bombs.push({ id: t.id, t: secs, of: secs, hot: HOT }); w.emit('bomb', { id: t.id, x: t.x, z: t.z });
+    const secs = Math.max(8, 14 - m.n * .8) + w.rnd() * 1.5; m.n++; m.bombs.push({ id: t.id, t: secs, of: secs, hot: HOT }); w.emit('bomb', { id: t.id, x: t.x, z: t.z });
   }
   function boom(w, b) {
     const t = w.tubs[b.id], x = t.x, z = t.z; t.state = 'out'; t.item = null; t.fx = {}; t.score = w.tubs.length - alive(w).length - 1; w.m.gone.push(t.id); t.outs++; w.emit('boom', { id: t.id, by: b.from == null ? -1 : b.from, x, z });

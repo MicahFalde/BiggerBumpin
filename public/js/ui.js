@@ -276,7 +276,7 @@
     au('event', e, w); TT.talk.event(e, w);
     const S = M.opts.seats, src = i => (S[i] && S[i].src) || null, pad = i => { const s = src(i); return s && s[0] === 'p' ? +s.slice(1) : -1; };
     const fx = (i, m) => { const p = pad(i); if (p >= 0) TT.net.toPad(p, Object.assign({ t: 'fx' }, m)); }, rum = (i, v) => { const s = src(i); if (s) TT.input.rumble(s, Math.min(1, v)); };
-    const side = i => Math.max(-1, Math.min(1, w.tubs[i].x / 22)) * .6;
+    const side = i => Math.max(-1, Math.min(1, w.tubs[i].x / (22 * TT.ROOM))) * .6;
     if (e.t === 'flare') { fx(e.id, { k: 'flare', n: e.k }); rum(e.id, .12 * e.k); if (src(e.id)) au('sfx', 'flare', { k: e.k, pan: side(e.id) }); }
     if (e.t === 'turbo') { rum(e.id, .3); au('sfx', 'turbo', { k: e.k, pan: side(e.id) }); }
     if (e.t === 'drift' && !e.on) fx(e.id, { k: 'flare', n: 0 });
@@ -291,23 +291,11 @@
     else if (e.t === 'bomb' || e.t === 'pass') { const b = w.m.bombs.find(q => q.id === e.id); fx(e.id, { k: 'power', item: 'bomb', s: b ? b.t : 0 }); rum(e.id, .6); if (e.from != null) fx(e.from, { k: 'power', item: null }); }
     else if (e.t === 'boom') { koFeed(-1, e.id, 'out'); fx(e.id, { k: 'fall' }); fx(e.id, { k: 'power', item: null }); rum(e.id, 1); }
     else if (e.t === 'rust') { koFeed(e.by, e.id, 'rusty'); fx(e.id, { k: 'fall' }); rum(e.id, .6); }
-    else if (e.t === 'sling') { fx(e.to, { k: 'hit', p: e.power }); rum(e.to, .35 + e.n * .25); rum(e.id, .3); if (e.n > 1) koFeed(e.id, e.to, 'slung', true); }
-    else if (e.t === 'pin') rum(e.id, .2);
     else if (e.t === 'caught') { feed(e.id, 'stuck in paint'); rum(e.id, .8); }
-    else if (e.t === 'strike') { feed(e.id, 'strike'); rum(e.id, .8); }
     else if (e.t === 'towed') { koFeed(-1, e.id, 'towed'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
     else if (e.t === 'puff') { feed(e.id, 'puffs up'); rum(e.id, .7); }
     else if (e.t === 'bowl') rum(e.to, .5);
     else if (e.t === 'cut') { rum(e.by, .3); rum(e.id, .4); if (e.n > 2) koFeed(e.by, e.id, `lost ${e.n} ducklings`, true); }
-    else if (e.t === 'freeze') { koFeed(e.by, e.id, 'frozen'); fx(e.id, { k: 'fall' }); rum(e.id, .8); rum(e.by, .3); }
-    else if (e.t === 'thaw') rum(e.id, .3);
-    else if (e.t === 'snap') banner('All frozen', TEAM()[e.team], 1.6);
-    else if (e.t === 'gulp') { koFeed(e.by, e.id, 'down the drain'); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
-    else if (e.t === 'holed') { feed(e.id, e.n > 1 ? 'long putt' : 'in the cup'); rum(e.id, .5); }
-    else if (e.t === 'load') rum(e.id, .2);
-    else if (e.t === 'fire') rum(e.id, .35);
-    else if (e.t === 'shot') { koFeed(e.by, e.id, 'hit', true); fx(e.id, { k: 'fall' }); rum(e.id, .9); }
-    else if (e.t === 'squash') { koFeed(-1, e.id, 'flattened'); fx(e.id, { k: 'fall' }); rum(e.id, 1); }
     else if (e.t === 'grab') { feed(e.id, 'has the flag'); rum(e.id, .3); }
     else if (e.t === 'crown') rum(e.id, .3);
     else if (e.t === 'spill') { if (e.by != null) rum(e.id, .4); }
@@ -386,10 +374,10 @@
       const b = Math.round(t.boost * 40) / 40; if (c.b !== b) { c.b = b; c.bst.style.transform = `scaleX(${b})`; }
       const st = t.state === 'out' ? 'out' : t.state === 'drive' ? '' : 'away'; if (c.st !== st) { c.st = st; c.el.classList.toggle('away', st === 'away'); c.el.classList.toggle('out', st === 'out'); }
       const pv = M.prev[i]; pv.bt = (pv.bt || 0) + dt; // whirr and spark crackle while the pole sparks: on boost start, then every .7 s
-      if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / 22)) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
+      if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
       const sc = M.opts.seats[i].src; if (sc && sc[0] === 'p' && (pv.boost !== t.boosting || (pv.gt = (pv.gt || 0) + dt) > 1)) { pv.gt = 0; TT.net.toPad(+sc.slice(1), { t: 'fx', k: 'boost', on: t.boosting ? 1 : 0, v: Math.round(t.boost * 100) / 100 }); } // the phone's button drains and fills with it
       pv.boost = t.boosting;
-      const slip = t.state === 'drive' && t.y < .1 ? Math.abs(-t.vx * Math.sin(t.a) + t.vz * Math.cos(t.a)) : 0; pv.sk = (pv.sk || 0) - dt; if (t.drift && slip > 4 && pv.sk <= 0) { pv.sk = .2; au('sfx', 'skid', { pan: Math.max(-1, Math.min(1, t.x / 22)) * .6, power: Math.min(1, slip / 12) }); }
+      const slip = t.state === 'drive' && t.y < .1 ? Math.abs(-t.vx * Math.sin(t.a) + t.vz * Math.cos(t.a)) : 0; pv.sk = (pv.sk || 0) - dt; if (t.drift && slip > 4 && pv.sk <= 0) { pv.sk = .2; au('sfx', 'skid', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: Math.min(1, slip / 12) }); }
       const tag = M.tags[i]; if (tag) {
         const on = t.state === 'drive' && w.phase !== 'over';
         if (on) { const p = G.view.project(t.x, t.y + (w.mode.hp || w.mode.charge ? 4.05 : c.mark === 'bomb' ? 4.1 : c.mark === 'has' && w.mode.id === 'hill' ? 3.8 : c.mark === 'has' && w.mode.id === 'puffer' ? 5.35 : 2.3), t.z); tag.style.transform = `translate(${p.x | 0}px,${p.y | 0}px) translate(-50%,-100%)`; }
@@ -542,10 +530,10 @@
 
   // Title
   SCR.title = {
-    enter(arg, was) { P = null; if (!M || M.kind !== 'bg' || G.w.phase === 'over') startBg(); G.view.leave(.33, .03); }, leave() { G.view.leave(0, null); },
-    html: () => `<h1 class="word" style="--n:${Math.max(6, NAME.length)}">${esc(NAME)}</h1>
-      <nav class="menu">${qrCode()}${btn('party', 'party', 'Party', { attrs: 'data-first data-primary' })}${btn('season', 'season', 'Season')}${btn('settings', 'settings', 'Settings', {})}</nav>`
+    enter(arg, was) { P = null; if (!M || M.kind !== 'bg' || G.w.phase === 'over') startBg(); G.view.leave(0, null); if (!SCR.title.warm) { SCR.title.warm = true; G.view.update(G.w, 0); G.view.render(); } TT.title.on(G.view); }, leave() { TT.title.off(G.view); }, // warm: the match behind is drawn once first, so leaving the home screen never waits for the graphics card
+    html: () => `<h1 class="unseen">${esc(NAME)}</h1><nav class="menu">${word('party', 'Party', 'data-first data-primary')}${word('season', 'Season')}${word('settings', 'Settings')}</nav>${qrCode()}` // the name itself is the lit sign in title.js
   };
+  const word = (f, label, attrs) => btn(f, f, `<span class="unseen">${label}</span>${TT.letters(label)}`, { attrs });
   const qrCode = () => { const n = TT.net.nets || [], x = n[Math.min(L.net, n.length - 1)]; return x ? `<div class="code">${x.qr}</div>` : ''; };
   ACT.party = () => { dropPhones(); go('join'); }; ACT.season = () => go('season'); ACT.settings = () => go('settings');
 
@@ -733,7 +721,7 @@
   ACT.quit = () => { closeLayer(); G.paused = false; const k = M && M.kind; if (k === 'party' && party() && P.i) return ACT.finish(); M = null; P = null; keep(); startBg(); go(k === 'season' ? 'season' : 'title'); };
 
   // Results
-  const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : w.mode.id === 'anvils' ? ['', ' squash'] : w.mode.id === 'plug' ? ['', ' plunge'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? (b === ' squash' ? 'es' : 's') : ''}`; };
+  const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? 's' : ''}`; };
   SCR.results = {
     enter() { au('music', 'results'); settle(); },
     back() { ACT.change(); },

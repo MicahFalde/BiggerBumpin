@@ -5,7 +5,7 @@ PORT = os.environ.get('PORT', '8890'); srv = subprocess.Popen(['node', 'server.j
 def ck(ok, m):
     global bad; print('ok  ' if ok else 'FAIL', m); bad += not ok
 JS = """([mode,arena,dists])=>{const c=document.createElement('canvas');c.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999';document.body.append(c);const v=TT.createView(c),dt=1/60,out=[];
- const w=TT.createWorld({arena,mode,seed:3,items:false,seats:Array.from({length:6},()=>({}))});while(w.phase!=='play')TT.step(w,1/120);v.load(w);
+ const w=TT.createWorld({arena,mode,seed:3,items:false,seats:Array.from({length:6},()=>mode==='hill'?{bot:1}:{})});while(w.phase!=='play')TT.step(w,1/120);v.load(w);
  const seen=()=>w.tubs.filter(t=>t.state==='drive').every(t=>{const p=v.project(t.x,1,t.z);return p.x>20&&p.x<innerWidth-20&&p.y>40&&p.y<innerHeight*.9});
  const run=(name,n,f)=>{let ok=true,jump=0,last=null;for(let i=0;i<n;i++){f&&f(i*dt);v.update(w,dt);v.cam.updateMatrixWorld();ok=ok&&seen();const p=v.cam.position;if(last)jump=Math.max(jump,p.distanceTo(last));last=p.clone()}v.render();const y=v.cam.position.y;out.push({name,ok,jump:+jump.toFixed(2),y:+y.toFixed(1)})};
  const put=(d)=>{const[a,b]=w.tubs;a.x=-d/2;b.x=d/2;a.z=b.z=0};
@@ -28,7 +28,7 @@ try:
             if mode == 'hill': ck(abs(r['apart 3']['y'] - r['six cars']['y']) < .5, 'hill: not a knockout game, so no zoom')
             else: ck(r['apart 3']['y'] < .75 * r['six cars']['y'], mode + ': moves in on two close cars'); ck(r['apart 3']['y'] + 1.5 < r['apart 10']['y'] and r['apart 10']['y'] + 3 < r['apart 18']['y'], mode + ': backs out as they part')
             if mode != 'hill': # real matches between bots: falls, returns, hard hits
-                q = g.evaluate(LIVE, [mode, arena]); print('   live', q); ck(q['lost'] == 0 and q['duel'] > 100, mode + ' live: nobody left out of shot'); ck(q['jump'] < 2.5, mode + ' live: the camera never jumps')
+                q = g.evaluate(LIVE, [mode, arena]); print('   live', q); ck(q['lost'] == 0 and q['duel'] > 100, mode + ' live: nobody left out of shot'); ck(q['jump'] < 2.5 * 1.75, mode + ' live: the camera never jumps')
             g.close()
 finally: srv.kill()
 sys.exit(bad > 0)

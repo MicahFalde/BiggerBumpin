@@ -21,6 +21,7 @@
     };
     return kit;
   }
+  TT.tubKit = () => { const k = newKit(); k.lamps = car => { const B = BODY[car], n = B.top[B.top.length - 1][0] - .15; return [n, curve(B.top)(n + .05) - .03, curve(B.wide)(n + .05) * .74]; }; return k; }; // a kit for a scene of one's own, and where a car's headlights sit
   const gameKit = () => (K && K.alive ? K : (K = newKit()));
 
   // ---------- geometry ----------

@@ -8,8 +8,8 @@
   const sawn = (w, c) => (w.arena.lanes || []).some(l => { const dx = l.x2 - l.x1, dz = l.z2 - l.z1, k = TT.clamp(((c.x - l.x1) * dx + (c.z - l.z1) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(c.x - l.x1 - dx * k, c.z - l.z1 - dz * k) < 2; }); // a bay across a saw groove, only when nothing else is free
   function open(w) {
     const m = w.m, n = up(w).length, want = n >= 6 ? n - 2 : n - 1; m.bays = [];
-    for (let i = 0; i < want; i++) { let best = null, bs = -1; for (let q = 0; q < 12; q++) { const c = K.spot(w, null, 2.8); if (!c) continue; const s = Math.min(9, ...m.bays.map(b => Math.hypot(b.x - c.x, b.z - c.z))) + Math.min(4, ...up(w).map(t => Math.hypot(t.x - c.x, t.z - c.z))) - (sawn(w, c) ? 20 : 0); if (s > bs) { bs = s; best = c; } } if (best) m.bays.push({ x: best.x, z: best.z, a: w.rnd() < .5 ? 0 : Math.PI / 2, id: -1 }); }
-    m.stage++; m.left = m.of = Math.max(5, 7.5 - m.stage * .5); w.emit('bays', { n: m.bays.length });
+    for (let i = 0; i < want; i++) { let best = null, bs = -1; for (let q = 0; q < 12; q++) { const c = K.spot(w, null, 2.8); if (!c) continue; const s = Math.min(16, ...m.bays.map(b => Math.hypot(b.x - c.x, b.z - c.z))) + Math.min(4, ...up(w).map(t => Math.hypot(t.x - c.x, t.z - c.z))) - (sawn(w, c) ? 20 : 0); if (s > bs) { bs = s; best = c; } } if (best) m.bays.push({ x: best.x, z: best.z, a: w.rnd() < .5 ? 0 : Math.PI / 2, id: -1 }); }
+    m.stage++; m.left = m.of = Math.max(6, 9 - m.stage * .5); w.emit('bays', { n: m.bays.length });
   }
   function buzz(w) {
     const m = w.m, all = up(w); w.emit('buzz', {}); let stay = m.bays.map(b => holder(w, b)).filter(i => i >= 0);

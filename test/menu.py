@@ -10,7 +10,7 @@ try:
     st=lambda:g.evaluate('TT.ui.state()'); K=lambda k,n=1:[(g.keyboard.press(k),time.sleep(.05)) for _ in range(n)]; shot=lambda n:(time.sleep(.6),g.screenshot(path=SH+n+'.png')); cut=lambda n:(lambda c:ck(not c,f'{n}: nothing cut off '+str(c)))(g.evaluate(CUT))
     pic=lambda:g.evaluate("(()=>{const i=[...document.querySelectorAll('#shot img:not(.out)')].pop();return i?i.src.split('/').pop():''})()")
     g.goto('http://localhost:'+PT); g.wait_for_function('window.TT&&TT.ui'); time.sleep(1); shot('title'); g.click('[data-f=party]'); time.sleep(.3); K('Enter'); time.sleep(.3); shot('join'); g.evaluate("TT.ui.go('pick')"); time.sleep(.8)
-    ck(st()['stage']=='game','starts at the games'); shot('game'); cut('games'); rows=g.locator('.pick .modes .thin'); ck(rows.count()==25 and g.evaluate("[...document.querySelectorAll('.modes .thin')].every(e=>e.children[1].textContent.length>8)"),'25 rows, each with a description')
+    ck(st()['stage']=='game','starts at the games'); shot('game'); cut('games'); rows=g.locator('.pick .modes .thin'); ck(rows.count()==17 and g.evaluate("[...document.querySelectorAll('.modes .thin')].every(e=>e.children[1].textContent.length>8)"),'17 rows, each with a description')
     was=st()['pick']; g.locator('.modes .thin:visible').nth(3).hover(); time.sleep(.2); ck(st()['pick']==was and st()['stage']=='game','hovering a game picks nothing')
     g.evaluate("document.querySelector('[data-f=m-hill]').scrollIntoView()"); g.click('[data-f=m-hill]'); time.sleep(.4); ck(st()['stage']=='map' and st()['pick']['mode']=='hill','a click on a game opens its maps'); cut('maps')
     seen=[]

@@ -10,6 +10,6 @@ ck(d.min>grip.min+1,'and keeps its speed through the turn: '+d.min.toFixed(1)+' 
 ck(d.ev.some(e=>e[1]==='flare'&&e[2]===2)&&d.ev.some(e=>e[1]==='turbo'&&e[2]===2),'a long one stores the big burst '+JSON.stringify(d.ev));
 ck(d.top>grip.top+4&&d.top>H.boostAccel/H.drag*.6,'which is quick: '+d.top.toFixed(1)+' against '+grip.top.toFixed(1));ck(!grip.ev.length,'no drift, no events');
 {const{w,t}=car();t.input={x:1,z:0,drift:true};for(let i=0;i<240;i++)TT.step(w,dt);const c=t.slid;t.input={x:1,z:0};TT.step(w,dt);ck(c===0&&!t.turbo,'driving straight with it held stores nothing')}
-{const{w,t}=car();for(let i=0;i<120;i++){t.input={x:1,z:0};TT.step(w,dt)}for(let i=0;i<100;i++){t.input={x:0,z:-1,drift:true};TT.step(w,dt)}const c=t.slid;t.ice=2;TT.step(w,dt);ck(c>0&&!t.drift&&!t.slid&&!t.turbo,'freezing loses it');}
+{const{w,t}=car();for(let i=0;i<120;i++){t.input={x:1,z:0};TT.step(w,dt)}for(let i=0;i<100;i++){t.input={x:0,z:-1,drift:true};TT.step(w,dt)}const c=t.slid;t.fx.goo=2;TT.step(w,dt);ck(c>0&&!t.drift&&!t.slid&&!t.turbo,'wet paint loses it');}
 {const{w,t}=car();for(let i=0;i<40;i++){t.input={x:0,z:0,drift:true};TT.step(w,dt)}ck(!t.drift&&Math.hypot(t.vx,t.vz)<.1,'nothing happens standing still')}
 console.log(bad?bad+' failed':'all ok');process.exit(bad?1:0);

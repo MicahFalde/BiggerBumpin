@@ -17,7 +17,7 @@ try:
     if 'menu' in parts:
       for W,H in ((1366,768),(1920,1080)):
         g=host(W,H); K=lambda k,n=1:[(g.keyboard.press(k),time.sleep(.06)) for _ in range(n)]
-        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); ids=g.evaluate('Object.keys(TT.modes)'); ck(len(ids)==24,f"{len(ids)} modes")
+        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); ids=g.evaluate('Object.keys(TT.modes)'); ck(len(ids)==16,f"{len(ids)} modes")
         K('ArrowUp',30); seen=set()
         for _ in range(30): seen.add(st(g)['focus'][2:]); K('ArrowDown')
         ck(set(ids)<=seen,'arrows reach every game')
@@ -33,7 +33,7 @@ try:
     if hud:
       only=hud[0][4:].split(',') if ':' in hud[0] else None; g=host(); g.add_init_script('sessionStorage.clear()')
       SHOW="""([mode,arena,teams,cond])=>{const G=TT.game,S=TT.ui.state();localStorage.setItem('tt.pick',JSON.stringify({mode,arena,teams}));return 1}"""
-      for mode,arena,teams,cond in (('own','slab',True,'w.clock>20'),('hill','pinball',False,'w.clock>14&&w.m.king>=0'),('flag','eye',False,"w.m.goals[0]+w.m.goals[1]>0"),('wreck','zigzag',True,'w.clock>25'),('scrap','lanes',False,'w.tubs.filter(t=>t.state=="out").length==3'),('fuse','peanut',False,'w.m.bombs.some(b=>b.t<1.6)'),('rust','pinball',False,'w.tubs.filter(t=>t.rust).length==4'),('wire','pits',True,'w.clock>20'),('buoy','zigzag',True,'w.clock>12&&w.m.buoys.filter(p=>Math.hypot(p.vx,p.vz)>14).length>1'),('pins','eye',False,'w.clock>15&&w.m.racks.some(r=>r.pins.some(p=>!p.up&&p.t<.3)&&r.pins.some(p=>p.up))'),('bays','pinball',False,'w.m.left<1.6&&w.m.stage>1'),('puffer','peanut',False,'w.clock>14&&w.m.air>6&&w.m.air<8.5')):
+      for mode,arena,teams,cond in (('own','slab',True,'w.clock>20'),('hill','pinball',False,'w.clock>14&&w.m.king>=0'),('flag','eye',False,"w.m.goals[0]+w.m.goals[1]>0"),('wreck','zigzag',True,'w.clock>25'),('scrap','lanes',False,'w.tubs.filter(t=>t.state=="out").length==3'),('fuse','peanut',False,'w.m.bombs.some(b=>b.t<1.6)'),('rust','pinball',False,'w.tubs.filter(t=>t.rust).length==4'),('bays','pinball',False,'w.m.left<1.6&&w.m.stage>1'),('puffer','peanut',False,'w.clock>14&&w.m.air>6&&w.m.air<8.5')):
         if only and mode not in only: continue
         g.evaluate(SHOW,[mode,arena,teams,'']); g.reload(); g.wait_for_function('window.TT&&TT.ui'); time.sleep(.3); [(g.keyboard.press('Enter'),time.sleep(.08)) for _ in range(3)]; time.sleep(.8); pick(g); g.keyboard.press('Space'); time.sleep(.4); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.1)) for _ in range(8) if st(g)['screen']=='sides']; time.sleep(.9)
         ck(g.evaluate('TT.game.w.mode.id')==mode and st(g)['screen']=='play',mode+' starts')

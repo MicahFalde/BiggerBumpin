@@ -9,7 +9,7 @@ const drive = (w, t, pts, secs, sp) => { let i = 0, s = 0; while (i < pts.length
   Object.assign(t, { x: -14, z: 0, vx: 20, vz: 0, a: 0 }); t.input = { x: 0, z: 0 }; for (let q = 0; q < 1; q += dt) TT.step(w, dt); console.log('let go at 20: a second later', Math.hypot(t.vx, t.vz).toFixed(1)); }
 for (const e of [-1, 1]) {
   const w = world('hockey', [{}, {}]), t = w.tubs[0]; park(w, [0]); Object.assign(t, { x: e * (R.GX - 5), z: 0, vx: 0, vz: 0 }); const a = drive(w, t, [[e * (R.GX + 2.1), 0]], 4, 8), into = Math.abs(t.x) > R.GX + .8, b = drive(w, t, [[e * (R.GX - 5), 0]], 4, 8); ck(a > 0 && into && b > 0, `a car drives into the goal and out (${e})`);
-  Object.assign(t, { x: e * (R.GX - 3), z: 7, vx: 0, vz: 0 }); const y = R.GX + R.D + 2; ck(drive(w, t, [[e * R.GX, 7], [e * y, 5.4], [e * y, -5.4], [e * R.GX, -7]], 14, 7) > 0, `a car laps behind the goal (${e})`);
+  Object.assign(t, { x: e * (R.GX - 3), z: R.GOAL + 3, vx: 0, vz: 0 }); const y = R.GX + R.D + 3, o = R.GOAL + 3; ck(drive(w, t, [[e * R.GX, o], [e * y, o - 2], [e * y, 2 - o], [e * R.GX, -o]], 14, 9) > 0, `a car laps behind the goal (${e})`);
 }
 { const w = world('hockey', [{}, {}, {}]), [a, b, c] = w.tubs; b.team = 1; a.team = c.team = 0; Object.assign(b, { x: 15, z: 0, vx: 0, vz: 0, a: Math.PI }); Object.assign(a, { x: 11, z: .9, vx: 0, vz: 0, a: 0 }); Object.assign(c, { x: 11, z: -1.4, vx: 0, vz: 0, a: 0 }); Object.assign(w.m.puck, { x: 17.6, z: 0, vx: 0, vz: 0 });
   a.input = c.input = { x: 1, z: 0 }; b.input = { x: -.6, z: 0 }; for (let s = 0; s < 4 && !w.m.goals[0]; s += dt) TT.step(w, dt); ck(w.m.goals[0] === 1, 'two cars shove a defender and the puck into the goal, ' + b.x.toFixed(1)); }

@@ -44,12 +44,15 @@ kbd { font: inherit; font-size: .95rem; background: var(--paper); color: var(--i
 kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; height: 1.7rem; display: inline-grid; place-items: center; padding: 0; }
 
 /* title */
-.scr-title .word { position: fixed; left: 2rem; top: 2.2rem; font-size: 8rem; line-height: 1; color: var(--ink); text-shadow: .035em .045em 0 var(--coral); letter-spacing: .02em; padding: 0 .1em .1em 0; pointer-events: none !important; }
-.scr-title .menu { position: fixed; left: 2rem; bottom: 2rem; width: 21rem; display: grid; gap: .4rem; }
-.scr-title .menu .sign { text-align: left; font-size: 1.6rem; min-height: 3.5rem; padding: 0 1.3rem .15rem; background: var(--board); box-shadow: none; border-radius: .45rem; outline-offset: 0; }
-.scr-title .menu .sign.f { background: var(--sun); }
-.scr-title .menu .code { order: 9; width: 100%; aspect-ratio: 1; background: #fff; border-radius: .45rem; overflow: hidden; margin-top: .4rem; }
-.scr-title .menu .code svg { width: 100%; height: 100%; display: block; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scr-title .menu { position: fixed; left: 3.4rem; bottom: 2rem; display: grid; justify-items: start; }
+.scr-title .menu .sign { background: none; box-shadow: none; border-radius: 0; padding: 0 1.4rem 0 0; height: 3.7rem; display: flex; align-items: center; color: var(--ink); outline: 0; }
+.scr-title .menu svg { height: 3.5rem; width: calc(var(--w) * 3.5rem); display: block; overflow: visible; }
+.scr-title .menu path { stroke-width: 12; transition: stroke-width .12s; }
+.scr-title .menu .sign.f { color: var(--sun); }
+.scr-title .menu .sign.f path { stroke-width: 18.5; }
+.scr-title .code { position: fixed; right: 3.4rem; bottom: 2.6rem; width: 11rem; height: 11rem; padding: 1rem; background: #fff; border-radius: .3rem; }
+.scr-title .code svg { width: 100%; height: 100%; display: block; }
 
 /* join */
 .scr-join { display: grid; grid-template-columns: minmax(0, 27vw) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.2rem 1.4rem; padding: 5rem 2rem 1.4rem; }
@@ -333,7 +336,7 @@ kbd.pad.y { background: #f2b632; color: var(--dark); }
 
 @media (prefers-reduced-motion: reduce) {
   .pc.flash, #hud .ban.pop b { animation: none; }
-  .sign, .step, .cup { transition: none; }
+  .sign, .step, .cup, .scr-title .menu path { transition: none; }
 }
 
 /* picking sides: every car is a bar on its own line, and slides under its team */

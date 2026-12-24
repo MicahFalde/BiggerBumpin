@@ -6,7 +6,7 @@ from steps import pick
 PT = os.environ.get('PORT', '8814'); R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S = os.path.join(R, 'test', 'shots'); os.makedirs(S, exist_ok=True)
 args = sys.argv[1:]; size = args.pop(0) if args and 'x' in args[0] and args[0][0].isdigit() else '1366x768'; W, H = map(int, size.split('x'))
 RUNS = [('Overboard', 'Zigzag'), ('Hockey', 'Slab'), ('Pearl Rush', 'Pinball'), ('Beach Ball', 'Eye'), ('Fresh Paint', 'Peanut'), ('Gull Trouble', 'Pits'),
-        ('Own the Puck', 'Slab'), ('King of the Hill', 'Pits'), ('Capture the Flag', 'Eye'), ('Wreckers', 'Zigzag'), ('Scrap', 'Pinball'), ('Short Fuse', 'Peanut'), ('Rust', 'Eye'), ('Live Wire', 'Pinball')]
+        ('Own the Puck', 'Slab'), ('King of the Hill', 'Pits'), ('Capture the Flag', 'Eye'), ('Wreckers', 'Zigzag'), ('Scrap', 'Pinball'), ('Short Fuse', 'Peanut'), ('Rust', 'Eye')]
 if args: RUNS = [r for r in RUNS if r[0] in args]
 srv = subprocess.Popen(['node', 'server.js'], cwd=R, env={**os.environ, 'PORT': PT}, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT); time.sleep(1.2); errs, bad = [], []
 CUT = '''() => [...document.querySelectorAll('#hud .nt, .rank span, .sign')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden').map(e => e.textContent)'''

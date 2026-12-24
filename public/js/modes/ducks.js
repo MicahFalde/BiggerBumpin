@@ -3,7 +3,7 @@
 // t.score is the length of the line. trail(w, t, i) is where duckling i of a line is. Events: 'duck' {id, x, z}, 'scatter' {id, by, n, x, z}, 'cut' {id, by, n, x, z}.
 (function (g) {
   const TT = g.TT, K = TT.kit, TIME = 90, GAP = .3, FIRST = 2.3, NEXT = 1.25, HARD = 11, GRACE = 1.4, PHYS = { fric: 2.6, bounce: .3, slope: .5, wall: .5 };
-  const live = t => t.state === 'drive', most = w => 12 + w.tubs.length * 3;
+  const live = t => t.state === 'drive', most = w => 20 + w.tubs.length * 3;
   function trail(w, t, i) { const l = w.m.trail[t.id], k = Math.min(l.length - 1, Math.round((FIRST + i * NEXT) / GAP)); return l[k] || [t.x, t.z]; }
   function loose(w, x, z, o) { return w.addProp(Object.assign({ kind: 'duck', x, z, y: 0, vx: 0, vz: 0, vy: 0, r: .5, wait: 0, from: -1, a: w.rnd() * 6.28, step: waddle }, o)); }
   function waddle(w, p, dt) {
@@ -19,10 +19,10 @@
   function spawn(w) { const on = w.props.filter(p => p.kind === 'duck'), c = K.spot(w, c => !on.some(p => Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 4)); if (c) loose(w, c.x, c.z, { y: 3 }); }
   TT.mode({
     id: 'ducks', name: 'Ducklings', either: true, openEdge: false, goal: 'Grow the longest line', what: 'Grow a line of ducklings. Cut through theirs', time: TIME,
-    init(w) { w.m = { next: .9, trail: w.tubs.map(t => [[t.x, t.z]]), hurt: w.tubs.map(() => -9), n: 0 }; if (w.mode.teams) w.m.goals = [0, 0]; for (let i = 0; i < w.tubs.length + 3; i++) spawn(w); K.clock(w, TIME); },
+    init(w) { w.m = { next: .9, trail: w.tubs.map(t => [[t.x, t.z]]), hurt: w.tubs.map(() => -9), n: 0 }; if (w.mode.teams) w.m.goals = [0, 0]; for (let i = 0; i < w.tubs.length + 9; i++) spawn(w); K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m, free = w.props.filter(p => p.kind === 'duck' && !p.dead); m.next -= dt; m.n++;
-      if (m.next <= 0) { m.next = .6; if (free.length + w.tubs.reduce((n, t) => n + t.score, 0) < most(w)) spawn(w); }
+      if (m.next <= 0) { m.next = .4; if (free.length + w.tubs.reduce((n, t) => n + t.score, 0) < most(w)) spawn(w); }
       for (const t of w.flip ? w.tubs : w.tubs.slice().reverse()) {
         if (!live(t)) continue; const l = m.trail[t.id], d = Math.hypot(t.x - l[0][0], t.z - l[0][1]);
         if (d > 6) l.length = 0; if (d > 6 || d >= GAP) { l.unshift([t.x, t.z]); if (l.length > 160) l.length = 160; } // through a tunnel or back from a splash: the line forms again behind the car

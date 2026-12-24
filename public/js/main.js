@@ -18,7 +18,7 @@
   function frame(now) {
     requestAnimationFrame(frame); const raw = (now - last) / 1000 || 0, dt = Math.min(.1, raw); last = now; const w = G.w; if (!w) return;
     if (!G.paused) {
-      sharpness(raw);
+      sharpness(raw); if (G.view.stage) { G.view.stage.step(dt); return G.view.render(); } // the match behind the home screen waits
       G.opts.seats.forEach((s, i) => { if (!s.src) return; const t = w.tubs[i], n = TT.input.read(s.src); if (n) { t.bot = null; t.input = n; } else if (t.bot == null) t.bot = 1; }); // a dropped phone hands over to a bot
       acc += dt; while (acc >= TT.CONFIG.step / 2) { TT.step(w, TT.CONFIG.step); acc -= TT.CONFIG.step; } // to the nearest step, so a steady screen gets a steady number of steps
       for (const e of w.events) { G.view.event(w, e); for (const f of G.listeners) f(e, w); } w.events.length = 0;

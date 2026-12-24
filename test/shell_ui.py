@@ -88,7 +88,7 @@ try:
     if PART != 'party':
       if PART == 'season': g.evaluate('mkpad(0)'); time.sleep(.2); tap(A); time.sleep(.3); g.keyboard.press('ShiftLeft'); time.sleep(.2); g.keyboard.press('Escape'); time.sleep(.3); check(st()['screen'] == 'title', 'back at the home screen')
       # season by keyboard
-      g.keyboard.press('KeyD'); g.keyboard.press('ShiftLeft'); time.sleep(.3); check(st()['screen'] == 'title', 'someone who is not captain cannot use the home screen'); tap(RIGHT) if st()['focus'] == 'party' else None; tap(A); time.sleep(.4); check(st()['screen'] == 'season', 'the captain opens season: ' + st()['screen']); shot('10_season')
+      g.keyboard.press('KeyD'); g.keyboard.press('ShiftLeft'); time.sleep(.3); check(st()['screen'] == 'title', 'someone who is not captain cannot use the home screen'); tap(DOWN) if st()['focus'] == 'party' else None; tap(A); time.sleep(.4); check(st()['screen'] == 'season', 'the captain opens season: ' + st()['screen']); shot('10_season')
       g.keyboard.press('KeyD'); g.keyboard.press('KeyW'); time.sleep(.1); f = st()['focus']; print('season focus', f)
       g.click('[data-f=cup0]'); time.sleep(4.5); check(st()['screen'] == 'play' and st()['match']['kind'] == 'season', 'season cup starts'); shot('11_season_play')
       g.evaluate('TT.endMatch(TT.game.w, TT.rank(TT.game.w, t=>(t.id===0?99:0)-t.id))'); time.sleep(5); check(st()['screen'] == 'results', 'season results'); shot('12_season_results')
@@ -98,8 +98,8 @@ try:
       check(g.evaluate('TT.season.isOpen(1) && TT.season.unlocked("c", 5)'), 'podium opens next cup and unlocks a paint')
       g.click('[data-f=season]'); time.sleep(.6); check(st()['screen'] == 'season', 'back to season'); shot('14_season_after')
       g.evaluate("document.querySelector('.cups') && 0"); g.keyboard.press('Escape'); time.sleep(.4)
-      g.evaluate("(()=>{const h=document.querySelector('.word');h.textContent='Splashboards';h.style.setProperty('--n',12)})()"); time.sleep(.2); shot('15_title_12')
-      bx = g.evaluate("(()=>{const r=document.querySelector('.word').getBoundingClientRect(),q=document.createRange();q.selectNodeContents(document.querySelector('.word'));const t=q.getBoundingClientRect();return [t.left,t.right,innerWidth]})()"); check(bx[0] >= 0 and bx[1] <= bx[2], f'12-letter name fits {bx}')
+      shot('15_title_again')
+      bx = g.evaluate("(()=>{const q=TT.game.view.stage,b=new THREE.Box3().setFromObject(q.sign.children[0]),x=[];for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])x.push(new THREE.Vector3(X,Y,b.max.z).project(q.cam));return [Math.min(...x.map(p=>p.x)),Math.max(...x.map(p=>p.x)),Math.max(...x.map(p=>p.y))]})()"); check(bx[0] > -1 and bx[1] < 1 and bx[2] < 1, f'the name on the home screen is whole {bx}')
       g.evaluate('TT.season.reset()')
       print('rumbles', g.evaluate('__pads[0].vibrationActuator.n'))
     b.close()

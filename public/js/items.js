@@ -5,16 +5,16 @@
 (function (g) {
   const TT = g.TT = g.TT || {};
   const IT = TT.ITEM = {
-    gap: [3.5, 6],          // seconds between pickup spawns
+    gap: [2, 3.6],          // seconds between pickup spawns
     first: 2.5,             // first spawn after "go"
     grab: 2.1,              // pickup radius
     anchor: { time: 5, mass: 2.6 },
-    horn: { reach: 7.5, push: 19, stun: .25, proof: 1.2 },
-    kelp: { speed: 24, fly: .75, life: 6, r: 1.4, tangle: 1.9, proof: 1.8 },
+    horn: { reach: 9, push: 19, stun: .25, proof: 1.2 },
+    kelp: { speed: 24, fly: 1, life: 6, r: 1.4, tangle: 1.9, proof: 1.8 },
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
     spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
-    magnet: { time: 10, reach: 15, pull: 50, grip: 260, cut: .22, knock: 9, slack: .5, far: 80, tug: 9, drift: 4.5 }, // inside reach: pull and grip. Beyond it, right across the map: a light tug that brings the puck in at walking pace
+    magnet: { time: 10, reach: 15, pull: 50, grip: 260, cut: .22, knock: 9, slack: .5, far: 80 * TT.ROOM, tug: 12, drift: 7.5 }, // inside reach: pull and grip. Beyond it, right across the map: a light tug that brings the puck in at walking pace
     heavy: { time: 8, mass: 30, drag: 1.6 },
     shield: { time: 7, reach: 3.4, speed: 30 }
   };
@@ -151,7 +151,7 @@
     S.next -= dt; if (S.next > 0) return;
     S.next = IT.gap[0] + w.rnd() * (IT.gap[1] - IT.gap[0]);
     const live = w.tubs.filter(t => t.state === 'drive').length, have = w.props.filter(p => p.kind === 'pickup');
-    if (have.length >= 2 + Math.floor(live / 3)) return;
+    if (have.length >= 4 + Math.floor(live / 2)) return;
     const ok = []; for (const c of S.seen) if (c.state === 'ok') ok.push(c); // only hatches a tub has driven on: never outside the boards
     for (let n = 0; n < 14 && ok.length; n++) {
       const c = ok[Math.floor(w.rnd() * ok.length)];
