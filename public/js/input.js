@@ -16,16 +16,21 @@
   // slot -> {index, id, gone}. index is the browser index while connected, -1 while unplugged.
   const slots = Array.from({ length: SLOTS }, () => null), padSubs = [];
   const firePad = (slot, on) => padSubs.forEach(f => { try { f({ src: 'g' + slot, on }); } catch (e) { console.error(e); } });
+  // Plugging in a wireless controller makes the browser list the wired one BEFORE the wireless one drops. So when a controller somebody plays with goes,
+  // one that turned up moments ago and that nobody has claimed is taken to be the same one, and gets its slot.
+  let owned = () => false; const JUST = 20000;
+  const heir = i => owned('g' + i) ? slots.findIndex((s, j) => s && j !== i && s.index >= 0 && performance.now() - s.came < JUST && !owned('g' + j)) : -1;
+  function take(from, to) { const f = slots[from], t = slots[to]; if (!f || !t || f.index < 0) return; Object.assign(t, { index: f.index, id: f.id, came: f.came, gone: 0 }); slots[from] = null; prev['g' + to] = prev['g' + from] || {}; delete prev['g' + from]; firePad(to, true); }
   function sync() {
     const list = raw(), live = new Set();
     for (const g of list) if (usable(g)) live.add(g.index);
-    slots.forEach((s, i) => { if (s && s.index >= 0 && !live.has(s.index)) { s.index = -1; s.gone = performance.now(); firePad(i, false); } });
+    slots.forEach((s, i) => { if (s && s.index >= 0 && !live.has(s.index)) { s.index = -1; s.gone = performance.now(); const h = heir(i); if (h >= 0) take(h, i); else firePad(i, false); } });
     for (const g of list) {
       if (!usable(g) || slots.some(s => s && s.index === g.index)) continue;
       // Same model that left most recently first, then any empty or unplugged slot (newest gap first), then a fresh slot.
       const gaps = slots.map((s, i) => [s, i]).filter(([s]) => s && s.index < 0).sort((a, b) => (b[0].id === g.id) - (a[0].id === g.id) || b[0].gone - a[0].gone);
       let i = gaps.length ? gaps[0][1] : slots.indexOf(null); if (i < 0) continue; // more than eight: ignore the extra
-      slots[i] = { index: g.index, id: g.id, gone: 0 }; firePad(i, true);
+      slots[i] = { index: g.index, id: g.id, gone: 0, came: performance.now() }; firePad(i, true);
     }
   }
   addEventListener('gamepadconnected', sync); addEventListener('gamepaddisconnected', sync);
@@ -43,7 +48,7 @@
         const g = pad(+src.slice(1)); if (!g) return null;
         let [x, z] = stick(g.axes[0], g.axes[1]);
         if (!x && !z) { x = btn(g, 15) - btn(g, 14); z = btn(g, 13) - btn(g, 12); const m = Math.hypot(x, z) || 1; x /= m; z /= m; }
-        return { x, z, boost: btn(g, 0) || trig(g, 7), item: btn(g, 2) || btn(g, 1) };
+        return { x, z, boost: btn(g, 0) || btn(g, 4) || btn(g, 5) || trig(g, 7), item: btn(g, 2) || btn(g, 1) };
       }
       if (src[0] === 'p') { const s = TT.net && TT.net.seats[+src.slice(1)]; return s && s.on ? s.input : null; }
       return null;
@@ -60,12 +65,14 @@
         else if (g.hapticActuators && g.hapticActuators[0]) g.hapticActuators[0].pulse(p, 80 + p * 160);
       } catch {}
     },
-    // nav(f): f({src, act}) with act 'up','down','left','right','ok','back','start','view','x','y' once per press, stick included.
+    // nav(f): f({src, act}) with act 'up','down','left','right','ok' (A, right trigger),'back' (left trigger),'b' (B, which the menus treat as back),'start','view','x','y','any' (every other button) once per press, stick included.
     nav: f => navs.push(f),
     // onPad(f): f({src, on}) when a controller arrives (on: true) or drops out (on: false). Its slot is kept for it.
-    onPad: f => padSubs.push(f) };
+    onPad: f => padSubs.push(f),
+    // owns(f): f(src) says whether somebody plays with that controller. take(from, to): the controller in one slot carries on as the other.
+    owns: f => { owned = f; }, take: (from, to) => take(+from.slice(1), +to.slice(1)) };
 
-  const navs = [], prev = {}, held = {}, DIRS = ['up', 'down', 'left', 'right'], BTN = { 0: 'ok', 1: 'back', 2: 'x', 3: 'y', 8: 'view', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const navs = [], prev = {}, held = {}, DIRS = ['up', 'down', 'left', 'right'], BTN = { 0: 'ok', 1: 'b', 2: 'x', 3: 'y', 4: 'any', 5: 'any', 6: 'back', 7: 'ok', 10: 'any', 11: 'any', 8: 'view', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
   (function poll() {
     requestAnimationFrame(poll);
     for (const g of TT.input.pads()) {

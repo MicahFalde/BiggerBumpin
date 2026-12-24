@@ -11,7 +11,7 @@
   // Always make colours through TT.col / TT.mat: r128 needs hex values converted to linear light.
   TT.col = c => new T.Color(c).convertSRGBToLinear();
   // One plain lighting model for everything: it looks the same on these matte colours and costs a laptop's built-in graphics about half as much. roughness still says how shiny.
-  TT.mat = (c, o) => { const p = Object.assign({ color: TT.col(c), roughness: .75 }, o), k = 1 - p.roughness; delete p.roughness; delete p.metalness; return new T.MeshPhongMaterial(Object.assign({ specular: new T.Color(k * .22, k * .22, k * .22), shininess: 8 + 60 * k * k }, p)); };
+  TT.mat = (c, o) => { const p = Object.assign({ color: TT.col(c), roughness: .75 }, o), k = 1 - p.roughness, chrome = p.metalness >= .3; if (TT.skyBox && !p.envMap && (chrome || p.roughness <= .36)) Object.assign(p, { envMap: TT.skyBox(), combine: chrome ? T.MixOperation : T.AddOperation, reflectivity: chrome ? Math.min(.7, p.metalness) : .1 }); delete p.roughness; delete p.metalness; return new T.MeshPhongMaterial(Object.assign({ specular: new T.Color(k * .22, k * .22, k * .22), shininess: 8 + 60 * k * k }, p)); };
   TT.makeTub = TT.makeTub || function (s) {
     const g = new T.Group(), b = new T.Mesh(new T.CylinderGeometry(1, .8, .8, 20), TT.mat(PAL.seats[s.id % 8])); b.position.y = .55; b.castShadow = true;
     const n = new T.Mesh(new T.BoxGeometry(.5, .2, .3), TT.mat(PAL.rail)); n.position.set(.8, .8, 0); g.add(b, n); return g;
@@ -19,23 +19,24 @@
   TT.createView = function (canvas) {
     const v = { canvas, shake: 0, tubs: [] };
     const r = v.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
     let sharp = 1; const ratio = (W, H) => Math.min(devicePixelRatio, 1.75, Math.sqrt(2.6e6 / Math.max(1, W * H))) * sharp; // never more than 2.6 million pixels, however big the screen
     const s = v.scene = new T.Scene(); s.background = TT.col(PAL.sky); s.fog = new T.Fog(0, 84, 205); s.fog.color = TT.col(PAL.haze);
     v.foot = .11; // share of the screen under the player cards: the camera frames play above it
     v.cam = new T.PerspectiveCamera(38, 1, .5, 400);
-    s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .75));
-    const sun = v.sun = new T.DirectionalLight(PAL.sun, 1.05); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1840);
-    Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 36, bottom: -32, // every deck and the scenery beside it, seen from the sun
-      near: 5, far: 100 }); sun.shadow.bias = -.0006; s.add(sun);
-    const sea = v.sea = new T.Mesh(new T.PlaneGeometry(420, 420, 70, 70), TT.mat(PAL.sea, { roughness: .35, flatShading: true })); sea.rotation.x = -Math.PI / 2; sea.position.y = -8; s.add(sea);
+    s.add(new T.HemisphereLight(0xdff4fb, 0xb59a7c, .6));
+    const sun = v.sun = new T.DirectionalLight(PAL.sun, .9); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1840);
+    Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 42, bottom: -40, // every deck and the scenery beside it, seen from the sun
+      near: 2, far: 120 }); sun.shadow.bias = -.0006; s.add(sun);
+    const water = TT.water(), sea = v.sea = water.mesh; sea.position.y = -5.2; s.add(sea); v.marks = TT.marks(); s.add(v.marks.mesh);
+    const blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: TT.softSpot(), transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 8); blob.frustumCulled = false; blob.renderOrder = -1; s.add(blob); // the dark patch right under a car, and where it will land while it is in the air
     v.arena = new T.Group(); v.fx = new T.Group(); v.actors = new T.Group(); s.add(v.arena, v.fx, v.actors);
 
     // Dispose everything a match added, then rebuild.
-    const clear = g => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); while (g.children.length) g.remove(g.children[0]); };
+    const clear = g => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && !m.map.keep) m.map.dispose(); m.dispose(); }); }); while (g.children.length) g.remove(g.children[0]); };
     v.load = w => {
       [v.arena, v.fx, v.actors].forEach(clear); v.w = w; v.round = 0;
-      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); v.actors.add(m); return m; });
+      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); m.scale.setScalar(TT.PHYS.size); v.actors.add(m); return m; });
       deck(w); rails(w);
       const a = TT.views.arenas[w.arena.id], m = TT.views.modes[w.mode.id]; if (a && a.build) a.build(v, w); if (m && m.build) m.build(v, w);
     };
@@ -62,7 +63,7 @@
       for (const [s, m, L] of v.wallMeshes) { m.position.set((s.x1 + s.x2) / 2, .7, (s.z1 + s.z2) / 2); m.rotation.y = -Math.atan2(s.z2 - s.z1, s.x2 - s.x1); }
       w.tubs.forEach((t, i) => { const m = v.tubs[i]; m.visible = t.state === 'drive' || t.state === 'fall'; const f = w.floorAt(t.x, t.z); m.position.set(t.x, t.y + (f ? f.h || 0 : 0), t.z); m.rotation.y = -t.a; m.rotation.z = t.state === 'fall' ? t.y * .12 : 0; if (m.userData.update) m.userData.update(t, w, dt); });
       for (const p of [TT.views.arenas[w.arena.id], TT.views.modes[w.mode.id], TT.views.items]) if (p && p.update) p.update(v, w, dt);
-      wind(w, dt); waves(dt); camera(w, dt);
+      under(w); wind(w, dt); water.step(still.matches ? 0 : dt); camera(w, dt);
     };
     v.event = (w, e) => { if (e.t === 'hit') v.shake = Math.min(.8, v.shake + e.power * .018); for (const p of [TT.views.arenas[w.arena.id], TT.views.modes[w.mode.id], TT.views.items]) if (p && p.event) p.event(v, w, e); };
     // Wind: streaks rush back past a car for exactly as long as its boost runs, and are gone a blink after it ends.
@@ -81,12 +82,12 @@
       });
       gust.count = n; gust.instanceMatrix.needsUpdate = true;
     }
-    let st = 0; function waves(dt) { st += dt; const p = sea.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * .16 + st * 1.1) * .5 + Math.cos(p.getY(i) * .21 + st * .8) * .45); p.needsUpdate = true; }
+    function under(w) { let n = 0; w.tubs.forEach(t => { const f = t.state === 'drive' && w.floorAt(t.x, t.z); if (!f) return; const k = 1 / (1 + Math.max(0, t.y) * .35) * t.r; pose.position.set(t.x, (f.h || 0) + .02, t.z); pose.rotation.set(0, -t.a, 0); pose.scale.set(4.1 * k, 1, 3.1 * k); pose.updateMatrix(); blob.setMatrixAt(n++, pose.matrix); }); blob.count = n; blob.instanceMatrix.needsUpdate = true; }
     // One camera, framed on the deck that is left: the map fills the screen, and as hatches fall it moves in.
     // For a fixed tilt the closest camera that keeps every point inside the frame has an exact answer, so nothing is guessed.
     const still = matchMedia('(prefers-reduced-motion: reduce)'), C2 = TT.CELL / 2;
     function outline(w) { // points that must stay in shot: the farthest deck in 16 directions, floor and car height
-      const F = w.arena.frame, at = []; if (F) for (const sx of [-1, 1]) for (const sz of [-1, 1]) at.push([sx * F.x, sz * F.z]);
+      const F = !(w.arena.plain && w.mode.openEdge) && w.arena.frame, at = []; if (F) for (const sx of [-1, 1]) for (const sz of [-1, 1]) at.push([sx * F.x, sz * F.z]);
       else {
         const best = Array(16).fill(-1e9); for (const c of w.cells.values()) if (c.state !== 'gone') for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = c.x * Math.cos(a) + c.z * Math.sin(a); if (q > best[k]) { best[k] = q; at[k] = [c.x + Math.sign(Math.round(Math.cos(a) * 9)) * C2, c.z + Math.sign(Math.round(Math.sin(a) * 9)) * C2]; } }
         for (const t of w.tubs) if (t.state === 'drive') at.push([t.x, t.z]);
@@ -123,7 +124,7 @@
       const y = n.u * q.c + n.D * q.s, z = -n.u * q.s + n.D * q.c; v.cam.position.set(n.x + jx, y, z + jz); v.cam.lookAt(n.x + jx, y - q.s, z + jz - q.c);
     }
     v.resize = () => { const W = canvas.clientWidth, H = canvas.clientHeight; r.setPixelRatio(ratio(W, H)); r.setSize(W, H, false); const F = H * (1 - v.foot); v.cam.aspect = W / Math.max(1, F); v.cam.setViewOffset(W, F, 0, 0, W, H); }; addEventListener('resize', v.resize); v.resize();
-    v.render = () => r.render(s, v.cam);
+    v.render = () => { v.marks.draw(r); r.render(s, v.cam); TT.keepPrograms(r); };
     v.sharp = k => { sharp = k; v.resize(); };
     v.project = (x, y, z) => { V.set(x, y, z).project(v.cam); return { x: (V.x + 1) / 2 * canvas.clientWidth, y: (1 - V.y) / 2 * canvas.clientHeight }; };
     return v;

@@ -12,7 +12,7 @@
   }
   const hurt = (w, t, n, by) => { if (K.hurt(w, t, n)) gone(w, t, by); };
   TT.mode({
-    id: 'scrap', name: 'Scrap', home: 'sawmill', either: true, openEdge: false, hp: FULL, last: true, goal: 'Be the last car running', hurt,
+    id: 'scrap', name: 'Scrap', either: true, openEdge: false, hp: FULL, last: true, goal: 'Be the last car running', hurt,
     init(w) { w.m = { out: [], people: w.tubs.some(t => t.bot == null) }; for (const t of w.tubs) t.hp = FULL; },
     step(w, dt) {
       const m = w.m; if (TT.saws) TT.saws.wild(w, dt, Math.max(1.6, 6.5 - w.clock * .11));
@@ -21,7 +21,7 @@
       const last = left[0] || w.tubs[m.out[m.out.length - 1]], won = w.tubs.filter(t => t.team === last.team); // both broke at once: the one that broke last
       won.forEach(t => t.wins++); m.out.concat(left.map(t => t.id)).forEach((id, i) => { w.tubs[id].stand = (w.tubs[id].stand || 0) + i; });
       const stand = t => (w.mode.teams ? w.tubs.reduce((a, o) => a + (o.team === t.team ? o.stand : 0), 0) : t.stand);
-      if (last.wins >= WINS || w.round >= ROUNDS) TT.endMatch(w, TT.rank(w, t => t.wins * 1000 + stand(t))); else TT.endRound(w, won.map(t => t.id));
+      if (last.wins >= WINS || w.round >= ROUNDS && !TT.kit.level(w, t => t.wins * 1000 + stand(t))) TT.endMatch(w, TT.rank(w, t => t.wins * 1000 + stand(t))); else TT.endRound(w, won.map(t => t.id));
     },
     onHit(w, att, vic, power) { if (att.team === vic.team) return; const [n, back] = K.crash(att, vic, power), k = bite(w); hurt(w, vic, n * k, att.id); hurt(w, att, back * k, vic.id); },
     onOut(w, t, by) { t.hp -= 40; if (t.hp > 0) return true; t.hp = 0; gone(w, t, by); return false; },

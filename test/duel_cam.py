@@ -21,7 +21,7 @@ LIVE = """([mode,arena])=>{const v=V,dt=1/60,q={lost:0,duel:0,jump:0,at:'',near:
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'])
-        for mode, arena in (('scrap', 'sawmill'), ('overboard', 'carousel'), ('fuse', 'plaza'), ('hill', 'plaza')):
+        for mode, arena in (('scrap', 'cogs'), ('overboard', 'slab'), ('fuse', 'peanut'), ('hill', 'snail')):
             g = b.new_page(viewport={'width': 1600, 'height': 900}); g.on('pageerror', lambda e: ck(False, 'page error ' + str(e))); g.goto('http://localhost:' + PORT); g.wait_for_function('window.TT&&TT.ui')
             r = {q['name']: q for q in g.evaluate(JS, [mode, arena, [3, 10, 18]])}; print(mode, arena, {k: q['y'] for k, q in r.items()}, 'fastest move a frame', max(q['jump'] for q in r.values())); g.screenshot(path=f'test/shots/duel_{mode}.png')
             ck(all(q['ok'] for k, q in r.items()), mode + ': both cars always in shot')

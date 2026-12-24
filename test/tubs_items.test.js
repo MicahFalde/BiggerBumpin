@@ -1,7 +1,7 @@
 // Item tests: each item's effect and its ending, pickups, the trailing bias and no stunlock.  node test/tubs_items.test.js
 const path = require('path'), J = path.join(__dirname, '../public/js'), load = f => require(path.join(J, f));
-load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js'); load('arenas/carousel.js'); load('modes/overboard.js'); load('arenas/barge.js'); load('modes/hockey.js');
-const DT = TT.CONFIG.step, IT = TT.ITEM;
+load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js'); load('../../test/old/carousel.js'); load('modes/overboard.js'); load('../../test/old/barge.js'); load('modes/hockey.js');
+const DT = TT.CONFIG.step, IT = TT.ITEM, SZ = TT.PHYS.size, near = (a, b) => Math.abs(a - b) < 1e-9;
 let bad = 0; const ok = (c, msg) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + msg); };
 
 function world(n, items) {
@@ -22,7 +22,7 @@ function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x 
   const w2 = world(3), [a2, h2, b2] = w2.tubs; Object.assign(b2, { x: 8 }); Object.assign(a2, { x: 0 }); Object.assign(h2, { x: -3, vx: 14 }); run(w2, .3); const light = Math.hypot(a2.vx, a2.vz);
   ok(heavy < light * .6, 'anchor: a ram moves it less (' + heavy.toFixed(1) + ' vs ' + light.toFixed(1) + ')');
   run(w, IT.anchor.time); ok(!a.fx.anchor && a.mass === 1, 'anchor: ends, mass back to 1');
-  use(w, a, 'anchor'); Object.assign(a, { x: 60, z: 0 }); run(w, 1.2); ok((a.state === 'out' || a.state === 'wait') && a.mass === 1 && a.r === 1, 'anchor: falling out restores mass');
+  use(w, a, 'anchor'); Object.assign(a, { x: 60, z: 0 }); run(w, 1.2); ok((a.state === 'out' || a.state === 'wait') && a.mass === 1 && a.r === SZ, 'anchor: falling out restores mass');
 }
 { // Foghorn
   const w = world(4), [h, n1, n2, far] = w.tubs; Object.assign(h, { x: 0 }); Object.assign(n1, { x: 3 }); Object.assign(n2, { x: 0, z: -5 }); Object.assign(far, { x: -12, z: 0 });
@@ -54,14 +54,14 @@ function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x 
 }
 { // Bubble
   const w = world(2), [b, o] = w.tubs; Object.assign(b, { x: -6, z: 0 }); Object.assign(o, { x: -10, z: 8 }); pit(w, -2, 3);
-  use(w, b, 'bubble'); ok(b.fx.float > 0 && b.r === IT.bubble.r && b.mass === IT.bubble.mass, 'bubble: floats, bigger and lighter');
+  use(w, b, 'bubble'); ok(b.fx.float > 0 && near(b.r, SZ + IT.bubble.r - 1) && b.mass === IT.bubble.mass, 'bubble: floats, bigger and lighter');
   b.input = { x: 1, z: 0, boost: false, item: false }; let overGap = false; run(w, 1.4, () => { if (b.x > -1 && b.x < 2 && b.state === 'drive') overGap = true; });
   ok(overGap && b.state === 'drive', 'bubble: crosses a gap without falling (x ' + b.x.toFixed(1) + ')');
   b.input = { x: 0, z: 0, boost: false, item: false }; Object.assign(b, { x: .5, z: 0, vx: 0, vz: 0 });
-  let fell = false, outOk = null; run(w, IT.bubble.time + 1.5, () => { if (b.state === 'fall') fell = true; if ((b.state === 'out' || b.state === 'wait') && outOk === null) outOk = b.mass === 1 && b.r === 1; });
+  let fell = false, outOk = null; run(w, IT.bubble.time + 1.5, () => { if (b.state === 'fall') fell = true; if ((b.state === 'out' || b.state === 'wait') && outOk === null) outOk = b.mass === 1 && near(b.r, SZ); });
   ok(fell, 'bubble: popping over a gap drops you');
   ok(outOk === true, 'bubble: size and mass restored after falling out');
-  const w2 = world(2), [b2] = w2.tubs; use(w2, b2, 'bubble'); run(w2, IT.bubble.time + .1); ok(!b2.fx.float && b2.r === 1 && b2.mass === 1, 'bubble: ends on deck, size back to 1');
+  const w2 = world(2), [b2] = w2.tubs; use(w2, b2, 'bubble'); run(w2, IT.bubble.time + .1); ok(!b2.fx.float && near(b2.r, SZ) && b2.mass === 1, 'bubble: ends on deck, size back to 1');
 }
 { // Soap Trail
   const w = world(2), [s, v] = w.tubs; Object.assign(s, { x: -12, z: 3 }); Object.assign(v, { x: -12, z: -6 });
@@ -106,7 +106,7 @@ const plain = TT.bot; TT.bot = (w, t, dt) => { const b = t.brain, due = (b.next 
     const held = w.tubs.map(() => 0); let uses = 0;
     while (w.phase !== 'over' && w.t < 600) {
       TT.step(w, DT); for (const e of w.events) if (e.t === 'use') uses++; w.events.length = 0;
-      w.tubs.forEach((t, i) => { held[i] = t.state === 'drive' && (t.stun > 0 || t.fx.tangle) ? held[i] + DT : 0; worst = Math.max(worst, held[i]); if (t.state === 'drive' && (t.mass > 3 || t.mass < .5 || t.r > 1.3)) worst = 99; });
+      w.tubs.forEach((t, i) => { held[i] = t.state === 'drive' && (t.stun > 0 || t.fx.tangle) ? held[i] + DT : 0; worst = Math.max(worst, held[i]); if (t.state === 'drive' && (t.mass > 3 || t.mass < .5 || t.r > SZ + .3)) worst = 99; });
     }
     ok(w.phase === 'over' && uses >= 4, 'match seed ' + seed + ': ended at ' + w.t.toFixed(0) + 's with ' + uses + ' items used');
   }

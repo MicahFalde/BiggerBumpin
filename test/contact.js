@@ -1,5 +1,5 @@
 // Pushes cars into walls, posts, pucks and each other from random angles and depths: no contact may ever throw anything.
-const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'arenas/barge', 'modes/hockey']) require(J + f + '.js');
+const J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', '../../test/old/barge', 'modes/hockey']) require(J + f + '.js');
 let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, dt = TT.CONFIG.step, w = TT.createWorld({ arena: 'barge', mode: 'hockey', items: false, seats: [{}, {}] }); while (w.phase !== 'play') TT.step(w, dt);
 let worst = 0, jump = 0, long = 0; const R = w.arena.rink;
 for (let n = 0; n < 60000; n++) {

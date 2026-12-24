@@ -20,7 +20,8 @@
     boing: [3, .08], horn: [1, .4], launch: [3, .1], tangle: [2, .12], sink: [2, .15], tear: [2, .1], spawn: [2, .12],
     puck: [4, .035], faceoff: [1, .3], sudden: [1, .6],
     take: [2, .1], flagup: [2, .15], flagdrop: [2, .15], flaghome: [2, .2], crown: [1, .5], moving: [1, .5], moved: [1, .5], wreck: [3, .1], saw: [2, .3], sawgo: [2, .3], sawhit: [2, .15],
-    fuse: [2, .15], pass: [2, .1], boom: [2, .1], tick: [1, .09], rust: [2, .15], charge: [2, .07], full: [2, .4], bank: [2, .06], power: [2, .2], bat: [2, .08], pin: [4, .03], strike: [1, .5], buzzer: [1, .5], puff: [2, .2]
+    fuse: [2, .15], pass: [2, .1], boom: [2, .1], tick: [1, .09], rust: [2, .15], charge: [2, .07], full: [2, .4], bank: [2, .06], power: [2, .2], bat: [2, .08], pin: [4, .03], strike: [1, .5], buzzer: [1, .5], puff: [2, .2],
+    quack: [3, .07], quacks: [2, .15], freeze: [3, .08], thaw: [3, .08], gulp: [2, .12], cup: [2, .1], cannon: [4, .05], thud: [3, .1], clang: [4, .05]
   };
 
   let vol = parseFloat(store.get('tt.vol')); if (!(vol >= 0 && vol <= 1)) vol = .8;
@@ -278,6 +279,17 @@
     strike(o) { const v = voice('strike', o.pan, 1); if (!v) return; const t = T(); [523, 659, 784, 1047].forEach((f, i) => { tone(v, 'triangle', f, t + i * .07, .22, .15); tone(v, 'sine', f * 2, t + i * .07, .16, .06); }); },
     buzzer(o) { const v = voice('buzzer', 0, .8); if (!v) return; const t = T(); for (const f of [156, 208]) tone(v, 'sawtooth', f, t, .55, .13, { a: .01, flt: ['lowpass', 1500] }); },
     puff(o) { const v = voice('puff', o.pan, .7); if (!v) return; const t = T(); for (let i = 0; i < 3; i++) { noise(v, t + i * .12, .1, .2, 'bandpass', 500 + i * 380, { f1: 900 + i * 500, q: 1.6, a: .03 }); tone(v, 'sine', 150 + i * 70, t + i * .12, .12, .2, { f1: 210 + i * 90 }); } },
+    // Ducklings: one small quack, or a flustered few
+    quack(o) { const v = voice('quack', o.pan, .25); if (!v) return; const t = T(), f = rnd(560, 760); tone(v, 'sawtooth', f, t, .11, .1, { f1: f * .72, a: .008, flt: ['bandpass', 1500, 1000, 3] }); },
+    quacks(o) { const v = voice('quacks', o.pan, .7); if (!v) return; const t = T(), n = clamp((o.n | 0) + 1, 2, 5); for (let i = 0; i < n; i++) { const f = rnd(520, 860); tone(v, 'sawtooth', f, t + i * .085, .1, .11, { f1: f * .7, a: .006, flt: ['bandpass', 1600, 1000, 3] }); } },
+    // Cold Snap: a crackle that climbs, then the same going down with a splash of ice
+    freeze(o) { const v = voice('freeze', o.pan, .7); if (!v) return; const t = T(); [1320, 1760, 2350, 3140].forEach((f, i) => tone(v, 'sine', f, t + i * .035, .32, .09)); noise(v, t, .22, .2, 'highpass', 4200); noise(v, t, .06, .25, 'bandpass', 1800, { q: 2 }); },
+    thaw(o) { const v = voice('thaw', o.pan, .5); if (!v) return; const t = T(); [2600, 1980, 1480].forEach((f, i) => tone(v, 'sine', f, t + i * .05, .16, .07)); noise(v, t, .3, .2, 'bandpass', 3600, { f1: 1500, q: 1.2 }); },
+    gulp(o) { const v = voice('gulp', o.pan, .9); if (!v) return; const t = T(); for (let i = 0; i < 4; i++) tone(v, 'sine', 330 - i * 55, t + i * .1, .1, .28, { f1: 130 - i * 15 }); noise(v, t, .7, .18, 'bandpass', 900, { f1: 220, q: 1.5, a: .05 }); },
+    cup(o) { const v = voice('cup', o.pan, .6); if (!v) return; const t = T(); for (let i = 0; i < 4; i++) tone(v, 'triangle', 420 - i * 14, t + i * (.09 - i * .012), .05, .22); tone(v, 'sine', o.n > 1 ? 1175 : 880, t + .28, .3, .16); if (o.n > 1) tone(v, 'sine', 1568, t + .36, .3, .14); },
+    cannon(o) { const v = voice('cannon', o.pan, .5); if (!v) return; const t = T(); tone(v, 'sine', 190, t, .22, .5, { f1: 52 }); noise(v, t, .16, .34, 'lowpass', 2400, { f1: 300 }); },
+    thud(o) { const v = voice('thud', o.pan, .5); if (!v) return; const t = T(); tone(v, 'sine', 150, t, .2, .5, { f1: 60 }); tone(v, 'triangle', 410, t, .18, .16, { f1: 380 }); noise(v, t, .06, .3, 'bandpass', 1500, { q: 1.5 }); },
+    clang(o) { const v = voice('clang', o.pan, .9); if (!v) return; const t = T(), k = o.big ? .72 : 1; [523, 1187, 1874, 2790].forEach((f, i) => tone(v, i ? 'sine' : 'triangle', f * k, t, .5 - i * .08, .13 - i * .022)); tone(v, 'sine', 120 * k, t, .22, .45, { f1: 45 }); noise(v, t, .05, .3, 'highpass', 2600); },
     pass(o) { const v = voice('pass', o.pan, .3); if (!v) return; const t = T(); tone(v, 'sine', 300, t, .16, .24, { f1: 760 }); noise(v, t, .14, .1, 'highpass', 3800); },
     tick(o) { const v = voice('tick', o.pan, .08); if (!v) return; const t = T(); tone(v, 'square', 1240, t, .035, .09, { flt: ['lowpass', 3000] }); },
     boom(o) { const v = voice('boom', o.pan, 1.6); if (!v) return; const t = T(); tone(v, 'sine', 110, t, .8, .62, { f1: 30 }); noise(v, t, 1.1, .5, 'lowpass', 2600, { f1: 140 }); noise(v, t, .08, .3, 'highpass', 2500); duckMusic(1); },
@@ -641,6 +653,7 @@
         case 'pearl': s('pearl', { pan, n: e.n, big: !!e.big }); break;
         case 'spill': s('spill', { pan, n: e.n }); break;
         case 'paint': s('paint', { pan, splat: !!e.splat }); break;
+        case 'fill': case 'caught': s('paint', { pan, splat: true }); break;
         case 'swoop': s('swoop', { pan, miss: e.id === -1 || e.id == null }); break;
         case 'mark': s('mark', { pan }); break;
         case 'ballOut': s('splash', { pan, power: .35 }); break;
@@ -663,6 +676,17 @@
         case 'pin': case 'strike': case 'puff': s(e.t, { pan, n: e.n }); break;
         case 'sling': s('bat', { pan }); s('hit', { power: clamp(e.power / 30, .3, 1), pan }); break;
         case 'bays': s('moved', {}); break;
+        case 'duck': s('quack', { pan }); break;
+        case 'cut': case 'scatter': s('quacks', { pan, n: e.n }); break;
+        case 'freeze': case 'thaw': s(e.t, { pan }); break;
+        case 'snap': s('strike', {}); break;
+        case 'gulp': s('gulp', { pan }); break;
+        case 'holed': s('cup', { pan, n: e.n }); break;
+        case 'load': s('pickup', { pan }); break;
+        case 'fire': s('cannon', { pan }); break;
+        case 'shot': s('thud', { pan }); break;
+        case 'clang': s('clang', { pan, big: e.r > 2 }); break;
+        case 'squash': s('wreck', { pan }); break;
         case 'buzz': s('buzzer', {}); break;
         case 'towed': s('wreck', { pan }); break;
         case 'bowl': s('pass', { pan }); break;

@@ -21,7 +21,7 @@ try:
     check(sorted(h.evaluate('TT.pad.seat') for h, _ in phones) == list(range(8)), '8 phones seated through the page')
     # timestamp every touch on the phone with the shared wall clock
     for h, _ in phones: h.evaluate("addEventListener('touchmove', () => { window.t0 = performance.timeOrigin + performance.now(); }, {capture: true})")
-    g.wait_for_function("TT.ui.state().screen==='join'"); time.sleep(.4); g.click('[data-f=next]'); time.sleep(.4); g.click('.modes .sign >> text=Overboard'); time.sleep(.2); g.click('[data-f=play]')  # through the real menus
+    g.wait_for_function("TT.ui.state().screen==='join'"); time.sleep(.4); [h.evaluate("document.getElementById('mgo').click()") for h, _ in phones]; g.wait_for_function("TT.ui.state().screen==='pick'"); time.sleep(.3); g.click('.modes .sign >> text=Overboard'); time.sleep(.2); g.click('[data-f=play]')  # through the real menus
     time.sleep(4.5)
     ok = g.evaluate("TT.ui.state().screen === 'play' && TT.game.opts.seats.filter(s => /^p/.test(s.src || '')).length === 8")
     check(ok, 'match started on the laptop')

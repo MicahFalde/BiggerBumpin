@@ -2,8 +2,8 @@
 import subprocess, os, sys, time
 from playwright.sync_api import sync_playwright
 PT=os.environ.get('PORT','8812'); R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S=os.path.join(R,'test','shots'); os.makedirs(S,exist_ok=True)
-RUNS=[('pearls','carousel'),('ball','carousel'),('ball','barge'),('paint','carousel'),('gull','carousel'),('overboard','carousel')]
-want=sys.argv[1:]  # 'ball' or 'ball:market'
+RUNS=[('pearls','slab'),('ball','peanut'),('ball','fish'),('paint','heart'),('gull','duck'),('overboard','pretzel')]
+want=sys.argv[1:]  # 'ball' or 'ball:fish'
 if want: RUNS=[tuple(a.split(':')) if ':' in a else r for a in want for r in (RUNS if ':' not in a else [None]) if ':' in a or r[0]==a]
 srv=subprocess.Popen(['node','server.js'],cwd=R,env={**os.environ,'PORT':PT},stdout=subprocess.DEVNULL); time.sleep(1); errs=[]
 FPS='new Promise(r=>{let n=0,t=performance.now();(function f(){n++;performance.now()-t<1500?requestAnimationFrame(f):r(n/1.5)})()})'

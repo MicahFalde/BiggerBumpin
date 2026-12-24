@@ -83,7 +83,7 @@
   // A side is shown under its cars too, and its ring has a shape of its own: coral a plain ring, blue a beaded one.
   K.rings = (v, w) => {
     const plain = new T.TorusGeometry(1.25, .1, 6, 36), bead = new T.TorusGeometry(1.25, .1, 6, 36), p = bead.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), k = Math.cos(a * 9) > .1 ? 1.12 : .97; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * (k > 1 ? 1.5 : 1)); }
-    const rs = w.tubs.map(t => { const r = K.mesh(v.fx, t.team ? bead : plain, TT.mat(TEAM[t.team], { roughness: .6 }), 0, 0, 0, false); r.rotation.x = PI / 2; r.scale.set(1.36, 1.02, 1); return r; });
+    const rs = w.tubs.map(t => { const r = K.mesh(v.fx, t.team ? bead : plain, TT.mat(TEAM[t.team], { roughness: .6 }), 0, 0, 0, false); r.rotation.x = PI / 2; r.scale.set(1.36 * TT.PHYS.size, 1.02 * TT.PHYS.size, 1); return r; });
     return q => q.tubs.forEach((t, i) => { const r = rs[i]; r.visible = t.state === 'drive'; r.position.set(t.x, t.y + K.floorH(q, t.x, t.z) + .08, t.z); r.rotation.z = t.a; });
   };
 })();

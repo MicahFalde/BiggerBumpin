@@ -14,7 +14,7 @@
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
     spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
-    magnet: { time: 7, reach: 11, pull: 62 },
+    magnet: { time: 7, reach: 15, pull: 50, grip: 260, cut: .22, knock: 9, slack: .5 },
     shield: { time: 7, reach: 3.4, speed: 30 }
   };
   const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
@@ -96,11 +96,16 @@
     }
   }
 
-  // Magnet and shield, only where there is a puck or ball. The magnet draws it to the car's nose, but never over that car's own goal line (p.fence, set by the mode); the shield bats it away before it arrives.
+  // Magnet and shield, only where there is a puck or ball. The magnet draws it to the car's nose, harder the closer it is (pull far off, plus grip close in),
+  // and a rival who gets in between cuts it down to a tug (cut). t.link says how the line stands, for the picture: { p, near 0..1, cut }. but never over that car's own goal line (p.fence, set by the mode); the shield bats it away before it arrives.
   TT.puckPull = function (w, p, dt) {
+    p.slack = Math.max(0, (p.slack || 0) - dt);
     for (const t of w.tubs) {
-      if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue; const r = p.r || .75;
-      if (t.fx.magnet > 0) { const q = { x: t.x + Math.cos(t.a) * (1.4 + r), z: t.z + Math.sin(t.a) * (1.4 + r) }; if (p.fence) p.fence(t, q); const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), M = IT.magnet; if (d < M.reach && d > .05) { const k = M.pull * (1 - .6 * d / M.reach) * Math.min(1, d) * dt, s = 1 - Math.exp(-(d < 3 ? 7 : 1.5) * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; } }
+      t.link = null; if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue; const r = p.r || .75;
+      if (t.fx.magnet > 0) { const off = 1.4 * t.r + r + .3, q = { x: t.x + Math.cos(t.a) * off, z: t.z + Math.sin(t.a) * off }; /* clear of the nose: held against it, the puck would shove its own car back */ if (p.fence) p.fence(t, q); const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), M = IT.magnet; if (d < M.reach && d > .05) { const near = (1 - d / M.reach) ** 2, bx = p.x - t.x, bz = p.z - t.z, L = bx * bx + bz * bz || 1;
+        const cut = w.tubs.some(o => { if (o === t || o.state !== 'drive' || w.mode.teams && o.team === t.team) return false; const u = ((o.x - t.x) * bx + (o.z - t.z) * bz) / L; if (Math.hypot(o.vx, o.vz) > M.knock && TT.touch(o, p.x, p.z, r + .15)) p.slack = M.slack; // hit the puck hard and the line goes slack for a moment
+          return u > .15 && u < .95 && Math.hypot(t.x + bx * u - o.x, t.z + bz * u - o.z) < .8 * o.r; }) || p.slack > 0, hold = cut ? M.cut : 1;
+        t.link = { p, near, cut }; const k = (M.pull + M.grip * near) * hold * Math.min(1, d) * dt, s = 1 - Math.exp(-(2 + 16 * near) * hold * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; } }
       else { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
     }
   };

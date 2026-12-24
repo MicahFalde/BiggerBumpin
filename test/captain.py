@@ -20,22 +20,22 @@ try:
     for nm in ('Pia','Quin'):
       c=b.new_context(viewport={'width':390,'height':664},has_touch=True,is_mobile=True); a=c.new_page(); a.on('pageerror',lambda e:errs.append(str(e))); a.goto(url); a.wait_for_selector('#go',state='visible'); a.fill('#name',nm); a.click('#go'); time.sleep(.6); ph.append(a)
     boss=lambda a:a.evaluate("!!document.querySelector('.pgame')"); cap=lambda:g.evaluate("(document.querySelector('#cap .chip span')||{}).textContent")
-    ck(cap()=='Pia' and boss(ph[0]) and not boss(ph[1]),'phones only: the first phone runs things')
-    tap(5,A); time.sleep(.4); n5=dict(who())['g1']; ck(cap()==n5 and not boss(ph[0]),'a controller joins and becomes captain, the phone loses the menu '+str(cap())); tap(2,A); time.sleep(.3); ck(cap()==n5,'the next controller does not take over')
-    ph[0].evaluate("TT.pad&&0"); g.screenshot(path=SH+'cap_join.png'); tap(5,MENU); time.sleep(.6); ck(st()['screen']=='pick','captain goes on'); g.screenshot(path=SH+'cap_pick.png'); ph[1].screenshot(path=SH+'cap_phone.png')
+    ck(cap()=='Pia','phones only: the first phone runs things')
+    tap(5,A); time.sleep(.4); n5=dict(who())['g1']; ck(cap()==n5,'a controller joins and becomes captain '+str(cap())); tap(2,A); time.sleep(.3); ck(cap()==n5,'the next controller does not take over')
+    ph[0].evaluate("TT.pad&&0"); g.screenshot(path=SH+'cap_join.png'); tap(5,Y); tap(2,Y); [a.click('#mgo') for a in ph]; time.sleep(1); ck(st()['screen']=='join','a controller nobody picked up yet holds it'); g.screenshot(path=SH+'cap_go.png'); tap(5,Y); time.sleep(.4); ck(st()['screen']=='pick' and not boss(ph[0]),'all ready goes on, and the phones do not run it'); g.screenshot(path=SH+'cap_pick.png'); ph[1].screenshot(path=SH+'cap_phone.png')
     # a vote: called by a phone, won by the other controller
     ph[1].click('#mvote'); time.sleep(.4); ck(st()['layer']=='vote','a phone can call a vote'); w=dict(who()); n2=w['g0']
-    ph[0].screenshot(path=SH+'vote_phone.png'); ph[0].click(f'#mbody button:has-text("{n2}")'); ph[1].click(f'#mbody button:has-text("{n2}")'); time.sleep(.2); tap(5,RIGHT); time.sleep(.1); g.screenshot(path=SH+'vote.png'); tap(5,A)
+    ph[0].screenshot(path=SH+'vote_phone.png'); ph[0].click(f'#mbody button:has-text("{n2}")'); ph[1].click(f'#mbody button:has-text("{n2}")'); time.sleep(.3); g.screenshot(path=SH+'vote.png')  # the old captain never votes: three of four are enough
     for _ in range(4):
       if g.evaluate("s=>{const c=[...document.querySelectorAll('.cand')].find(c=>c.querySelector('.nm').textContent===s);return !!c&&[...c.querySelectorAll('.votes b')].some(b=>!b.classList.contains('in'))}",n2): break
       tap(2,RIGHT)
     tap(2,A); time.sleep(1.2); g.screenshot(path=SH+'won.png'); time.sleep(1.9); ck(st()['layer'] is None and st()['screen']=='pick' and cap()==n2,'most votes wins, and the menu comes back '+str(cap()))
     f=st()['focus']; tap(5,RIGHT); ck(st()['focus']==f,'the old captain lost the menu'); tap(2,RIGHT); ck(st()['focus']!=f,'the new one has it')
     # vote from pause, with a tie: nothing changes
-    g.evaluate("TT.ui.go('pick')"); tap(2,MENU); time.sleep(1); ck(st()['screen']=='play','Menu starts the game'); g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.3); tap(5,MENU); time.sleep(.2); g.screenshot(path=SH+'cap_pause.png'); tap(5,DOWN); tap(5,A); ck(st()['layer']=='pause','someone else pauses but cannot press the buttons'); tap(5,8); time.sleep(.2); ck(st()['layer']=='vote','View calls a vote from pause')
-    ph[0].click('#mbody button:has-text("Quin")'); ph[1].click('#mbody button:has-text("Pia")'); tap(5,A); tap(2,A); time.sleep(3.4); ck(st()['layer']=='pause' and g.evaluate('TT.game.paused'),'then back to pause'); ck(cap()==n2,'captain keeps it '+str(cap())); tap(5,MENU); time.sleep(.2); ck(st()['layer'] is None,'whoever paused may carry on')
+    g.evaluate("TT.ui.go('pick')"); tap(2,MENU); time.sleep(1); ck(st()['screen']=='play','Menu starts the game'); g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.3); tap(5,MENU); time.sleep(.2); g.screenshot(path=SH+'cap_pause.png'); f=st()['focus']; tap(5,DOWN,2); ck(st()['layer']=='pause' and st()['focus']==f=='resume','someone else pauses but cannot reach Restart or Quit'); tap(5,8); time.sleep(.2); ck(st()['layer']=='vote','View calls a vote from pause')
+    ph[0].click('#mbody button:has-text("Quin")'); ph[1].click('#mbody button:has-text("Pia")'); tap(5,A); tap(2,A); time.sleep(3.4); ck(st()['layer']=='pause' and g.evaluate('TT.game.paused'),'then back to pause'); ck(cap()==n2,'captain keeps it '+str(cap())); rs=lambda k:'Resume' in ph[k].inner_text('#mbody')+ph[k].inner_text('body'); ck(not rs(0) and n2 in ph[0].inner_text('#mbody'),'a phone that may not resume shows who can'); ph[0].screenshot(path=SH+'paused_phone.png'); g.evaluate("TT.ui"); tap(5,A); time.sleep(.2); ck(st()['layer'] is None,'whoever paused may carry on with A')
     # the captain's controller dies: the next controller takes over
-    g.evaluate('delete P[2]'); time.sleep(.4); ck(st()['layer']=='unplug','captain unplugged pauses'); tap(5,A); time.sleep(.3); ck(st()['layer'] is None,'anyone can go on without them'); tap(5,MENU); time.sleep(.2); ck(cap()==n5,'the next controller is captain '+str(cap()))
+    g.evaluate('performance.__n=performance.now;performance.now=()=>performance.__n.call(performance)+30000'); time.sleep(.2); g.evaluate('delete P[2]'); time.sleep(.4); ck(st()['layer']=='unplug','captain unplugged pauses'); tap(5,A); time.sleep(.3); ck(st()['layer'] is None,'anyone can go on without them'); tap(5,MENU); time.sleep(.2); ck(cap()==n5,'the next controller is captain '+str(cap()))
     print('errors',errs); b.close()
 finally: srv.kill()
 print('FAILED '+'; '.join(bad) if bad else 'all passed'); sys.exit(bool(bad or errs))
