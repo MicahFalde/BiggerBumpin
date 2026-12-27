@@ -153,7 +153,7 @@
       const two = el('div', 'picks'), g = el('button', 'pgame'); g.append(el('span', '', 'Game'), el('b', '', nameOf(m.modes, m.mode))); g.onclick = open('game'); two.append(g);
       if (m.arenas.length) { const a = el('button', 'pmap'); a.append(pic(m.arena), el('span', '', 'Map'), el('b', '', nameOf(m.arenas, m.arena))); a.onclick = open('map'); a.disabled = m.arenas.length < 2; two.append(a); } kids.push(two);
       const steps = el('div', 'steps');
-      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Games', 'games', m.games]], m.time ? [['Time', 'time', m.time]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
+      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Ride', 'ride', m.ride], ['Games', 'games', m.games]], m.time ? [['Time', 'time', m.time]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
         const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
         less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
         d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);
@@ -177,6 +177,10 @@
   let lastPlace = 0;
   function setState(m) {
     if (m.s === 'over') lastPlace = m.place | 0;
+    if (m.ride) { // only street cars drift
+      body.classList.toggle('nodrift', m.ride === 'bumper');
+      if (m.ride === 'bumper' && out.d) { for (const t of touches.values()) if (t.kind === 'btn' && t.on === 'd') t.on = ''; out.d = 0; buttons(); flush(); } // a thumb still on the hidden button lets go
+    }
     phase = ['lobby', 'play', 'over'].includes(m.s) ? m.s : phase;
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; if (Number.isInteger(m.num)) num = m.num; paintSeat(); }
     body.classList.toggle('over', phase === 'over' && m.place > 0);
@@ -243,7 +247,7 @@
   const menu = v => tx({ t: 'menu', v }); // the laptop decides whether it applies right now
   const centre = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
   // whichever button's rim is closest to the finger
-  function nearest(x, y) { let best = 'b', d = 1e9; for (const k in KEYS) { const c = centre(KEYS[k]), q = Math.hypot(x - c[0], y - c[1]) - KEYS[k].offsetWidth / 2; if (q < d) { d = q; best = k; } } return best; }
+  function nearest(x, y) { let best = 'b', d = 1e9; for (const k in KEYS) { if (!KEYS[k].offsetWidth) continue; const c = centre(KEYS[k]), q = Math.hypot(x - c[0], y - c[1]) - KEYS[k].offsetWidth / 2; if (q < d) { d = q; best = k; } } return best; }
   function buttons() {
     const now = { b: 0, i: 0, d: 0 }; touches.forEach(t => { if (t.kind === 'btn') now[t.on] = 1; });
     if (Object.keys(now).some(k => now[k] && !out[k])) buzz(8);

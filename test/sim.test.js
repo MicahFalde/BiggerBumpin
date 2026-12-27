@@ -6,9 +6,9 @@ for (const d of ['arenas', 'modes']) for (const f of fs.readdirSync(path.join(J,
 let bad = 0;
 for (const mode of Object.values(TT.modes)) for (const arena of Object.values(TT.arenas)) {
   if (!TT.fits(mode, arena)) continue;
-  if (process.argv[2] && process.argv[2] !== mode.id || process.argv[3] && !process.argv[3].split(',').includes(arena.id)) continue; // node test/sim.test.js [mode] [arena,arena]: slices run side by side; HZ=120 keeps to one frame rate
+  if (process.argv[2] && process.argv[2] !== mode.id || process.argv[3] && !process.argv[3].split(',').includes(arena.id)) continue; // node test/sim.test.js [mode] [arena,arena]: slices run side by side; HZ=120 keeps to one frame rate, RIDE=bumper drives the bumper cars
   for (const teams of mode.either ? [false, true] : [false]) for (const hz of process.env.HZ ? [+process.env.HZ] : [60, 120]) {
-    const w = TT.createWorld({ arena: arena.id, mode: mode.id, seed: 7 + hz, teams, seats: Array.from({ length: 8 }, (_, i) => ({ name: 'B' + i, bot: i % 3 })) });
+    const w = TT.createWorld({ arena: arena.id, mode: mode.id, seed: 7 + hz, teams, ride: process.env.RIDE, seats: Array.from({ length: 8 }, (_, i) => ({ name: 'B' + i, bot: i % 3 })) });
     const n = {}; let still = w.tubs.map(() => 0), worst = 0, acc = 0, err = '';
     while (w.phase !== 'over' && w.t < 900 && !err) {
       acc += 1 / hz; while (acc >= TT.CONFIG.step - 1e-9) { TT.step(w, TT.CONFIG.step); acc -= TT.CONFIG.step; }

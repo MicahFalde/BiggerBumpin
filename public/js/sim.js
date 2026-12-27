@@ -23,7 +23,21 @@
     // slide: speed needed; whirl: how fast the slide turns toward the stick, radians a second; tail: how far the nose points inside the slide; thrust: drive that is left; hold: drag that is left;
     // charge: seconds of real sliding for each burst; burst: how long each lasts; surge: its push; top: how far over the speed limit it goes
     slide: 6, whirl: 3.5, tail: .9, thrust: .7, hold: .34, charge: [.55, 1.35], burst: [.45, .95], surge: 118, top: 1.3,
-    stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, outDepth: -9, respawn: 1.6
+    stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, canDrift: true, outDepth: -9, respawn: 1.6
+  };
+  // What a match is driven in. P starts as the street cars, so cars must repeat P's own numbers; daze: Infinity because bumper cars never had the shake-off.
+  TT.RIDES = {
+    cars: { size: 1.8, accel: 57, boostAccel: 104, maxSpeed: 36, daze: 1.3, canDrift: true },
+    bumper: { size: 1.2, accel: 48, boostAccel: 88, maxSpeed: 30, daze: Infinity, canDrift: false }
+  };
+  TT.ride = 'cars';
+  // Only the differing numbers go in, so whatever P shared before a switch stays shared. No-op when the ride is already the one in force: tests set TT.PHYS by hand.
+  TT.setRide = function (id) {
+    id = TT.RIDES[id] ? id : 'cars';
+    if (TT.ride === id) return;
+    Object.assign(P, TT.RIDES[id]); // in place: other files hold this same object, and the tables hold every number that differs
+    TT.ride = id;
+    if (TT.useCatalog) TT.useCatalog(id);
   };
   const clamp = TT.clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const angDiff = TT.angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -34,8 +48,9 @@
     const arena = TT.arenas[opts.arena]; let mode = TT.modes[opts.mode];
     if (!arena || !mode) throw new Error('unknown arena or mode: ' + opts.arena + '/' + opts.mode);
     if (mode.either) mode = Object.assign({}, mode, { teams: !!opts.teams }); // played solo or in teams, as the match asks
+    TT.setRide(opts.ride); // before any number below is read off P
     const w = {
-      arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0, time: mode.time && opts.time > 0 ? opts.time : 0, people: opts.seats.some(s => s.bot == null),
+      ride: TT.ride, arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0, time: mode.time && opts.time > 0 ? opts.time : 0, people: opts.seats.some(s => s.bot == null),
       rnd: rng(opts.seed || 1), events: [], tubs: [], cells: new Map(), walls: [], props: [], pads: [],
       a: {}, m: {}, result: null, nextId: 1
     };
@@ -139,7 +154,7 @@
     return angDiff(t.a, go + turn + t.lean);
   }
   function drifting(w, t, mag, ok, dt) {
-    const v = Math.hypot(t.vx, t.vz), can = ok && !(t.stun > .12) && !t.fx.goo && !t.fx.tangle && mag > .12, held = !!t.input.drift;
+    const v = Math.hypot(t.vx, t.vz), can = P.canDrift && ok && !(t.stun > .12) && !t.fx.goo && !t.fx.tangle && mag > .12, held = !!t.input.drift;
     if (t.drift && !held && can) { const k = stage(t); if (k) { t.turbo = P.burst[k - 1]; w.emit('turbo', { id: t.id, k, x: t.x, z: t.z }); } }
     if (!held || !can) { if (t.drift) w.emit('drift', { id: t.id, on: false }); t.drift = false; t.lean = 0; t.slid = 0; return; }
     if (!t.drift && v > P.slide) { t.drift = true; t.lean = 0; t.slid = 0; w.emit('drift', { id: t.id, on: true }); }
