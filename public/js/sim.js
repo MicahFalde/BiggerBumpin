@@ -10,14 +10,20 @@
   // An arena may limit itself with only:[mode ids]; a mode may limit itself with arenas:[ids]. Menus and tests ask here.
   TT.fits = (m, a) => (!(m.rink || m.nets) || !!a.rink) && (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink; rink, nets: it needs a map with goals
 
-  const CELL = TT.CELL = 2;                 // deck hatch size
+  const ROOM = TT.ROOM = 1.75;             // how much longer and wider every map is than its plan in arenas/ is drawn: the one number to change for bigger or smaller floors
+  const CELL = TT.CELL = 2 * ROOM;          // deck hatch size: grows with the maps, so pits and belts stay on whole hatches and a map has no more hatches than before
   const P = TT.PHYS = {
-    size: 1.2, // every car, on screen and in a crash; t.r starts here
-    accel: 48, boostAccel: 88, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 30, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
+    size: 1.8, // every car, on screen and in a crash; t.r starts here
+    accel: 57, boostAccel: 104, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 36, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
     botPace: [.82, .93, 1], botShove: [.55, .78, .95], botGive: [1.35, 1.14, 1.05], // bots by level: how fast they drive, how hard they shove people, how far people shove them
-    boostDrain: 0.75, boostFill: 0.26, boostMin: 0.25, stunPer: 0.035, stunMax: 0.7, outDepth: -9, respawn: 1.6
+    boostDrain: 0.75, boostFill: 0.26, boostMin: 0.25,
+    // Drifting: held, the car slides round at the speed it came in with, tail out, and stores a burst for when it is let go.
+    // slide: speed needed; whirl: how fast the slide turns toward the stick, radians a second; tail: how far the nose points inside the slide; thrust: drive that is left; hold: drag that is left;
+    // charge: seconds of real sliding for each burst; burst: how long each lasts; surge: its push; top: how far over the speed limit it goes
+    slide: 6, whirl: 3.5, tail: .9, thrust: .7, hold: .34, charge: [.55, 1.35], burst: [.45, .95], surge: 118, top: 1.3,
+    stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, outDepth: -9, respawn: 1.6
   };
   const clamp = TT.clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const angDiff = TT.angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -48,7 +54,8 @@
       team: side[i], berth: mode.teams ? nth[side[i]]++ * 2 + side[i] : i,
       x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, a: 0, r: P.size, mass: 1, boost: 1, boosting: false, stun: 0,
       state: 'drive', wait: 0, safe: 0, item: null, fx: {}, score: 0, wins: 0, hits: 0, outs: 0, lastHit: -1, lastHitT: -99,
-      input: { x: 0, z: 0, boost: false, item: false }, itemHeld: false, brain: {}
+      drift: false, lean: 0, slid: 0, turbo: 0, dazed: 0, firm: 0,
+      input: { x: 0, z: 0, boost: false, item: false, drift: false }, itemHeld: false, brain: {}
     }));
     startRound(w);
     return w;
@@ -67,7 +74,7 @@
     if (w.arena.init) w.arena.init(w);
     // Free-for-alls draw starting spots afresh each round, so no seat keeps the best one. Teams keep their side.
     const spots = w.tubs.map((_, i) => i); if (!w.mode.teams) for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(w.rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-    w.tubs.forEach((t, i) => { t.score = 0; t.ice = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
+    w.tubs.forEach((t, i) => { t.score = 0; t.drift = false; t.lean = t.slid = t.turbo = 0; place(w, t, w.mode.teams ? t.berth : spots[i]); t.boost = 1; t.item = null; t.fx = {}; t.safe = 0; });
     if (w.mode.init) w.mode.init(w);
     w.emit('round', { n: w.round });
   }
@@ -76,14 +83,14 @@
     let { x, z } = s;
     if (!w.floorAt(x, z)) { // hatch is gone: nearest to centre that still exists, with nobody on it
       let best = null, bd = 1e9;
-      for (const c of w.cells.values()) if (c.state === 'ok') { let d = c.x * c.x + c.z * c.z; for (const o of w.tubs) if (o !== t && o.state === 'drive' && Math.hypot(o.x - c.x, o.z - c.z) < 3) d += 1e4; if (d < bd) { bd = d; best = c; } }
+      for (const c of w.cells.values()) if (c.state === 'ok') { let d = c.x * c.x + c.z * c.z; for (const o of w.tubs) if (o !== t && o.state === 'drive' && Math.hypot(o.x - c.x, o.z - c.z) < 4.5) d += 1e4; if (d < bd) { bd = d; best = c; } }
       if (best) { x = best.x; z = best.z; }
     }
     for (let n = 0; n < 6; n++) for (const q of w.walls) { // never start a car astride a wall
       const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = dx * dx + dz * dz, u = L ? clamp(((x - q.x1) * dx + (z - q.z1) * dz) / L, 0, 1) : 0, ex = x - q.x1 - dx * u, ez = z - q.z1 - dz * u, d = Math.hypot(ex, ez), need = 1.75 * t.r + q.r;
       if (d < need) { const nx = d > .01 ? ex / d : 0, nz = d > .01 ? ez / d : 1; if (w.floorAt(x + nx * (need - d), z + nz * (need - d))) { x += nx * (need - d); z += nz * (need - d); } }
     }
-    Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, yaw: 0, px: 0, pz: 0, safe: 1.5, lastHit: -1 });
+    Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, yaw: 0, px: 0, pz: 0, safe: 1.5, lastHit: -1, drift: false, lean: 0, slid: 0, turbo: 0, dazed: 0, firm: 0 });
     t.brain = {};
   }
   TT.place = place;
@@ -119,32 +126,53 @@
     w.props = w.props.filter(p => !p.dead);
   };
 
+  // How many bursts' worth of drift is stored: 0, 1 or 2.
+  const stage = TT.driftStage = t => (t.slid >= P.charge[1] ? 2 : t.slid >= P.charge[0] ? 1 : 0);
+  // Works out whether the car is drifting this step. Letting go pays out; a crash, ice, goo or leaving the floor loses what was stored.
+  // One step of a slide: the way the car travels swings round toward the stick without losing speed, and the nose points further in than that.
+  // Returns how far the nose still has to turn. The stick against the slide opens it out, so a drift can be steered wide or tight.
+  function slide(w, t, n, dt) {
+    const go = Math.atan2(t.vz, t.vx), to = angDiff(go, Math.atan2(n.z, n.x)), v = Math.hypot(t.vx, t.vz), turn = clamp(to * 4, -P.whirl, P.whirl) * dt, c = Math.cos(turn), s = Math.sin(turn);
+    const vx = t.vx * c - t.vz * s; t.vz = t.vx * s + t.vz * c; t.vx = vx;
+    const side = Math.abs(to) > .1 ? Math.sign(to) : Math.sign(t.lean); t.lean += clamp(side * P.tail * Math.min(1, Math.abs(to) * 1.6 + .35) - t.lean, -4.5 * dt, 4.5 * dt);
+    if (Math.abs(t.lean) > .2 && Math.abs(to) > .12) { const was = stage(t); t.slid += dt * Math.min(1.25, v / 13); if (stage(t) > was) w.emit('flare', { id: t.id, k: stage(t) }); }
+    return angDiff(t.a, go + turn + t.lean);
+  }
+  function drifting(w, t, mag, ok, dt) {
+    const v = Math.hypot(t.vx, t.vz), can = ok && !(t.stun > .12) && !t.fx.goo && !t.fx.tangle && mag > .12, held = !!t.input.drift;
+    if (t.drift && !held && can) { const k = stage(t); if (k) { t.turbo = P.burst[k - 1]; w.emit('turbo', { id: t.id, k, x: t.x, z: t.z }); } }
+    if (!held || !can) { if (t.drift) w.emit('drift', { id: t.id, on: false }); t.drift = false; t.lean = 0; t.slid = 0; return; }
+    if (!t.drift && v > P.slide) { t.drift = true; t.lean = 0; t.slid = 0; w.emit('drift', { id: t.id, on: true }); }
+    if (t.drift && v < P.slide * .5) { t.drift = false; t.lean = 0; t.slid = 0; w.emit('drift', { id: t.id, on: false }); }
+  }
   function moveTub(w, t, dt) {
     if (t.state === 'out') return;
     if (t.state === 'wait') { t.wait -= dt; if (t.wait <= 0) { place(w, t, clearest(w, t)); w.emit('back', { id: t.id }); } return; }
     for (const k in t.fx) { t.fx[k] -= dt; if (t.fx[k] <= 0) delete t.fx[k]; }
     t.safe = Math.max(0, t.safe - dt); t.stun = Math.max(0, t.stun - dt);
+    t.dazed = t.stun > 0 ? (t.dazed || 0) + dt : 0; if (t.dazed > P.daze) t.firm = P.firm; if (t.firm > 0) { t.firm -= dt; t.stun = 0; } // knocked about for too long: shake it off, and nothing dazes for a moment
     const n = t.input, mag = Math.min(1, Math.hypot(n.x, n.z));
     const f = w.floorAt(t.x, t.z), floating = t.fx.float > 0;
     const grounded = t.y <= 0.02 && (f || floating) && t.state === 'drive';
     // The wheel is at the front: it pulls the nose round first and the body follows, so a parked car drags its tail and a fast one throws it wide.
+    drifting(w, t, mag, grounded, dt); if (t.turbo > 0) t.turbo = grounded && !(t.stun > .12) ? Math.max(0, t.turbo - dt) : 0;
     let want = 0, ahead = 0, bite = 0; const a0 = t.a; t.px = t.pz = 0;
     if (grounded) {
-      const fl = f || FLAT, ctl = t.ice > 0 ? 0 : 1 - .85 * Math.min(1, t.stun * 2); // t.ice: frozen solid (Cold Snap), so it only slides
-      bite = ctl * (t.fx.tangle ? .25 : 1); if (mag > .12) { const off = angDiff(t.a, Math.atan2(n.z, n.x)); want = clamp(off * P.turn, -P.swing, P.swing) * bite; ahead = clamp(off, -P.lead, P.lead) * bite; }
+      const fl = f || FLAT, ctl = 1 - .85 * Math.min(1, t.stun * 2);
+      bite = ctl * (t.fx.tangle ? .25 : 1); if (mag > .12) { let off = angDiff(t.a, Math.atan2(n.z, n.x)); if (t.drift) off = slide(w, t, n, dt); want = clamp(off * P.turn, -P.swing, P.swing) * bite; ahead = clamp(off, -P.lead, P.lead) * bite; }
       const y = t.yaw || 0, W = (want * y >= 0 && Math.abs(want) > Math.abs(y) ? P.whip : P.settle) * dt; t.yaw = y + clamp(want - y, -W, W); t.a += t.yaw * dt;
       // A boost starts on a fresh press with enough in the tank, then runs while held: tapping an empty button does nothing, so it is plain when one is on.
       const press = !!n.boost && !t.boostHeld; t.boostHeld = !!n.boost;
-      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo && !(t.ice > 0); t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
+      const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
       if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
       const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
-      const acc = (t.boosting ? P.boostAccel : P.accel) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (t.fx.goo ? .3 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
+      const acc = (t.turbo > 0 ? P.surge : t.boosting ? P.boostAccel : P.accel) * (t.drift ? P.thrust : 1) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (t.fx.goo ? .3 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
       t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
       // friction acts against motion relative to the floor, sideways grip against skid
-      const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0, t.ice > 0 ? 1 : 0);
+      const slip = Math.max(fl.slip || 0, t.fx.soap ? .9 : 0);
       let rx = t.vx - (fl.vx || 0), rz = t.vz - (fl.vz || 0);
-      const d = Math.exp(-P.drag * (1 - slip * .7) * dt); rx *= d; rz *= d;
-      const side = -rx * cz + rz * cx, g2 = side * (1 - Math.exp(-P.grip * (1 - slip) * ctl * dt));
+      const d = Math.exp(-P.drag * (1 - slip * .7) * (t.drift ? P.hold : 1) * dt); rx *= d; rz *= d;
+      const side = -rx * cz + rz * cx, g2 = side * (1 - Math.exp(-P.grip * (1 - slip) * ctl * (t.drift ? .06 : 1) * dt));
       rx += cz * g2; rz -= cx * g2;
       t.vx = rx + (fl.vx || 0); t.vz = rz + (fl.vz || 0);
       const piv = (-P.tow + (P.tow + P.flare) * Math.min(1, Math.hypot(rx, rz) / 14)) * t.r, sx = piv * (Math.cos(a0) - cx), sz = piv * (Math.sin(a0) - cz); t.x += sx; t.z += sz; t.px = sx / dt; t.pz = sz / dt;
@@ -154,7 +182,7 @@
       if (t.y <= 0 && !f && !floating && t.state === 'drive') { t.state = 'fall'; w.emit('fall', { id: t.id, by: w.t - t.lastHitT < 4 ? t.lastHit : -1, x: t.x, z: t.z }); }
     }
     t.spin = (t.spin || 0) * Math.exp(-7 * dt); t.a += t.spin * dt; t.om = t.yaw + t.spin;
-    const v = Math.hypot(t.vx, t.vz), cap = P.maxSpeed * (t.fx.launched ? 1.6 : 1);
+    const v = Math.hypot(t.vx, t.vz), cap = P.maxSpeed * (t.fx.launched ? 1.6 : t.turbo > 0 ? P.top : 1);
     if (v > cap) { t.vx *= cap / v; t.vz *= cap / v; }
     t.x += t.vx * dt; t.z += t.vz * dt; t.y += t.vy * dt;
     if (t.state === 'drive' && t.y < 0 && w.floorAt(t.x, t.z)) t.y = 0;

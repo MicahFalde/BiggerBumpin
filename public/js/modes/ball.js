@@ -45,7 +45,7 @@
     return { x: bx, z: bz, dash: true };
   }
   TT.mode({
-    id: 'ball', name: 'Beach Ball', teams: true, nets: true, puck: true, openEdge: false, goal: 'Knock the ball into their goal', time: TIME,
+    id: 'ball', name: 'Beach Ball', teams: true, nets: true, puck: true, openEdge: false, goal: 'Knock the ball into their goal', what: 'Knock the giant ball into their goal', time: TIME,
     init(w) {
       w.m = { goals: [0, 0], wait: 0, ball: null }; w.m.nets = setGoals(w); K.clock(w, TIME);
       for (const q of w.m.nets) if (q.made) { // generated goals: open the rail across the mouth
@@ -59,11 +59,11 @@
       const p = m.ball;
       if (p) for (const t of w.tubs) { // the ball is light: tubs shove it far, it barely shoves back
         if (t.state !== 'drive' || Math.abs(t.y - p.y) > BR + .4) continue;
-        const h = TT.touch(t, p.x, p.z, BR); if (!h) continue; const nx = h.nx, nz = h.nz, tm = t.mass, share = tm / (tm + BM), over = h.depth;
+        const h = TT.touch(t, p.x, p.z, BR); if (!h) continue; const nx = h.nx, nz = h.nz, tm = t.mass, B = TT.puckMass(p, BM), share = tm / (tm + B), over = h.depth;
         p.x += nx * over * share; p.z += nz * over * share; t.x -= nx * over * (1 - share); t.z -= nz * over * (1 - share);
         const close = (h.vx - p.vx) * nx + (h.vz - p.vz) * nz; if (close <= 0) continue;
-        const J = (1.6 * close + 2) / (1 / BM + 1 / tm) * (t.boosting ? 1.3 : 1);
-        p.vx += nx * J / BM; p.vz += nz * J / BM; t.vx -= nx * J / tm * .5; t.vz -= nz * J / tm * .5;
+        const J = (1.6 * close + 2) / (1 / B + 1 / tm) * (t.boosting ? 1.3 : 1);
+        p.vx += nx * J / B; p.vz += nz * J / B; const R = p.heavy > 0 ? 1 : .5; t.vx -= nx * J / tm * R; t.vz -= nz * J / tm * R;
         TT.puckKick(w, t, p, nx, nz);
         if (close > 9 && p.ground) p.vy = Math.min(7, close * .3);
         p.last = t.id; if (close > 4) w.emit('kick', { id: t.id, power: close, x: p.x, z: p.z });

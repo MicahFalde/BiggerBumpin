@@ -3,7 +3,7 @@
 // TT.net.toPad(seat, msg) sends to one phone (seat -1 = every phone), e.g. {t:'fx',k:'hit',p}, {t:'state',s:'play'}.
 (function () {
   const TT = window.TT, subs = {}, net = TT.net = { seats: {}, room: null, nets: [], up: false };
-  const idle = () => ({ x: 0, z: 0, boost: false, item: false });
+  const idle = () => ({ x: 0, z: 0, boost: false, item: false, drift: false });
   net.on = (t, f) => (subs[t] = subs[t] || []).push(f);
   const fire = (t, m) => (subs[t] || []).forEach(f => { try { f(m); } catch (e) { console.error(e); } });
   let ws, wait = 500;
@@ -21,7 +21,7 @@
       const s = net.seats[m.seat];
       if (m.t === 'seats') { const old = net.seats; net.seats = {}; m.seats.forEach(x => { if (old[x.seat]) net.seats[x.seat] = old[x.seat]; set(x); }); }
       else if (m.t === 'joined' || m.t === 'back' || m.t === 'look') set(m);
-      else if (m.t === 'in') { if (s) { s.input.x = m.x; s.input.z = m.z; s.input.boost = !!m.b; s.input.item = !!m.i; s.at = performance.now(); } return; }
+      else if (m.t === 'in') { if (s) { s.input.x = m.x; s.input.z = m.z; s.input.boost = !!m.b; s.input.item = !!m.i; s.input.drift = !!m.d; s.at = performance.now(); } return; }
       else if (m.t === 'drop' && s) { s.on = false; s.input = idle(); }
       else if (m.t === 'left') delete net.seats[m.seat];
       fire(m.t, m); fire('any', m);

@@ -11,7 +11,7 @@
     return lead.sort((a, b) => Math.hypot(a.x - gl.x, a.z - gl.z) - Math.hypot(b.x - gl.x, b.z - gl.z))[0];
   }
   TT.mode({
-    id: 'gull', name: 'Gull Trouble', teams: false, openEdge: false, goal: 'Bump for points, dodge the gull', time: TIME,
+    id: 'gull', name: 'Gull Trouble', teams: false, openEdge: false, goal: 'Bump for points, dodge the gull', what: 'Bump for points and dodge the gull', time: TIME,
     init(w) {
       w.m = { gull: { x: 0, z: -30, y: HIGH + 4, vx: 0, vz: 0, phase: 'circle', t: 5, target: -1, mx: 0, mz: 0, n: 0 }, pair: {} };
       K.clock(w, TIME);

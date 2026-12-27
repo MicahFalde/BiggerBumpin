@@ -1,7 +1,7 @@
 // Capture the Flag, always teams: take their flag from its stand and carry it to yours. A hard bump shakes it loose.
 // First to 5, or most after two and a half minutes. Events: 'grab' {id, team}, 'loose' {id, by, x, z}, 'home' {team, id}, 'goal' {team, by, x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 150, WIN = 5, HOLD = 9, REACH = 1.7, HOME = 2.8, HARD = 10, GRIP = .9;
+  const TT = g.TT, K = TT.kit, TIME = 150, WIN = 5, HOLD = 9, REACH = 2.3, HOME = 3.2, HARD = 10, GRIP = .9;
   const live = t => t.state === 'drive';
   function base(w, q) { // the clear spot nearest the goal line's middle, pulled in from the rail
     let best = null, bd = 1e9; const tx = q.x * .84, tz = q.z * .84;
@@ -10,7 +10,7 @@
   function loose(w, f, by) { const t = w.tubs[f.by]; f.by = -1; f.state = 'down'; f.t = HOLD; f.wait = .6; f.x = t.x; f.z = t.z; if (!w.floorAt(f.x, f.z)) home(w, f, -1); else w.emit('loose', { id: t.id, by, x: f.x, z: f.z }); }
   function home(w, f, id) { f.state = 'home'; f.by = -1; f.x = f.bx; f.z = f.bz; w.emit('home', { team: f.team, id, x: f.x, z: f.z }); }
   TT.mode({
-    id: 'flag', name: 'Capture the Flag', teams: true, openEdge: false, goal: 'Bring their flag home', time: TIME, win: WIN,
+    id: 'flag', name: 'Capture the Flag', teams: true, openEdge: false, goal: 'Bring their flag home', what: 'Steal their flag and drive it home', time: TIME, win: WIN,
     init(w) {
       const gs = K.goals(w).slice(0, 2).sort((a, b) => a.x - b.x);
       w.m = { goals: [0, 0], flags: gs.map((q, team) => { const b = base(w, q); return { team, bx: b.x, bz: b.z, x: b.x, z: b.z, state: 'home', by: -1, t: 0, wait: 0 }; }) }; K.clock(w, TIME);

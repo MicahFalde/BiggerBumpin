@@ -5,16 +5,17 @@
 (function (g) {
   const TT = g.TT = g.TT || {};
   const IT = TT.ITEM = {
-    gap: [3.5, 6],          // seconds between pickup spawns
+    gap: [2, 3.6],          // seconds between pickup spawns
     first: 2.5,             // first spawn after "go"
-    grab: 1.5,              // pickup radius
+    grab: 2.1,              // pickup radius
     anchor: { time: 5, mass: 2.6 },
-    horn: { reach: 7.5, push: 19, stun: .25, proof: 1.2 },
-    kelp: { speed: 24, fly: .75, life: 6, r: 1.4, tangle: 2.2, proof: 1.6 },
+    horn: { reach: 9, push: 19, stun: .25, proof: 1.2 },
+    kelp: { speed: 24, fly: 1, life: 6, r: 1.4, tangle: 1.9, proof: 1.8 },
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
     spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
-    magnet: { time: 7, reach: 15, pull: 50, grip: 260, cut: .22, knock: 9, slack: .5 },
+    magnet: { time: 10, reach: 15, pull: 50, grip: 260, cut: .22, knock: 9, slack: .5, far: 80 * TT.ROOM, tug: 12, drift: 7.5 }, // inside reach: pull and grip. Beyond it, right across the map: a light tug that brings the puck in at walking pace
+    heavy: { time: 8, mass: 30, drag: 1.6 },
     shield: { time: 7, reach: 3.4, speed: 30 }
   };
   const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
@@ -91,7 +92,8 @@
     if (!solid(w, p.x, p.z)) { p.dead = true; w.emit('sink', { kind: 'pickup', x: p.x, z: p.z }); return; }
     if (w.phase !== 'play') return;
     for (const o of w.tubs) if (o.state === 'drive' && (p.gives || !o.item) && o.y < 1.5 && near(o, p.x, p.z, IT.grab)) {
-      if (p.gives) { o.fx.magnet = o.fx.shield = 0; o.fx[p.gives] = IT[p.gives].time; p.dead = true; w.emit('power', { id: o.id, gives: p.gives, x: p.x, z: p.z }); return; } // drive over it and it works, no button
+      if (p.gives === 'heavy' && !w.props.some(q => (q.kind === 'puck' || q.kind === 'ball') && !q.dead)) continue; // between goals there is nothing to weigh down: it waits
+      if (p.gives) { if (p.gives === 'heavy') { for (const q of w.props) if ((q.kind === 'puck' || q.kind === 'ball') && !q.dead) { q.heavy = IT.heavy.time; q.vx *= .15; q.vz *= .15; w.emit('heavy', { id: o.id, x: q.x, z: q.z }); } } else { o.fx.magnet = o.fx.shield = 0; o.fx[p.gives] = IT[p.gives].time; } p.dead = true; w.emit('power', { id: o.id, gives: p.gives, x: p.x, z: p.z }); return; } // drive over it and it works, no button
       o.item = roll(w, o); p.dead = true; w.emit('get', { id: o.id, item: o.item, x: p.x, z: p.z }); return;
     }
   }
@@ -99,18 +101,22 @@
   // Magnet and shield, only where there is a puck or ball. The magnet draws it to the car's nose, harder the closer it is (pull far off, plus grip close in),
   // and a rival who gets in between cuts it down to a tug (cut). t.link says how the line stands, for the picture: { p, near 0..1, cut }. but never over that car's own goal line (p.fence, set by the mode); the shield bats it away before it arrives.
   TT.puckPull = function (w, p, dt) {
-    p.slack = Math.max(0, (p.slack || 0) - dt);
+    p.slack = Math.max(0, (p.slack || 0) - dt); if (p.heavy > 0) { p.heavy = Math.max(0, p.heavy - dt); const k = Math.exp(-IT.heavy.drag * dt); p.vx *= k; p.vz *= k; }
     for (const t of w.tubs) {
       t.link = null; if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue; const r = p.r || .75;
-      if (t.fx.magnet > 0) { const off = 1.4 * t.r + r + .3, q = { x: t.x + Math.cos(t.a) * off, z: t.z + Math.sin(t.a) * off }; /* clear of the nose: held against it, the puck would shove its own car back */ if (p.fence) p.fence(t, q); const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), M = IT.magnet; if (d < M.reach && d > .05) { const near = (1 - d / M.reach) ** 2, bx = p.x - t.x, bz = p.z - t.z, L = bx * bx + bz * bz || 1;
-        const cut = w.tubs.some(o => { if (o === t || o.state !== 'drive' || w.mode.teams && o.team === t.team) return false; const u = ((o.x - t.x) * bx + (o.z - t.z) * bz) / L; if (Math.hypot(o.vx, o.vz) > M.knock && TT.touch(o, p.x, p.z, r + .15)) p.slack = M.slack; // hit the puck hard and the line goes slack for a moment
+      if (t.fx.magnet > 0) { const off = 1.4 * t.r + r + .3, q = { x: t.x + Math.cos(t.a) * off, z: t.z + Math.sin(t.a) * off }; /* clear of the nose: held against it, the puck would shove its own car back */ if (p.fence) p.fence(t, q); const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), M = IT.magnet; if (d >= M.reach && d < M.far) {
+        const inn = (p.vx * nx + p.vz * nz) / d; t.link = { p, near: 0, cut: false, far: true }; if (inn < M.drift) { const k = Math.min(M.tug * dt, M.drift - inn); p.vx += nx / d * k; p.vz += nz / d * k; } // sideways speed is left alone: it bends the puck's way round, it does not reel it in
+      } else if (d < M.reach && d > .05) { const near = (1 - d / M.reach) ** 2, bx = p.x - t.x, bz = p.z - t.z, L = bx * bx + bz * bz || 1;
+        const cut = w.tubs.some(o => { if (o === t || o.state !== 'drive' || w.mode.teams && o.team === t.team) return false; const u = ((o.x - t.x) * bx + (o.z - t.z) * bz) / L; if (Math.hypot(o.vx, o.vz) > M.knock && TT.touch(o, p.x, p.z, r + .55)) p.slack = M.slack; // hit the puck hard and the line goes slack for a moment
           return u > .15 && u < .95 && Math.hypot(t.x + bx * u - o.x, t.z + bz * u - o.z) < .8 * o.r; }) || p.slack > 0, hold = cut ? M.cut : 1;
-        t.link = { p, near, cut }; const k = (M.pull + M.grip * near) * hold * Math.min(1, d) * dt, s = 1 - Math.exp(-(2 + 16 * near) * hold * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; } }
+        t.link = { p, near, cut }; const k = (M.tug + (M.pull - M.tug) * Math.sqrt(near) + M.grip * near) * hold * Math.min(1, d) * dt, s = 1 - Math.exp(-(2 + 16 * near) * hold * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; } }
       else { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
     }
   };
   // Where a bot with a working magnet goes once the puck is on its nose: straight at the far goal. Null while there is nothing to carry.
   TT.puckCarry = (t, p, x, z) => (t.fx.magnet > 0 && Math.hypot(p.x - t.x, p.z - t.z) < 5 + (p.r || .75) ? { x, z, ram: true, busy: true } : null);
+  TT.puckMass = (p, m) => (p.heavy > 0 ? m * IT.heavy.mass : m); // a heavy puck: cars bounce off it, only a magnet or a shield shifts it
+  TT.puckPart = (t, p, nx, nz, over) => { const k = p.heavy > 0 ? .06 : 1; p.x += nx * over * k; p.z += nz * over * k; t.x -= nx * over * (1 - k); t.z -= nz * over * (1 - k); }; // out of each other: the puck gives way, or the car does
   TT.puckKick = function (w, t, p, nx, nz) {
     if (!(t.fx.shield > 0)) return; if (p.touched) p.touched(w, t, p); const v = p.vx * nx + p.vz * nz, S = IT.shield.speed; if (v >= S * .9) return; p.vx += nx * (S - v); p.vz += nz * (S - v); if (w.t - (t.batted || -9) > .25) { t.batted = w.t; w.emit('bat', { id: t.id, x: p.x, z: p.z }); }
   };
@@ -145,13 +151,13 @@
     S.next -= dt; if (S.next > 0) return;
     S.next = IT.gap[0] + w.rnd() * (IT.gap[1] - IT.gap[0]);
     const live = w.tubs.filter(t => t.state === 'drive').length, have = w.props.filter(p => p.kind === 'pickup');
-    if (have.length >= 2 + Math.floor(live / 3)) return;
+    if (have.length >= 4 + Math.floor(live / 2)) return;
     const ok = []; for (const c of S.seen) if (c.state === 'ok') ok.push(c); // only hatches a tub has driven on: never outside the boards
     for (let n = 0; n < 14 && ok.length; n++) {
       const c = ok[Math.floor(w.rnd() * ok.length)];
-      if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 3)) || have.some(p => near(p, c.x, c.z, 5))) continue;
+      if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 4)) || have.some(p => near(p, c.x, c.z, 5))) continue;
       if (w.walls.some(s => wallNear(s, c.x, c.z))) continue;
-      w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep, gives: w.mode.puck && w.rnd() < .55 ? (w.rnd() < .5 ? 'magnet' : 'shield') : null }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
+      w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep, gives: w.mode.puck && w.rnd() < .62 ? ['magnet', 'shield', 'heavy'][Math.floor(w.rnd() * 3)] : null }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
     }
     S.next = .5; // nowhere free yet: look again soon
   };

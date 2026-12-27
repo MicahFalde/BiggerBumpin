@@ -32,16 +32,39 @@
   // How each floor takes the light.
   TT.SHEEN = { concrete: { roughness: .8 }, wood: { roughness: .45 }, rubber: { roughness: .9 }, turf: { roughness: 1 }, metal: { roughness: .4 }, tile: { roughness: .3 }, terrazzo: { roughness: .35 }, asphalt: { roughness: .95 }, sand: { roughness: 1 }, ice: { roughness: .1 } };
 
-  // The sky as a shiny thing sees it: bright overhead, two white clouds for highlights, a pale skyline and the sea underneath.
+  // Night over the bay as a shiny thing sees it: two long floodlights overhead, and a line of coloured signs where the city meets the water.
+  const NEON = TT.NEON = ['#ffb43a', '#ff5a3c', '#ff4fa0', '#38e0c8', '#f7f3e2', '#8df06a'];
   let sky = null; TT.skyBox = () => {
-    if (sky) return sky; const S = 64, face = k => {
+    if (sky) return sky; const S = 128, r = roll(77), face = k => {
       const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
-      if (k === 2) { x.fillStyle = '#8cc4dc'; x.fillRect(0, 0, S, S); for (const [a, b, q] of [[20, 18, 20], [34, 22, 16], [44, 44, 15]]) { const g = x.createRadialGradient(a, b, 1, a, b, q); g.addColorStop(0, '#fff'); g.addColorStop(.5, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S); } return c; }
-      if (k === 3) { x.fillStyle = '#1d6b74'; x.fillRect(0, 0, S, S); return c; }
-      const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, '#8cc4dc'); g.addColorStop(.46, '#e3f3f1'); g.addColorStop(.5, '#5e8f8e'); g.addColorStop(.62, '#2a7f86'); g.addColorStop(1, '#1d6b74'); x.fillStyle = g; x.fillRect(0, 0, S, S); return c;
+      if (k === 2) { x.fillStyle = '#26373b'; x.fillRect(0, 0, S, S); for (const y of [34, 80]) { const g = x.createLinearGradient(0, y - 13, 0, y + 13); g.addColorStop(0, 'rgba(255,250,235,0)'); g.addColorStop(.35, '#fffaf0'); g.addColorStop(.65, '#fffaf0'); g.addColorStop(1, 'rgba(255,250,235,0)'); x.fillStyle = g; x.fillRect(10, y - 13, S - 20, 26); } return c; }
+      if (k === 3) { x.fillStyle = '#15282b'; x.fillRect(0, 0, S, S); return c; }
+      const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, '#26373b'); g.addColorStop(.36, '#33474a'); g.addColorStop(.5, '#6b5c48'); g.addColorStop(.54, '#16282b'); g.addColorStop(1, '#122224'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+      for (let i = 0; i < 15; i++) { x.fillStyle = NEON[r() * 6 | 0]; x.globalAlpha = .85; x.fillRect(r() * S, S * (.33 + r() * .14), 3 + r() * 9, 3 + r() * 11); } x.globalAlpha = 1; return c;
     };
     sky = new T.CubeTexture([0, 1, 2, 3, 4, 5].map(face)); sky.encoding = T.sRGBEncoding; sky.needsUpdate = true; sky.keep = true; return sky;
   };
+
+  // ---------- the city: blocks along the far shore, windows lit, signs in the colours the water carries ----------
+  TT.city = () => {
+    const G = new T.Group(), r = roll(915), S = 512, art = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.keep = true; t.anisotropy = 4; return t; };
+    const rooms = art(S, S, x => { x.fillStyle = '#131b1c'; x.fillRect(0, 0, S, S); for (let i = 0; i < 16; i++) for (let k = 0; k < 20; k++) { const a = r(); x.fillStyle = a < .34 ? '#ffd48a' : a < .44 ? '#fff4dc' : a < .5 ? '#a9e8dc' : '#1e2a2b'; x.fillRect(i * 32 + 6, k * 25.6 + 6, 20, 13); } }); rooms.wrapS = rooms.wrapT = T.RepeatWrapping;
+    const walls = new T.MeshBasicMaterial({ map: rooms }), roof = new T.MeshPhongMaterial({ color: TT.col(0x2b3638) }), blocks = [];
+    for (let x = -88; x <= 88;) { const w = 7 + r() * 8, d = 8 + r() * 6, h = 5 + r() * 11; blocks.push([x + w / 2, -46 - d / 2 - r() * 3, w, d, h]); x += w + (r() < .25 ? 3.4 : .5); }
+    for (const s of [-1, 1]) for (let z = -42; z < 34;) { const w = 7 + r() * 6, d = 8 + r() * 6; blocks.push([s * (59 + w / 2 + r() * 3), z + d / 2, w, d, 4 + r() * 8]); z += d + (r() < .3 ? 3 : .5); }
+    for (const [x, z, w, d, h] of blocks) { const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv; for (let i = 0; i < 24; i++) { const side = i < 8 ? d : w; if (i < 8 || i > 15) uv.setXY(i, Math.round(side / 1.3) / 16 * uv.getX(i) + (x & 7) / 16, Math.round(h / 1.1) / 20 * uv.getY(i) + (z & 7) / 20); } const m = new T.Mesh(g, [walls, walls, roof, roof, walls, walls]); m.position.set(x, h / 2 - 5.2, z); G.add(m); }
+    // Signs a real street would have: noodles, karaoke, coffee, hotel, parking, sake, sushi, open all hours.
+    const say = ['\u30e9\u30fc\u30e1\u30f3', '\u30ab\u30e9\u30aa\u30b1', '\u55ab\u8336', '\u30db\u30c6\u30eb', '\u99d0\u8eca\u5834', '\u9152', '\u5bff\u53f8', '24\u6642\u9593'], signs = say.map((q, i) => { const l = [...q], c = NEON[i % 6]; return [l.length, new T.MeshBasicMaterial({ map: art(64, 64 * l.length + 12, x => { x.fillStyle = i % 3 ? '#0f1718' : c; x.fillRect(0, 0, 64, 999); x.strokeStyle = c; x.lineWidth = 5; x.strokeRect(4, 4, 56, 64 * l.length + 4); x.fillStyle = i % 3 ? c : '#14201f'; x.font = '700 46px "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; l.forEach((q, k) => x.fillText(q, 32, 64 * k + 40)); }) })]; });
+    blocks.forEach(([x, z, w, d, h], i) => { const [n, mat] = signs[i * 5 % 8], tall = Math.min(h * .86, n * 1.7), front = Math.abs(x) < 60 && z < -44, m = new T.Mesh(new T.PlaneGeometry(tall / n * .94, tall), mat); if (front) m.position.set(x + (r() - .5) * w * .6, -5.2 + tall / 2 + h * .1, z + d / 2 + .15); else { m.position.set(x - Math.sign(x) * (w / 2 + .15), -5.2 + tall / 2 + h * .1, z + (r() - .5) * d * .5); m.rotation.y = -Math.sign(x) * PI / 2; } G.add(m); });
+    // a road along the shore with traffic on it: white lights one way, red the other
+    const N = 40, cars = new T.InstancedMesh(new T.BoxGeometry(1.1, .3, .4), new T.MeshBasicMaterial({ color: 0xffffff }), N), at = Array.from({ length: N }, (_, i) => [r() * 190 - 95, i % 2, 7 + r() * 5]), M = new T.Matrix4(), road = new T.Mesh(new T.BoxGeometry(200, .8, 5), roof); cars.instanceColor = new T.InstancedBufferAttribute(new Float32Array(N * 3), 3); cars.frustumCulled = false;
+    at.forEach((q, i) => cars.setColorAt(i, TT.col(q[1] ? 0xff3a24 : 0xfff0cc))); road.position.set(0, -4.4, -42.6); G.add(road, cars);
+    const step = dt => { at.forEach((q, i) => { q[0] += (q[1] ? 1 : -1) * q[2] * dt; if (q[0] > 95) q[0] = -95; if (q[0] < -95) q[0] = 95; cars.setMatrixAt(i, M.makeTranslation(q[0], -3.8, q[1] ? -43.7 : -41.5)); }); cars.instanceMatrix.needsUpdate = true; }; step(0);
+    G.scale.setScalar(TT.ROOM); G.position.y = -5.2 * (1 - TT.ROOM); // the city keeps its place round the bigger maps, standing on the same water
+    return { group: G, step };
+  };
+  // the colours of the shore, as the water smears them: one strip, read across
+  function shore() { const c = document.createElement('canvas'), r = roll(33); c.width = 512; c.height = 1; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 1); for (let i = 0; i < 46; i++) { const w = 4 + r() * 12, X = r() * 512, g = x.createLinearGradient(X - w, 0, X + w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, NEON[r() * 6 | 0]); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(X - w, 0, w * 2, 1); } const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.keep = true; return t; }
 
   // ---------- water: two sheets of ripples sliding over each other ----------
   function ripples() {
@@ -51,18 +74,18 @@
     const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
   }
   TT.water = () => {
-    const time = { value: 0 }, map = { value: ripples() }, m = new T.MeshPhongMaterial({ color: TT.col(0x177f8c), specular: new T.Color(.09, .09, .08), shininess: 40, envMap: TT.skyBox(), reflectivity: .07, combine: T.MixOperation });
+    const time = { value: 0 }, map = { value: ripples() }, lamps = { value: shore() }, m = new T.MeshPhongMaterial({ color: TT.col(0x0f3a40), specular: new T.Color(.004, .005, .005), shininess: 60 });
     m.onBeforeCompile = s => {
-      s.uniforms.uT = time; s.uniforms.uN = map; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xy;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform float uT; uniform sampler2D uN; uniform mat3 normalMatrix;')
-        .replace('#include <normal_fragment_maps>', 'vec3 r1 = texture2D(uN, vP * .045 + uT * vec2(.011, .007)).xyz, r2 = texture2D(uN, vP * .021 - uT * vec2(.006, .009)).xyz; vec2 tilt = (r1.xy + r2.xy - 1.004) * .42; normal = normalize(normalMatrix * vec3(tilt, 1.)); float crest = r1.z * .5 + r2.z * .5; diffuseColor.rgb = mix(diffuseColor.rgb * .66, diffuseColor.rgb * 1.5 + vec3(.0, .03, .025), smoothstep(.36, .68, crest));');
+      s.uniforms.uT = time; s.uniforms.uN = map; s.uniforms.uS = lamps; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xy;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform float uT; uniform sampler2D uN, uS; uniform mat3 normalMatrix;')
+        .replace('#include <normal_fragment_maps>', 'vec3 r1 = texture2D(uN, vP * .045 + uT * vec2(.011, .007)).xyz, r2 = texture2D(uN, vP * .021 - uT * vec2(.006, .009)).xyz; vec2 tilt = (r1.xy + r2.xy - 1.004) * .42; normal = normalize(normalMatrix * vec3(tilt, 1.)); float crest = r1.z * .5 + r2.z * .5; diffuseColor.rgb = mix(diffuseColor.rgb * .66, diffuseColor.rgb * 1.5 + vec3(.0, .03, .025), smoothstep(.36, .68, crest)); vec3 sign = texture2D(uS, vec2(vP.x * .0085 + tilt.x * .055, .5)).rgb; totalEmissiveRadiance += sign * sign * smoothstep(-34., 52., vP.y) * smoothstep(.28, .62, crest) * 1.15;');
     };
-    const mesh = new T.Mesh(new T.PlaneGeometry(420, 420), m); mesh.rotation.x = -PI / 2; mesh.receiveShadow = true; return { mesh, step(dt) { time.value += dt; } };
+    const mesh = new T.Mesh(new T.PlaneGeometry(760, 760), m); mesh.rotation.x = -PI / 2; mesh.receiveShadow = true; return { mesh, step(dt) { time.value += dt; } };
   };
 
   // ---------- tyre marks: drawn once into a picture of the floor, which slowly wears clean ----------
   TT.marks = () => {
-    const W = 80, H = 47, rt = new T.WebGLRenderTarget(1600, 940, { depthBuffer: false, stencilBuffer: false }), cam = new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -1, 1), s = new T.Scene(), fade = new T.Scene(), MAX = 48;
+    const W = 80 * TT.ROOM, H = 47 * TT.ROOM, rt = new T.WebGLRenderTarget(2048, 1204, { depthBuffer: false, stencilBuffer: false }), cam = new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -1, 1), s = new T.Scene(), fade = new T.Scene(), MAX = 48;
     const q = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthTest: false, depthWrite: false }), MAX); q.frustumCulled = false; q.count = 0; s.add(q);
     fade.add(new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .955, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.SrcAlphaFactor })));
     const mesh = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshBasicMaterial({ map: rt.texture, color: 0x000000, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); mesh.rotation.x = -PI / 2; mesh.position.y = .008; mesh.renderOrder = -1; mesh.visible = false;
@@ -81,5 +104,8 @@
         if (n) { q.count = n; q.instanceMatrix.needsUpdate = true; r.render(s, cam); n = 0; } r.autoClear = auto; r.setRenderTarget(null);
       } };
   };
+  let spot = null, cone = null; TT.lightSpot = () => { if (spot) return spot; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [.35, .72], [.6, .3], [.82, .07], [1, 0]].forEach(([a, b]) => g.addColorStop(a, `rgba(255,255,255,${b})`)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); spot = new T.CanvasTexture(c); spot.keep = true; return spot; };
+  // two headlights on the road: narrow at the car, wide and faint further off
+  TT.beams = () => { if (cone) return cone; const W = 128, H = 96, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); for (let i = 0; i < W; i++) for (let k = 0; k < H; k++) { const u = i / W, v = (k + .5) / H - .5; let a = 0; for (const s of [-1, 1]) { const w = .05 + u * .16, d = (v - s * (.1 + u * .08)) / w; a += Math.exp(-d * d) * .6; } a *= Math.min(1, u * 9) * Math.pow(1 - u, 1.5); const o = (k * W + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = Math.min(1, a) * 255; } x.putImageData(im, 0, 0); cone = new T.CanvasTexture(c); cone.keep = true; return cone; };
   let puff = null; TT.softSpot = () => { if (puff) return puff; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, .95], [.45, .8], [.7, .38], [.88, .09], [1, 0]].forEach(([a, b]) => g.addColorStop(a, `rgba(0,0,0,${b})`)); x.fillStyle = g; x.fillRect(0, 0, 64, 64); puff = new T.CanvasTexture(c); puff.keep = true; return puff; };
 })();

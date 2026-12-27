@@ -1,6 +1,7 @@
 # Picking teams: two controllers with only B, the triggers and the stick, and a phone. PORT=8870 python test/sides.py
 import os,sys,time,json,subprocess,urllib.request
 from playwright.sync_api import sync_playwright
+from steps import pick
 PT=os.environ.get('PORT','8870'); srv=subprocess.Popen(['node','server.js'],env={**os.environ,'PORT':PT},stdout=subprocess.DEVNULL); time.sleep(1.2); bad=[]; errs=[]; SH='test/shots/sd_'
 def ck(c,m): print('ok  ' if c else 'FAIL',m,flush=True); c or bad.append(m)
 B,LT,RT=1,6,7; UP,DOWN,LEFT,RIGHT=(1,-1),(1,1),(0,-1),(0,1)
@@ -19,7 +20,7 @@ try:
     sl=lambda:{x['src']:(x.get('side'),bool(x.get('ready'))) for x in st()['slots'] if x}; scr=lambda:st()['screen']
     for i in (0,1): g.evaluate('i=>mk(i)',i); time.sleep(.1); tap(i,B); time.sleep(.1); [tap(i,LT) for _ in range(2) if typing()]
     c=b.new_context(viewport={'width':390,'height':664},has_touch=True,is_mobile=True); ph=c.new_page(); ph.on('pageerror',lambda e:errs.append('phone '+str(e))); ph.goto('http://localhost:'+PT+'/p?'+g.evaluate('TT.net.room')); ph.wait_for_selector('#go',state='visible'); ph.fill('#name','Pia'); ph.click('#go'); time.sleep(.8); ck(len(who())==3,'three people '+str(who()))
-    tap(0,B); tap(1,B); ph.click('#mgo'); time.sleep(.9); ck(scr()=='pick','all ready'); pk=lambda m:g.evaluate("m=>document.querySelector('[data-f=m-'+m+']').click()",m)
+    tap(0,B); tap(1,B); ph.click('#mgo'); time.sleep(.9); ck(scr()=='pick','all ready'); pk=lambda m:pick(g,m)
     pk('overboard'); g.click('[data-f=play]'); time.sleep(.5); ck(scr()=='play','a solo game starts straight away'); g.evaluate("TT.ui.go('pick')"); time.sleep(.2)
     pk('hockey'); g.click('[data-f=play]'); time.sleep(.5); ck(scr()=='sides','a team game asks for sides'); g.screenshot(path=SH+'mid.png')
     push(0,LEFT); ck(sl()['g0'][0]==0,'stick left goes left'); push(0,RIGHT); ck(sl()['g0'][0] is None,'one right is the middle'); push(0,RIGHT); ck(sl()['g0'][0]==1,'one more is the right'); push(0,RIGHT); ck(sl()['g0'][0]==1,'and it stops there'); ck(sl()['g1'][0] is None,'nobody else moved')

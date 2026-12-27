@@ -1,0 +1,9 @@
+// How big the floors are and how a match goes on them: node test/scale_probe.js > a.json. Compare two runs to see what a change of size did.
+const fs = require('fs'), J = __dirname + '/../public/js/'; for (const f of ['config', 'catalog', 'sim', 'items', 'bots', 'saws']) require(J + f + '.js'); for (const d of ['arenas', 'modes']) for (const f of fs.readdirSync(J + d).sort()) require(J + d + '/' + f);
+const area = {}, play = {}; for (const a of Object.values(TT.arenas)) { let n = 0; for (let x = -80; x < 80; x += .5) for (let z = -60; z < 60; z += .5) if (a.has(x, z)) n++; area[a.id] = Math.round(n / 4); }
+for (const [mode, maps] of [['hockey', ['slab', 'eye', 'pits']], ['ball', ['slab', 'waffle']], ['own', ['slab', 'cheese']], ['flag', ['lanes', 'circuit']], ['wreck', ['zigzag', 'snake']], ['pearls', ['slab', 'paw']], ['overboard', ['slab', 'hive']], ['scrap', ['pinball']], ['paint', ['slab']], ['hill', ['pretzel']]]) {
+  let hits = 0, goals = 0, falls = 0, t = 0, steps = 0, top = 0; const T0 = process.hrtime.bigint();
+  maps.forEach((arena, i) => { const w = TT.createWorld({ arena, mode, seed: 5 + i, teams: !!TT.modes[mode].teams || !!TT.modes[mode].either, seats: Array.from({ length: 8 }, (_, k) => ({ bot: k % 3 })) }); while (w.phase !== 'over' && w.t < 260) { TT.step(w, TT.CONFIG.step); steps++; for (const e of w.events) { if (e.t === 'hit') hits++; if (e.t === 'goal') goals++; if (e.t === 'fall') falls++; } w.events.length = 0; } t += w.t; top += Math.max(...w.tubs.map(q => q.score || 0)); });
+  play[mode] = { min: +(t / 60 / maps.length).toFixed(2), hitsPerMin: Math.round(hits / t * 60), goals: +(goals / maps.length).toFixed(1), falls, top: Math.round(top / maps.length), msStep: +(Number(process.hrtime.bigint() - T0) / 1e6 / steps).toFixed(3) };
+}
+console.log(JSON.stringify({ area, play }));

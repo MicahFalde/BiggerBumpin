@@ -135,7 +135,7 @@ function onPad(ws) {
       return send(host, { t: back ? 'back' : 'joined', ...pub(i) });
     }
     if (seat < 0 || !seats[seat] || seats[seat].ws !== ws) return;
-    if (m.t === 'in') return send(host, { t: 'in', seat, x: num(m.x, 1), z: num(m.z, 1), b: m.b ? 1 : 0, i: m.i ? 1 : 0 });
+    if (m.t === 'in') return send(host, { t: 'in', seat, x: num(m.x, 1), z: num(m.z, 1), b: m.b ? 1 : 0, i: m.i ? 1 : 0, d: m.d ? 1 : 0 });
     if (m.t === 'look') { const s = seats[seat]; s.name = clean(m.name); s.driver = num(m.driver, 99) | 0; s.tub = look(m.tub); return send(host, { t: 'look', ...pub(seat) }); }
     if (m.t === 'ready' || m.t === 'menu') return send(host, { t: m.t, seat, v: String(typeof m.v === 'string' || typeof m.v === 'number' ? m.v : '').slice(0, 24) });
     if (m.t === 'leave') { seats[seat] = null; send(host, { t: 'left', seat }); send(ws, { t: 'out' }); seat = -1; }

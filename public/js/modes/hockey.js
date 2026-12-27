@@ -1,6 +1,6 @@
 // Hockey: two teams, one puck, first to 5 or most goals after two minutes. Level at the end: next goal wins.
 (function (g) {
-  const TT = g.TT, TIME = 120, WIN = 5, PR = .95, PM = .34, TOP = 40;
+  const TT = g.TT, TIME = 120, WIN = 5, PR = 1.2, PM = .34, TOP = 40;
   function drop(w) { // face-off
     const m = w.m; w.tubs.forEach(t => { if (t.state !== 'out') TT.place(w, t); });
     const [mx, mz] = w.arena.mid ? w.arena.mid(w) : [0, 0];
@@ -12,9 +12,9 @@
   function puck(w, p, dt) {
     const m = w.m, R = w.arena.rink, d = Math.exp(-.22 * dt); TT.puckPull(w, p, dt); p.vx *= d; p.vz *= d;
     for (const t of w.tubs) {
-      if (t.state !== 'drive' || t.y > .8) continue; const h = TT.touch(t, p.x, p.z, PR); if (!h) continue; const nx = h.nx, nz = h.nz; p.x += nx * h.depth; p.z += nz * h.depth;
+      if (t.state !== 'drive' || t.y > .8) continue; const h = TT.touch(t, p.x, p.z, PR); if (!h) continue; const nx = h.nx, nz = h.nz; TT.puckPart(t, p, nx, nz, h.depth);
       const v = (p.vx - h.vx) * nx + (p.vz - h.vz) * nz; if (v >= 0) continue; // h.vx is the touching point, so a swung nose or tail slaps it
-      const J = -(1.75 + (t.boosting ? .35 : 0)) * v / (1 / PM + 1 / t.mass); p.vx += nx * J / PM; p.vz += nz * J / PM; t.vx -= nx * J / t.mass; t.vz -= nz * J / t.mass;
+      const M = TT.puckMass(p, PM), J = -(1.75 + (t.boosting ? .35 : 0)) * v / (1 / M + 1 / t.mass); p.vx += nx * J / M; p.vz += nz * J / M; t.vx -= nx * J / t.mass; t.vz -= nz * J / t.mass;
       TT.puckKick(w, t, p, nx, nz); p.spin += (w.rnd() - .5) * 8; touch(w, t); if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id });
     }
     const sp = Math.hypot(p.vx, p.vz); if (sp > TOP) { p.vx *= TOP / sp; p.vz *= TOP / sp; }
@@ -27,7 +27,7 @@
     if (Math.abs(p.x) > R.GX + PR && Math.abs(p.x) < R.GX + R.D && Math.abs(p.z - Math.sign(p.x) * (R.GZ || 0)) < R.GOAL) return goal(w, p.x > 0 ? 0 : 1, p);
     const under = w.floorAt(p.x, p.z); if (under) { p.vx += ((under.gx || 0) * .6 + (under.vx ? (under.vx - p.vx) * .9 : 0)) * dt; p.vz += ((under.gz || 0) * .6 + (under.vz ? (under.vz - p.vz) * .9 : 0)) * dt; } else if (Math.abs(p.x) < R.L - 1 && Math.abs(p.z) < R.W - 1) { p.dead = true; m.puck = null; m.hold = 1; w.emit('ballOut', { x: p.x, z: p.z }); return; } // down a pit
     // Frozen against the boards or lost: new face-off.
-    if (Math.hypot(p.x - (m.sx || 0), p.z - (m.sz || 0)) > 1.6) { m.sx = p.x; m.sz = p.z; m.still = 0; } else if ((m.still += dt) > 5 && w.clock > 6) { p.dead = true; m.puck = null; m.hold = .8; }
+    if (p.heavy > 0 || Math.hypot(p.x - (m.sx || 0), p.z - (m.sz || 0)) > 1.6) { m.sx = p.x; m.sz = p.z; m.still = 0; } else if ((m.still += dt) > 5 && w.clock > 6) { p.dead = true; m.puck = null; m.hold = .8; }
     if (Math.abs(p.x) > R.L + 1 || Math.abs(p.z) > R.W + 1) { p.dead = true; m.puck = null; m.hold = .8; }
   }
   function goal(w, team, p) {
@@ -37,7 +37,7 @@
   }
   const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team]));
   TT.mode({
-    id: 'hockey', name: 'Hockey', teams: true, puck: true, openEdge: false, rink: true, goal: 'Put the puck in their net', time: TIME, win: WIN,
+    id: 'hockey', name: 'Hockey', teams: true, puck: true, openEdge: false, rink: true, goal: 'Put the puck in their net', what: 'Ice, a puck and goals you can drive into', time: TIME, win: WIN,
     init(w) { w.m = { left: w.time || TIME, goals: [0, 0], touch: [-1, -1], at: [-99, -99], last: -1, hold: 0, still: 0, end: 0, extra: 0, sudden: false }; drop(w); },
     step(w, dt) {
       const m = w.m; if (m.end) { m.end -= dt; if (m.end <= 0) finish(w); return; }
@@ -58,8 +58,8 @@
         const deep = Math.abs(px) > R.GX - .6; // level with or behind a net: bring it round to the front
         let ax = deep ? Math.sign(px) * (R.GX - 5) - px : s * (R.GX + 1) - px, az = deep ? (pz >= Math.sign(px) * (R.GZ || 0) ? R.GOAL + 4 : -R.GOAL - 4) + Math.sign(px) * (R.GZ || 0) - pz : (gz - pz) * .9; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q;
         const along = (px - t.x) * ax + (pz - t.z) * az, off = Math.abs((px - t.x) * az - (pz - t.z) * ax);
-        if (along > .5 && off < 1.5) return { x: px + ax * 3, z: pz + az * 3, ram: true };       // lined up: shoot
-        const side = (t.z - pz) >= 0 ? 1 : -1; return { x: px - ax * 3.2, z: TT.clamp(pz - az * 3.2 + (along < 0 ? side * 2.6 : 0), -R.W + 1.4, R.W - 1.4) }; // circle round behind it
+        if (along > .5 && off < 2) return { x: px + ax * 3, z: pz + az * 3, ram: true };       // lined up: shoot
+        const side = (t.z - pz) >= 0 ? 1 : -1; return { x: px - ax * 4.4, z: TT.clamp(pz - az * 4.4 + (along < 0 ? side * 2.6 : 0), -R.W + 1.4, R.W - 1.4) }; // circle round behind it
       }
       if (role === mates.length - 1) return { x: own + s * 2.6, z: -gz + TT.clamp((p.z + gz) * .45, -R.GOAL + .4, R.GOAL - .4) };                                            // keeper
       return { x: TT.clamp(p.x - s * 5, -R.L + 3, R.L - 3), z: TT.clamp(p.z > 0 ? p.z - 6 : p.z + 6, -R.W + 2, R.W - 2) };                                    // open for the rebound

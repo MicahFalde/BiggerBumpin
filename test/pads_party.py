@@ -31,22 +31,20 @@ try:
     name(5,'MAX'); name(1,'JO'); time.sleep(.2); g.screenshot(path=SH+'names.png'); tap(1,B); tap(1,A); tap(5,MENU); tap(1,MENU); time.sleep(.2); w=dict(who()); ck('Max' in w.values() and 'Jo' in w.values(),'names typed on two controllers at once '+str(w)); ck(st()['screen']=='join','Menu while typing only finishes the name')
     tap(2,RIGHT); tap(2,UP); d=[s['tub'] for s in st()['slots'] if s][0]['f']; tap(2,RIGHT); ck([s['tub'] for s in st()['slots'] if s][0]['f']!=d,'up from Ready changes the car'); tap(2,DOWN)
     rd=lambda:g.evaluate("document.querySelectorAll('.seat .rdy.yes').length"); tap(2,MENU); time.sleep(.1); ck(rd()==0,'Menu does not ready up'); tap(2,UP,3); tap(2,A,2); time.sleep(.1); ck(rd()==0,'nor does A'); tap(2,B); [tap(2,B) for _ in range(9) if g.evaluate("!!document.querySelector('.seat.typing')")]; tap(2,Y); time.sleep(.1); ck(rd()==1,'Y does'); tap(2,B); time.sleep(.1); ck(rd()==0 and len(who())==3,'B takes it back'); tap(2,UP,3); tap(2,Y); time.sleep(.1); ck(rd()==1,'Y works from any line of the card'); time.sleep(.6); tap(2,Y); g.keyboard.press('Space'); time.sleep(.7); ck(st()['screen']=='join','one person ready cannot move on, not even by pressing again'); tap(5,Y); time.sleep(.7); ck(st()['screen']=='join','two of three ready: still waiting'); g.screenshot(path=SH+'ready.png'); tap(1,Y); time.sleep(.9); ck(st()['screen']=='pick','all ready goes on to the games')
-    # the captain sets everything with the stick: right to the options, down through them, left and right change them
-    for _ in range(9):
-      if st()['focus'] in ('games','time','total','skill','sides','back','play'): break
-      tap(2,RIGHT)
+    # only the captain (the first controller) steers: a game, then its map, then the options, all with the stick
+    f0=st()['focus']; tap(5,DOWN,2); tap(1,A); ck(st()['focus']==f0 and st()['stage']=='game','other controllers do not move the menu'); tap(2,DOWN); ck(st()['focus']!=f0,"the captain's does")
+    for _ in range(30):
+      if st()['focus']=='m-pearls': break
+      tap(2,DOWN)
+    tap(2,A); ck(st()['pick']['mode']=='pearls' and st()['focus'].startswith('a-'),'A picks a game and opens its maps '+st()['focus']); tap(2,DOWN); mv=st()['focus']; tap(2,A); ck(mv in('a-'+st()['pick']['arena'],'a-any') and st()['focus']=='play','A picks the highlighted map, with Play in hand')
+    tap(2,B); ck(st()['stage']=='map' and st()['screen']=='pick','B steps back to the maps'); tap(2,LEFT); ck(st()['stage']=='game','left goes back to the games'); tap(2,RIGHT); tap(2,A); ck(st()['stage']=='opts','and forward again')
+    [tap(2,UP) for _ in range(9) if st()['focus']!='games']; seen=[]
     for _ in range(6):
-      if st()['focus']=='games': break
-      tap(2,UP)
-    seen=[]
-    for _ in range(5):
       f=st()['focus']; seen.append(f); s0=st()
       if f in('games','total','skill'): tap(2,LEFT); ck(st()[f]!=s0[f],f'stick changes {f} {s0[f]} to {st()[f]}'); tap(2,RIGHT)
       tap(2,DOWN)
     ck({'games','total','skill','play'}<=set(seen),'down goes through every option '+str(seen)); g.screenshot(path=SH+'options.png')
-    [tap(2,UP) for _ in range(6)]; ck(st()['focus'][:2] in ('a-','m-'),'up goes back to the maps '+str(st()['focus'])); [tap(2,RIGHT) for _ in range(9) if st()['focus'][:2] in ('a-','m-')]; tap(2,B); ck(st()['focus'][:2]=='a-' and st()['screen']=='pick','B steps back to the maps'); [tap(2,UP) for _ in range(3)]; [tap(2,LEFT) for _ in range(9)]; ck(st()['focus'][:2]=='m-','left goes back to the games '+str(st()['focus']))
-    # pick: only the captain (the first controller) steers
-    f0=st()['focus']; tap(5,RIGHT,2); tap(1,A); ck(st()['focus']==f0,'other controllers do not move the menu'); tap(2,DOWN); ck(st()['focus']!=f0,"the captain's does"); tap(2,A); m=st()['pick']['mode']; ck('m-'+m==st()['focus'],'A picks a game '+m); tap(2,A); ck(st()['focus'].startswith('a-'),'A again goes to the maps '+st()['focus']); tap(2,RIGHT); mv=st()['focus']; tap(2,A); ck(mv=='a-'+st()['pick']['arena'],'A picks the highlighted map'); tap(2,A); ck(st()['focus']=='play','A again goes to Play'); g.screenshot(path=SH+'pick.png'); [g.click('[data-f=games] [data-dir="-1"]') for _ in range(2)]; time.sleep(.1); print('focus',st()['focus']); g.evaluate("TT.ui.focus&&TT.ui.focus('play')"); tap(2,A); time.sleep(1); [tap(int(q),Y) for q in g.evaluate('Object.keys(P)') if st()['screen']=='sides']; time.sleep(1); ck(st()['screen']=='play','A on Play starts it')
+    g.screenshot(path=SH+'pick.png'); [g.click('[data-f=games] [data-dir="-1"]') for _ in range(2)]; time.sleep(.1); print('focus',st()['focus']); [tap(2,DOWN) for _ in range(9) if st()['focus']!='play']; tap(2,A); time.sleep(1); [tap(int(q),Y) for q in g.evaluate('Object.keys(P)') if st()['screen']=='sides']; time.sleep(1); ck(st()['screen']=='play','A on Play starts it')
     g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.3); seat=lambda s:g.evaluate('s=>TT.game.opts.seats.findIndex(x=>x.src===s)',s)
     srcs=[s for s,_ in who()]
     for n,i in enumerate((2,5,1)): g.evaluate('([i,x,z])=>{P[i].axes[0]=x;P[i].axes[1]=z}',[i,[1,-1,0][n],[0,0,1][n]])

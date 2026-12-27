@@ -7,7 +7,7 @@
   function pass(w, to) { const m = w.m, from = m.big; let o = to >= 0 && to !== from && live(w.tubs[to]) ? w.tubs[to] : null; if (!o) { const l = w.tubs.filter(t => live(t) && t.id !== from); if (!l.length) return; o = l.sort((a, b) => a.score - b.score)[0]; } swell(w, o.id, from); }
   function size(t, want, dt) { const q = t.puff + TT.clamp(want - t.puff, -3 * dt, 3 * dt); t.r += (q - t.puff) * WIDE; t.mass *= (1 + q * HEAVY) / (1 + t.puff * HEAVY); t.puff = q; }
   TT.mode({
-    id: 'puffer', name: 'Puffer', teams: false, openEdge: false, goal: 'Be the big one', time: TIME, air: FULL,
+    id: 'puffer', name: 'Puffer', teams: false, openEdge: false, goal: 'Be the big one', what: 'One car swells up and scores. Pop it and take over', time: TIME, air: FULL,
     init(w) { w.m = { big: -1, air: 0, wait: 1, safe: 0, last: -1, pt: w.tubs.map(() => 0), bowled: w.tubs.map(() => -9), hit: w.tubs.map(() => -9) }; for (const t of w.tubs) t.puff = 0; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m; if (m.big < 0) { if ((m.wait -= dt) <= 0) swell(w, Math.floor(w.rnd() * w.tubs.length), -1); }

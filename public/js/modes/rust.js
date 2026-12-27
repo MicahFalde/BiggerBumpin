@@ -10,7 +10,7 @@
     if (w.round >= ROUNDS && !TT.kit.level(w, t => t.pts)) TT.endMatch(w, TT.rank(w, t => t.pts)); else TT.endRound(w, left.map(t => t.id));
   }
   TT.mode({
-    id: 'rust', name: 'Rust', teams: false, openEdge: false, goal: 'Stay clean', time: TIME, rounds: ROUNDS,
+    id: 'rust', name: 'Rust', teams: false, openEdge: false, goal: 'Stay clean', what: 'Rust spreads by touch. Stay clean', time: TIME, rounds: ROUNDS,
     init(w) { w.m = { left: w.time || TIME, wait: .8, hot: w.tubs.map(() => 0) }; for (const t of w.tubs) { t.rust = false; if (w.round === 1) { t.pts = 0; t.began = false; } t.score = Math.floor(t.pts); } },
     step(w, dt) {
       const m = w.m;

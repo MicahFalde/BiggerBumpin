@@ -16,10 +16,10 @@ function use(w, t, id) { t.item = id; t.input.item = true; run(w, DT); t.input.i
 function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x < x1) c.state = 'gone'; }
 
 { // Anchor
-  const w = world(3), [a, h, b] = w.tubs; Object.assign(a, { x: 0 }); Object.assign(h, { x: -3.2, vx: 14 }); Object.assign(b, { x: 8, z: 0 });
+  const w = world(3), [a, h, b] = w.tubs; Object.assign(a, { x: 0 }); Object.assign(h, { x: -6, vx: 14 }); Object.assign(b, { x: 8, z: 9 });
   use(w, a, 'anchor'); ok(a.fx.anchor > 0 && a.mass === IT.anchor.mass, 'anchor: heavy while active (mass ' + a.mass + ')');
-  Object.assign(h, { x: -3, z: 0, vx: 14, vz: 0 }); Object.assign(a, { x: 0, z: 0, vx: 0, vz: 0 }); run(w, .3); const heavy = Math.hypot(a.vx, a.vz);
-  const w2 = world(3), [a2, h2, b2] = w2.tubs; Object.assign(b2, { x: 8 }); Object.assign(a2, { x: 0 }); Object.assign(h2, { x: -3, vx: 14 }); run(w2, .3); const light = Math.hypot(a2.vx, a2.vz);
+  Object.assign(h, { x: -5.4, z: 0, vx: 14, vz: 0 }); Object.assign(a, { x: 0, z: 0, vx: 0, vz: 0 }); run(w, .3); const heavy = Math.hypot(a.vx, a.vz);
+  const w2 = world(3), [a2, h2, b2] = w2.tubs; Object.assign(b2, { x: 8, z: 9 }); Object.assign(a2, { x: 0 }); Object.assign(h2, { x: -5.4, vx: 14 }); run(w2, .3); const light = Math.hypot(a2.vx, a2.vz);
   ok(heavy < light * .6, 'anchor: a ram moves it less (' + heavy.toFixed(1) + ' vs ' + light.toFixed(1) + ')');
   run(w, IT.anchor.time); ok(!a.fx.anchor && a.mass === 1, 'anchor: ends, mass back to 1');
   use(w, a, 'anchor'); Object.assign(a, { x: 60, z: 0 }); run(w, 1.2); ok((a.state === 'out' || a.state === 'wait') && a.mass === 1 && a.r === SZ, 'anchor: falling out restores mass');

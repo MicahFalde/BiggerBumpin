@@ -11,13 +11,13 @@
     if (p.lost) { p.dead = true; w.emit('spill', { id: -1, by: -1, n: p.v, x: p.x, z: p.z, sea: true }); }
   }
   TT.mode({
-    id: 'pearls', name: 'Pearl Rush', teams: false, openEdge: false, goal: 'Carry the most pearls', time: TIME,
+    id: 'pearls', name: 'Pearl Rush', teams: false, openEdge: false, goal: 'Carry the most pearls', what: 'Grab pearls. Get hit and you drop them', time: TIME,
     init(w) { w.m = { next: 1.2, wave: 2.5, big: 20 }; K.clock(w, TIME); },
     step(w, dt) {
       const m = w.m, on = w.props.filter(p => p.kind === 'pearl');
       m.next -= dt; m.big -= dt; m.wave -= dt;
-      if (m.next <= 0 && on.length < 6 + w.tubs.length) { // a steady trickle of single pearls
-        m.next = .9 + w.rnd() * .6; const c = K.spot(w, c => !on.some(p => Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 3));
+      if (m.next <= 0 && on.length < 14 + w.tubs.length) { // a steady trickle of single pearls
+        m.next = .5 + w.rnd() * .35; const c = K.spot(w, c => !on.some(p => Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 3));
         if (c) pearl(w, c.x + (w.rnd() - .5), c.z + (w.rnd() - .5), { y: 3, wait: .3 });
       }
       if (m.wave <= 0) { // now and then a wave washes a cluster up in one spot: a race
@@ -25,7 +25,7 @@
         if (c) { w.emit('wave', { x: c.x, z: c.z }); for (let i = 0, n = 5 + Math.floor(w.rnd() * 3); i < n; i++) { const a = w.rnd() * 6.28, d = 1 + w.rnd() * 2.5, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; const q = w.cellAt(x, z); if (q && q.state === 'ok' && K.wallDist(w, x, z) > .6) pearl(w, x, z, { y: 2.5 + w.rnd(), wait: .35 }); } }
       }
       if (m.big <= 0) { // the big one shows up near the middle, where the crowd is
-        m.big = 16 + w.rnd() * 6; const c = K.spot(w, c => Math.hypot(c.x, c.z) < 8, 2) || K.spot(w);
+        m.big = 16 + w.rnd() * 6; const c = K.spot(w, c => Math.hypot(c.x, c.z) < 14, 2) || K.spot(w);
         if (c) pearl(w, c.x, c.z, { y: 7, wait: .5, v: BIG, r: .7, big: true });
       }
       for (const t of w.tubs) {

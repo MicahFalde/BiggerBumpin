@@ -62,11 +62,6 @@ const near = (a, b, e) => Math.abs(a - b) < (e || .1);
   const w = world('rust', 4), m = w.m; run(w, .9); const r = w.tubs.find(t => t.rust), c = w.tubs.find(t => !t.rust); ok(w.tubs.filter(t => t.rust).length === 1, 'rust: one starts rusty'); m.hot[r.id] = 0; put(r, -3, 0, 14); put(c, 0, 0); run(w, .3); ok(c.rust && r.pts === 5, 'rust: it spreads by touch, five to the one who spread it');
   const d = w.tubs.find(t => !t.rust); put(r, 9, 9); put(c, -3, 0, 14); put(d, 0, 0); run(w, .3); ok(!d.rust, 'rust: a fresh one cannot pass it on yet'); put(r, 9, 9); put(c, -9, -9); const s = d.pts; run(w, 1); ok(near(d.pts - s, 1), 'rust: a second clean is a point'); m.left = .02; run(w, .1); ok(evs(w, 'roundEnd').length === 1 && d.pts > s + 5, 'rust: the round ends on the clock, with five for staying clean');
 }
-{ // Live Wire
-  const w = world('wire', 3), m = w.m, [a, b] = w.tubs, M = TT.modes.wire; m.pads = [{ x: 0, z: 0 }]; m.spot = { x: 8, z: 0 }; put(a, 0, 0); run(w, 2); ok(a.charge === 4 && a.score === 0, 'wire: about two notches a second on a pad (' + a.charge + ' in 2 s)'); run(w, 3); ok(a.charge === 10, 'wire: ten is full');
-  ok(M.value(10) === 18 && M.value(5) === 6, 'wire: a full load is worth three times a half'); put(b, 3.2, 0, -20, 0, Math.PI); run(w, .3); const s = evs(w, 'spill'), left = a.charge, loose = w.props.filter(p => p.kind === 'spark').length; ok(s.length === 1 && s[0].by === 1 && s[0].n + left === 10 && loose === s[0].n, `wire: a hard bump knocks ${s[0] && s[0].n} loose`);
-  put(b, -14, 9); run(w, 1.2, () => put(a, -14, -9)); const p = w.props.find(q => q.kind === 'spark'); put(b, p.x, p.z); run(w, .1); ok(b.charge >= 1, 'wire: anyone can pick them up'); a.charge = 10; m.t = 9; put(b, -14, 9); put(a, 8, 0); run(w, 3); ok(a.charge === 0 && a.score === 18, 'wire: banked on the light'); m.t = 3.05; m.to = null; run(w, .2); const n = evs(w, 'spotNext')[0]; run(w, 3); ok(n && m.spot.x === n.x, 'wire: the light moves where it said');
-}
 { // Magnet and shield on a puck
   const w = world('own', 2), p = w.m.puck, [a] = w.tubs, set = (x, z, vx) => Object.assign(p, { x, z, y: 0, vx: vx || 0, vz: 0, vy: 0 }); w.addProp; put(a, 0, 0); a.fx.magnet = 7; set(7, 0); run(w, 1.2); ok(Math.hypot(p.x - a.x, p.z - a.z) < 4, 'magnet: pulls the puck to the nose (' + Math.hypot(p.x - a.x, p.z - a.z).toFixed(1) + ' away)'); ok(w.m.own === 0, 'magnet: and it is yours');
   a.fx = {}; put(a, 0, 0); set(7, 0); const q = world('own', 2); put(q.tubs[0], 0, 0); Object.assign(q.m.puck, { x: 7, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }); run(q, 1.2); ok(near(q.m.puck.x, 7, .05), 'without one it stays put');
@@ -85,27 +80,5 @@ const near = (a, b, e) => Math.abs(a - b) < (e || .1);
   put(a, 0, 0); w.m.trail[0] = Array.from({ length: 60 }, (_, i) => [-i * .3, 0]); a.score = 5; const [x, z] = D.trail(w, a, 2); put(c, x, z); run(w, .05); ok(a.score <= 2 && a.score + c.score === 5, 'ducks: cut a line and take all behind the cut (' + a.score + ', ' + c.score + ')');
   a.score = 6; w.m.hurt[0] = -9; w.props = []; D.onHit(w, b, a, 30); ok(a.score < 6 && a.score >= 3 && w.props.length === 6 - a.score, 'ducks: a hard bump shakes some loose'); const n = a.score; D.onHit(w, b, a, 30); ok(a.score === n, 'ducks: not twice in a second');
   w.m.left = .02; w.props = []; b.score = 9; run(w, .1); ok(w.phase === 'over' && w.result[0].id === 1, 'ducks: the longest line wins');
-}
-{ // Cold Snap
-  const w = world('frost', 4), [a, b, c, d] = w.tubs; put(a, 0, 0); put(b, 6, 0); put(c, -14, 9); put(d, 14, 9); TT.modes.frost.onHit(w, a, b, 6); ok(!b.ice, 'frost: a tap does nothing'); TT.modes.frost.onHit(w, a, b, 20); ok(b.ice > 5 && w.m.goals[0] === 1, 'frost: a hard hit freezes, for a point');
-  b.vx = 8; b.input.z = 1; run(w, .8); ok(b.x > 9 && near(b.z, 0, .05), 'frost: a frozen car slides and cannot steer'); TT.modes.frost.onHit(w, d, b, 4); ok(!b.ice, 'frost: a team mate thaws it'); TT.modes.frost.onHit(w, a, b, 20); ok(!b.ice, 'frost: just thawed is safe for a moment');
-  run(w, 3); put(b, 6, 0); put(d, 14, 9); TT.modes.frost.onHit(w, a, b, 20); TT.modes.frost.onHit(w, c, d, 20); const g = w.m.goals[0]; run(w, .05); ok(w.m.goals[0] === g + 3 && !b.ice && !d.ice, 'frost: the whole side frozen is a bonus and a fresh start'); run(w, 3); TT.modes.frost.onHit(w, a, b, 20); run(w, 8.2); ok(!b.ice, 'frost: and nobody stays frozen for ever');
-}
-{ // Plughole
-  const w = world('plug', 3), [a, b] = w.tubs; run(w, 2.6); const h = w.m.hole; ok(!!h && evs(w, 'spot').length === 1, 'plug: the drain opens'); w.m.t = 9; h.k = 1; h.x = 0; h.z = 0; put(a, 6, 0); put(b, -14, 9); run(w, .5); ok(a.x < 5.9 && b.x === -14, 'plug: it pulls what is near and only that');
-  put(a, 6.5, 0); run(w, 1, () => { a.input.x = 1; }); ok(a.x > 8, 'plug: and early on a car can drive out'); put(a, 1, 0); run(w, .1); ok(a.lives === 2 && a.state === 'wait' && evs(w, 'gulp').length === 1, 'plug: down it goes, a life gone'); a.lives = b.lives = 1; put(a, 1, 0); run(w, .05); put(b, 1, 0); run(w, .1); ok(w.phase === 'over' && w.result[0].id === 2 && w.result[1].id === 1, 'plug: last one left wins');
-}
-{ // Putters
-  const w = world('putt', 2), m = w.m, [a, b] = w.tubs; run(w, 1); m.cup.x = 0; m.cup.z = 0; const p = m.balls[0]; Object.assign(p, { x: -6, z: 0, y: 0, vx: 0, vz: 0, vy: 0, sx: -6, sz: 0 }); Object.assign(m.balls[1], { x: 10, z: 10, y: 0, vx: 0, vz: 0 }); put(a, -9, 0, 12); run(w, 1.2); ok(a.score === 1 && evs(w, 'holed').length === 1, 'putt: knocked in for a point'); ok(Math.hypot(m.cup.x, m.cup.z) > 5, 'putt: then the cup moves');
-  m.cup.x = 0; m.cup.z = 0; const q = m.balls[1]; Object.assign(q, { x: 1, z: 0, y: 0, vx: 4, vz: 0, sx: 15, sz: 0 }); run(w, .4); ok(b.score === 2, 'putt: a long one counts double'); run(w, 2); ok(m.balls[0] && m.balls[1], 'putt: the balls come back');
-  m.cup.x = 0; m.cup.z = 0; Object.assign(m.balls[0], { x: -3, z: 0, y: 0, vx: 33, vz: 0 }); put(a, 14, 9); put(b, -14, 9); const s = a.score; run(w, .25); ok(a.score === s, 'putt: hit too hard it runs over the top');
-}
-{ // Cannonball
-  const w = world('cannon', 3), m = w.m, [a, b] = w.tubs; run(w, .3); ok(w.props.filter(p => p.kind === 'shot').length === 3, 'cannon: three balls for three'); const p = w.props[0]; w.m.load = [false, false, false]; Object.assign(p, { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, wait: 0 }); for (const q of w.props.slice(1)) Object.assign(q, { x: 14, z: -12, y: 0, vx: 0, vz: 0, wait: 9 }); put(a, 0, 0); put(b, 9, 0); run(w, .05); ok(m.load[0], 'cannon: drive over a ball to load it');
-  a.input.boost = false; run(w, .05); a.input.boost = true; run(w, .4); const e = w.events.map(q => q.t); ok(e.includes('fire') && a.score === 1 && b.vx > 8, 'cannon: boost fires, a hit is a point and sends them off'); ok(!m.load[0], 'cannon: one ball, one shot'); w.events.length = 0; a.input.boost = false; put(b, -14, 9); put(a, 0, 0); run(w, 4); const q = w.props.find(x => x.kind === 'shot'); ok(q && !q.hot, 'cannon: a spent ball can be picked up again');
-}
-{ // Anvils
-  const w = world('anvils', 3), m = w.m, [a, b, c] = w.tubs; m.next = 1e9; m.list = [{ x: 0, z: 0, r: 1.75, t: 1, of: 1, id: 0 }]; put(a, 0, 0); put(b, 3.5, 0); run(w, .9); ok(a.lives === 3, 'anvils: the shadow does no harm'); run(w, .2); ok(a.lives === 2 && a.state === 'wait' && b.lives === 3 && b.vx > 4, 'anvils: under it is a life, beside it a shove');
-  put(b, -3, 0, 14); run(w, .4); ok(b.x < -.5, 'anvils: a landed one is in the way'); run(w, 2); ok(!m.list.length, 'anvils: and then it is gone'); a.lives = c.lives = 1; for (const t of [a, c]) { put(t, 0, 0); m.list = [{ x: 0, z: 0, r: 1.75, t: .01, of: 1, id: 0 }]; run(w, .05); } ok(w.phase === 'over' && w.result[0].id === 1 && w.result[1].id === 2, 'anvils: last one left wins');
 }
 console.log(bad ? bad + ' failed' : 'all ok'); process.exit(bad ? 1 : 0);

@@ -3,6 +3,7 @@
 # Screenshots land in test/shots/shell_<size>_*.png. Prints problems and exits 1 on any console error.
 import subprocess, os, sys, json, urllib.request, time
 from playwright.sync_api import sync_playwright
+from steps import pick
 PT = os.environ.get('PORT', '8814'); R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); S = os.path.join(R, 'test', 'shots'); os.makedirs(S, exist_ok=True)
 PART = next((a for a in sys.argv[1:] if a in ('party', 'season')), ''); W, H = map(int, next((a for a in sys.argv[1:] if a[0].isdigit()), '1366x768').split('x')); tag = f'{W}x{H}'
 PADS = '''window.__pads=[];navigator.getGamepads=()=>{const a=[];for(const p of window.__pads)if(p&&p.connected)a[p.index]=p;return a};
@@ -30,7 +31,7 @@ try:
       v = g.evaluate('[TT.audio.getVol(), TT.audio.muted()]'); check(abs(v[0] - .7) < .01 and v[1] is True, f'volume/mute by mouse {v}')
       g.click('[data-f=mute]'); g.click('[data-f=vol] [data-dir="1"]'); g.click('[data-f=back]'); time.sleep(.3); check(st()['screen'] == 'title', 'mouse back to title')
       # controller: go to party with A
-      g.evaluate('mkpad(0)'); time.sleep(.2); tap(LEFT); tap(LEFT); tap(A); time.sleep(.3); check(st()['screen'] == 'join', 'pad A on Party opens join')
+      g.evaluate('mkpad(0)'); time.sleep(.2); [tap(UP) for _ in range(3)]; tap(A); time.sleep(.3); check(st()['screen'] == 'join', 'pad A on Party opens join')
       # phone joins
       room = json.load(urllib.request.urlopen('http://localhost:' + PT + '/room.json'))['room']
       c = b.new_context(viewport={'width': 780, 'height': 360}, has_touch=True, is_mobile=True); c.add_init_script('window.__got=[];const W=window.WebSocket;window.WebSocket=function(u,p){const w=new W(u,p);w.addEventListener("message",e=>{try{__got.push(JSON.parse(e.data))}catch(x){}});return w};window.WebSocket.prototype=W.prototype;Object.assign(window.WebSocket,{OPEN:1,CLOSED:3,CONNECTING:0,CLOSING:2});'); ph = c.new_page(); ph.on('pageerror', lambda e: errs.append('pad ' + str(e)))
@@ -53,12 +54,11 @@ try:
       tap(Y); time.sleep(.6); check(st()['screen'] == 'join', 'the keyboard players are not ready yet'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter', 'Enter')]; time.sleep(.7); check(st()['screen'] == 'join', 'the phone is not ready yet'); ph.click('#mgo'); time.sleep(.8); check(st()['screen'] == 'pick', 'all ready goes to mode pick')
       # keyboard on pick: Escape back, Space forward
       g.keyboard.press('Escape'); time.sleep(.2); check(st()['screen'] == 'join', 'Esc back to join'); g.keyboard.press('Space'); tap(Y); time.sleep(.7); check(st()['screen'] == 'join' and not g.evaluate("!!document.querySelector('[data-f=next]')"), 'nothing skips the ready up'); [g.keyboard.press(k) for k in ('ShiftLeft', 'Enter')]; ph.click('#mgo'); time.sleep(.9); check(st()['screen'] == 'pick', 'all ready again')
-      t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.2); check(st()['total'] == t0 - 1, 'mouse changes the cars'); g.click('[data-f=total] [data-dir="1"]')
+      pick(g); t0 = st()['total']; g.click('[data-f=total] [data-dir="-1"]'); time.sleep(.2); check(st()['total'] == t0 - 1, 'mouse changes the cars'); g.click('[data-f=total] [data-dir="1"]')
       # mouse picks hockey if offered, else walk modes with pad
       modes = g.evaluate('Object.keys(TT.modes)'); print('modes', modes)
-      g.hover('.modes .sign:nth-child(2)'); g.mouse.move(10, 10); g.hover('.modes .sign:nth-child(2)'); time.sleep(.6); shot('4_pick')
-      for k in range(len(modes)): tap(RIGHT); time.sleep(.25)
-      g.click('.modes .sign >> text=Overboard'); time.sleep(.2); check(st()['pick']['mode'] == 'overboard', 'mouse picks mode')
+      g.click('[data-f=to-game]'); g.hover('.modes .thin:nth-child(2)'); time.sleep(.6); shot('4_pick')
+      pick(g, 'overboard'); check(st()['pick']['mode'] == 'overboard', 'mouse picks mode')
       g.click('[data-f=play]'); time.sleep(1.2); check(st()['screen'] == 'play', 'Play starts the match')
       time.sleep(2.5); shot('5_count'); time.sleep(3)
       g.evaluate('__pads[0].axes[0]=-1;__pads[0].buttons[0].pressed=true'); time.sleep(.4); seatpad = g.evaluate("TT.game.opts.seats.findIndex(s=>s.src==='g0')")
@@ -79,7 +79,7 @@ try:
       check(over and over[-1].get('place') == 2 and over[-1].get('color', '').startswith('#'), 'over message has place and colour')
       tap(RIGHT); tap(A); time.sleep(.5); check(st()['screen'] == 'pick', 'results Change by pad: ' + st()['screen'])
       if 'hockey' in modes:
-        g.click('.modes .sign >> text=Hockey'); time.sleep(.3); g.click('[data-f=play]'); time.sleep(.5); check(st()['screen'] == 'sides', 'hockey asks for sides'); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8)]; time.sleep(6.5); shot('9b_hockey')
+        pick(g, 'hockey'); g.click('[data-f=play]'); time.sleep(.5); check(st()['screen'] == 'sides', 'hockey asks for sides'); [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"), time.sleep(.1)) for _ in range(8)]; time.sleep(6.5); shot('9b_hockey')
         g.evaluate('(()=>{const w=TT.game.w;w.m.goals=[5,3];TT.endMatch(w, TT.rank(w, t=>w.m.goals[t.team]*100+t.score))})()'); time.sleep(5); shot('9c_hockey_results')
         check(st()['screen'] == 'results', 'hockey results'); g.keyboard.press('Escape'); time.sleep(.3)
       g.keyboard.press('Escape'); time.sleep(.3); g.keyboard.press('Escape'); time.sleep(.3)
@@ -88,7 +88,7 @@ try:
     if PART != 'party':
       if PART == 'season': g.evaluate('mkpad(0)'); time.sleep(.2); tap(A); time.sleep(.3); g.keyboard.press('ShiftLeft'); time.sleep(.2); g.keyboard.press('Escape'); time.sleep(.3); check(st()['screen'] == 'title', 'back at the home screen')
       # season by keyboard
-      g.keyboard.press('KeyD'); g.keyboard.press('ShiftLeft'); time.sleep(.3); check(st()['screen'] == 'title', 'someone who is not captain cannot use the home screen'); tap(RIGHT) if st()['focus'] == 'party' else None; tap(A); time.sleep(.4); check(st()['screen'] == 'season', 'the captain opens season: ' + st()['screen']); shot('10_season')
+      g.keyboard.press('KeyD'); g.keyboard.press('ShiftLeft'); time.sleep(.3); check(st()['screen'] == 'title', 'someone who is not captain cannot use the home screen'); tap(DOWN) if st()['focus'] == 'party' else None; tap(A); time.sleep(.4); check(st()['screen'] == 'season', 'the captain opens season: ' + st()['screen']); shot('10_season')
       g.keyboard.press('KeyD'); g.keyboard.press('KeyW'); time.sleep(.1); f = st()['focus']; print('season focus', f)
       g.click('[data-f=cup0]'); time.sleep(4.5); check(st()['screen'] == 'play' and st()['match']['kind'] == 'season', 'season cup starts'); shot('11_season_play')
       g.evaluate('TT.endMatch(TT.game.w, TT.rank(TT.game.w, t=>(t.id===0?99:0)-t.id))'); time.sleep(5); check(st()['screen'] == 'results', 'season results'); shot('12_season_results')
@@ -98,8 +98,8 @@ try:
       check(g.evaluate('TT.season.isOpen(1) && TT.season.unlocked("c", 5)'), 'podium opens next cup and unlocks a paint')
       g.click('[data-f=season]'); time.sleep(.6); check(st()['screen'] == 'season', 'back to season'); shot('14_season_after')
       g.evaluate("document.querySelector('.cups') && 0"); g.keyboard.press('Escape'); time.sleep(.4)
-      g.evaluate("(()=>{const h=document.querySelector('.word');h.textContent='Splashboards';h.style.setProperty('--n',12)})()"); time.sleep(.2); shot('15_title_12')
-      bx = g.evaluate("(()=>{const r=document.querySelector('.word').getBoundingClientRect(),q=document.createRange();q.selectNodeContents(document.querySelector('.word'));const t=q.getBoundingClientRect();return [t.left,t.right,innerWidth]})()"); check(bx[0] >= 0 and bx[1] <= bx[2], f'12-letter name fits {bx}')
+      shot('15_title_again')
+      bx = g.evaluate("(()=>{const q=TT.game.view.stage,b=new THREE.Box3().setFromObject(q.sign.children[0]),x=[];for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])x.push(new THREE.Vector3(X,Y,b.max.z).project(q.cam));return [Math.min(...x.map(p=>p.x)),Math.max(...x.map(p=>p.x)),Math.max(...x.map(p=>p.y))]})()"); check(bx[0] > -1 and bx[1] < 1 and bx[2] < 1, f'the name on the home screen is whole {bx}')
       g.evaluate('TT.season.reset()')
       print('rumbles', g.evaluate('__pads[0].vibrationActuator.n'))
     b.close()
