@@ -14,7 +14,7 @@
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
     spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
-    magnet: { time: 10, reach: 15, pull: 50, grip: 260, cut: .22, knock: 9, slack: .5, far: 80 * TT.ROOM, tug: 12, drift: 7.5 }, // inside reach: pull and grip. Beyond it, right across the map: a light tug that brings the puck in at walking pace
+    magnet: { time: 10, reach: 15, rush: 45, top: 40, metal: 1.3, home: 6, far: 80 * TT.ROOM, tug: 12, pull: 50, grip: 260, lose: 12, cut: .22, knock: 9, slack: .25, shove: .32, shoveCap: 12, throw: .8, throwCap: 28 }, // rush, top: flying in from anywhere on the map. tug, pull, grip: holding it on the nose. shove, throw: what the landing does to the car, plain puck and metal
     heavy: { time: 8, mass: 30, drag: 1.6 },
     shield: { time: 7, reach: 3.4, speed: 30 }
   };
@@ -98,20 +98,35 @@
     }
   }
 
-  // Magnet and shield, only where there is a puck or ball. The magnet draws it to the car's nose, harder the closer it is (pull far off, plus grip close in),
-  // and a rival who gets in between cuts it down to a tug (cut). t.link says how the line stands, for the picture: { p, near 0..1, cut }. but never over that car's own goal line (p.fence, set by the mode); the shield bats it away before it arrives.
+  // Magnet and shield, only where there is a puck or ball. As in Big Bumpin', the magnet pulls as hard from across the map as from close by and never brakes the puck, so it lands with a
+  // bang (TT.puckCatch) and only then rides on the nose (t.held = the puck it caught). A rival in between is just a body in the way; a hard hit on the puck shakes it loose (p.slack).
+  // It is never pulled over the car's own goal line (p.fence, set by the mode). t.link is for the picture: { p, near 0..1, cut, far }. The shield bats the puck away before it arrives.
   TT.puckPull = function (w, p, dt) {
-    p.slack = Math.max(0, (p.slack || 0) - dt); if (p.heavy > 0) { p.heavy = Math.max(0, p.heavy - dt); const k = Math.exp(-IT.heavy.drag * dt); p.vx *= k; p.vz *= k; }
+    const M = IT.magnet, r = p.r || .75, on = t => t.state === 'drive' && t.fx.magnet > 0;
+    p.slack = Math.max(0, (p.slack || 0) - dt); if (p.heavy > 0) { p.heavy = Math.max(0, p.heavy - dt); if (!w.tubs.some(on)) { const k = Math.exp(-IT.heavy.drag * dt); p.vx *= k; p.vz *= k; } }
     for (const t of w.tubs) {
-      t.link = null; if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue; const r = p.r || .75;
-      if (t.fx.magnet > 0) { const off = 1.4 * t.r + r + .3, q = { x: t.x + Math.cos(t.a) * off, z: t.z + Math.sin(t.a) * off }; /* clear of the nose: held against it, the puck would shove its own car back */ if (p.fence) p.fence(t, q); const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), M = IT.magnet; if (d >= M.reach && d < M.far) {
-        const inn = (p.vx * nx + p.vz * nz) / d; t.link = { p, near: 0, cut: false, far: true }; if (inn < M.drift) { const k = Math.min(M.tug * dt, M.drift - inn); p.vx += nx / d * k; p.vz += nz / d * k; } // sideways speed is left alone: it bends the puck's way round, it does not reel it in
-      } else if (d < M.reach && d > .05) { const near = (1 - d / M.reach) ** 2, bx = p.x - t.x, bz = p.z - t.z, L = bx * bx + bz * bz || 1;
-        const cut = w.tubs.some(o => { if (o === t || o.state !== 'drive' || w.mode.teams && o.team === t.team) return false; const u = ((o.x - t.x) * bx + (o.z - t.z) * bz) / L; if (Math.hypot(o.vx, o.vz) > M.knock && TT.touch(o, p.x, p.z, r + .55)) p.slack = M.slack; // hit the puck hard and the line goes slack for a moment
-          return u > .15 && u < .95 && Math.hypot(t.x + bx * u - o.x, t.z + bz * u - o.z) < .8 * o.r; }) || p.slack > 0, hold = cut ? M.cut : 1;
-        t.link = { p, near, cut }; const k = (M.tug + (M.pull - M.tug) * Math.sqrt(near) + M.grip * near) * hold * Math.min(1, d) * dt, s = 1 - Math.exp(-(2 + 16 * near) * hold * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; } }
+      t.link = null; if (!on(t)) t.held = null; if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue;
+      if (t.fx.magnet > 0) {
+        if (Math.hypot(p.x - t.x, p.z - t.z) < M.reach && w.tubs.some(o => o !== t && o.state === 'drive' && !(w.mode.teams && o.team === t.team) && Math.hypot(o.vx, o.vz) > M.knock && TT.touch(o, p.x, p.z, r + .55))) { p.slack = M.slack; t.held = null; }
+        if (t.held && (t.held !== p || Math.hypot(p.x - t.x, p.z - t.z) > M.lose)) t.held = null;
+        const off = t.held ? 1.4 * t.r + r + .3 : 0, q = { x: t.x + Math.cos(t.a) * off, z: t.z + Math.sin(t.a) * off }; if (p.fence) p.fence(t, q); // at the car until it has hit; after that at a spot clear of the nose
+        const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), near = Math.max(0, 1 - d / M.reach) ** 2, hold = p.slack > 0 ? M.cut : 1; if (d < .05 || d > M.far) continue;
+        t.link = { p, near, cut: p.slack > 0, far: d >= M.reach };
+        if (t.held) { const k = (M.tug + (M.pull - M.tug) * Math.sqrt(near) + M.grip * near) * Math.min(1, d) * dt, s = 1 - Math.exp(-(2 + 16 * near) * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; continue; }
+        const ux = nx / d, uz = nz / d, inn = p.vx * ux + p.vz * uz, k = Math.max(0, Math.min(M.rush * (p.heavy > 0 ? M.metal : 1) * hold * dt, M.top - inn)), s = 1 - Math.exp(-M.home * hold * dt), side = (p.vx - t.vx) * -uz + (p.vz - t.vz) * ux;
+        p.vx += ux * k + uz * side * s; p.vz += uz * k - ux * side * s; // only the sideways part is damped, or it would circle the car
+      }
       else { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
     }
+  };
+  // A magnet's puck reaching its own car, h from TT.touch: the first contact shoves the car, a metal puck far harder, and then the car has it. Once held it never pushes its own car.
+  // Returns 0 when there is no magnet (the mode bounces it as usual), else how hard it landed, at least a hair over 0.
+  TT.puckCatch = function (w, t, p, h) {
+    if (!(t.fx.magnet > 0)) return 0;
+    const M = IT.magnet, heavy = p.heavy > 0; p.x += h.nx * h.depth; p.z += h.nz * h.depth; let hit = 0;
+    if (!t.held) { hit = Math.max(0, (h.vx - p.vx) * h.nx + (h.vz - p.vz) * h.nz); t.held = p; if (hit > 5) { const j = heavy ? Math.min(M.throwCap, hit * M.throw) : Math.min(M.shoveCap, hit * M.shove); t.vx -= h.nx * j; t.vz -= h.nz * j; w.emit('slam', { id: t.id, x: p.x, z: p.z, power: hit, heavy }); } }
+    const inn = (p.vx - t.vx) * h.nx + (p.vz - t.vz) * h.nz; if (inn < 0) { p.vx -= h.nx * inn; p.vz -= h.nz * inn; }
+    return hit + 1e-6;
   };
   // Where a bot with a working magnet goes once the puck is on its nose: straight at the far goal. Null while there is nothing to carry.
   TT.puckCarry = (t, p, x, z) => (t.fx.magnet > 0 && Math.hypot(p.x - t.x, p.z - t.z) < 5 + (p.r || .75) ? { x, z, ram: true, busy: true } : null);

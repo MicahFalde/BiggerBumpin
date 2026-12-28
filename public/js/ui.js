@@ -286,6 +286,7 @@
     if (e.t === 'turbo') { rum(e.id, .3); au('sfx', 'turbo', { k: e.k, pan: side(e.id) }); }
     if (e.t === 'drift' && !e.on) fx(e.id, { k: 'flare', n: 0 });
     if (e.t === 'hit') { for (const i of [e.a, e.b]) { fx(i, { k: 'hit', p: Math.round(e.power * 10) / 10 }); rum(i, e.power / 20); } }
+    else if (e.t === 'slam') rum(e.id, e.power / (e.heavy ? 36 : 60)); // a magnet's puck landing on its own car
     else if (e.t === 'wall') rum(e.id, e.power / 40);
     else if (e.t === 'fall') { fx(e.id, { k: 'fall' }); rum(e.id, .45); }
     else if (e.t === 'get' || e.t === 'use') { fx(e.id, { k: 'item', item: e.item }); if (e.t === 'get') rum(e.id, .15); }

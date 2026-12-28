@@ -39,7 +39,7 @@ Seventeen games on 65 maps:
 | Hockey | Ice, a puck, and goals you can drive into |
 | Pearl Rush | Carry the most pearls |
 | Beach Ball | Knock the ball into their goal |
-| Fresh Paint | Every square you hold pays a point a second; close a loop to fill it and trap whoever is inside |
+| Fresh Paint | Every square you hold pays a point a second; close a loop to fill it, take up to half of a rival's land and trap whoever is inside |
 | Gull Trouble | Bump for points, dodge the gull |
 | Own the Puck | The puck takes your colour; hold it longest in five minutes |
 | King of the Hill | Hold the ring |
@@ -57,7 +57,7 @@ Seventeen games on 65 maps:
 - Overboard lets you pick 1 to 5 splashes a round before the match; one-life games keep their own number
 - 65 maps: paperclip, pretzel, duck, skull, waffle, clover, cogs, a record that turns, a frozen pond and more, with ice, mud, springs, tunnels, turning floors and sliding walls
 - Mix: every game of the party is a different one. Any map: every match is on a different map
-- Pickups, including a magnet that pulls the puck in from across the map, a shield that knocks it away, and Dead Weight, which makes the puck so heavy that cars bounce off it
+- Pickups, including a magnet that rips the puck in from across the map and slams it into your car (a metal puck throws you), a shield that knocks it away, and Dead Weight, which makes the puck so heavy that cars bounce off it
 - Big cars that steer from the front: the nose leads, and the tail whips round to hit things
 - Parties of 1 to 10 games that end on a leaderboard, run from the TV or from a phone
 - Eight drivers, paint, patterns, flags and items

@@ -12,7 +12,9 @@
   function puck(w, p, dt) {
     const m = w.m, R = w.arena.rink, d = Math.exp(-.22 * dt); TT.puckPull(w, p, dt); p.vx *= d; p.vz *= d;
     for (const t of w.tubs) {
-      if (t.state !== 'drive' || t.y > .8) continue; const h = TT.touch(t, p.x, p.z, PR); if (!h) continue; const nx = h.nx, nz = h.nz; TT.puckPart(t, p, nx, nz, h.depth);
+      if (t.state !== 'drive' || t.y > .8) continue; const h = TT.touch(t, p.x, p.z, PR); if (!h) continue; const nx = h.nx, nz = h.nz;
+      const c = TT.puckCatch(w, t, p, h); if (c) { touch(w, t); if (c > 3) w.emit('puck', { x: p.x, z: p.z, power: c, by: t.id }); continue; }
+      TT.puckPart(t, p, nx, nz, h.depth);
       const v = (p.vx - h.vx) * nx + (p.vz - h.vz) * nz; if (v >= 0) continue; // h.vx is the touching point, so a swung nose or tail slaps it
       const M = TT.puckMass(p, PM), J = -(1.75 + (t.boosting ? .35 : 0)) * v / (1 / M + 1 / t.mass); p.vx += nx * J / M; p.vz += nz * J / M; t.vx -= nx * J / t.mass; t.vz -= nz * J / t.mass;
       TT.puckKick(w, t, p, nx, nz); p.spin += (w.rnd() - .5) * 8; touch(w, t); if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id });

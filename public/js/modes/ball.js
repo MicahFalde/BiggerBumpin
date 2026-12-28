@@ -60,6 +60,7 @@
       if (p) for (const t of w.tubs) { // the ball is light: tubs shove it far, it barely shoves back
         if (t.state !== 'drive' || Math.abs(t.y - p.y) > BR + .4) continue;
         const h = TT.touch(t, p.x, p.z, BR); if (!h) continue; const nx = h.nx, nz = h.nz, tm = t.mass, B = TT.puckMass(p, BM), share = tm / (tm + B), over = h.depth;
+        const c = TT.puckCatch(w, t, p, h); if (c) { p.last = t.id; if (c > 4) w.emit('kick', { id: t.id, power: c, x: p.x, z: p.z }); continue; }
         p.x += nx * over * share; p.z += nz * over * share; t.x -= nx * over * (1 - share); t.z -= nz * over * (1 - share);
         const close = (h.vx - p.vx) * nx + (h.vz - p.vz) * nz; if (close <= 0) continue;
         const J = (1.6 * close + 2) / (1 / B + 1 / tm) * (t.boosting ? 1.3 : 1);

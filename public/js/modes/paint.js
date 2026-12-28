@@ -1,20 +1,40 @@
 // Fresh Paint: wheels paint the hatches they roll over (cell.owner = tub id). A hard hit splats the attacker's
 // colour round the victim, who goes on painting all the same. Every hatch you hold pays a
-// point a second, so early paint is worth more. Close a loop of your own colour and everything inside turns yours; rivals caught in
-// it are stuck in wet paint (fx.goo): slow, no boost. Most points when time runs out wins.
-// Events: 'paint' {id,x,z,n, splat?, victim?}; plain ones come at most four times a second per tub; 'fill' {id,x,z,n,cells}; 'caught' {id,by,x,z}.
+// point a second, so early paint is worth more. Close a loop of your own colour and the bare hatches inside turn yours, with a share of
+// each rival's land: see fill. A rival caught in it is stuck in wet paint (fx.goo): slow, no boost. Most points when time runs out wins.
+// Events: 'paint' {id,x,z,n, splat?, victim?}; plain ones come at most four times a second per tub; 'fill' {id,x,z,n,cells} lists what changed hands; 'caught' {id,by,x,z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, C = TT.CELL, TIME = 120, STUCK = 3, PROOF = 2.5;
+  // One loop used to wipe a small player out. SHARE: it costs a rival this much of all they hold, plus up to MORE when they hold as much as whoever drew it. SAFE: it never takes their last few.
+  const TT = g.TT, K = TT.kit, C = TT.CELL, TIME = 120, STUCK = 3, PROOF = 2.5, SHARE = .2, MORE = .3, SAFE = 12;
   const cover = (w, x, z, r, f) => { for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let k = Math.floor((z - r) / C); k <= Math.floor((z + r) / C); k++) { const c = w.cells.get(i + ',' + k); if (c && c.state === 'ok' && Math.hypot(c.x - x, c.z - z) < r + C * .3) f(c); } };
   // Everything that cannot reach the outside without crossing this colour is inside a loop. Walls and holes do not close one: only paint does.
   function fill(w, id) {
     const R = w.arena.size + 1, N = R * 2, open = new Uint8Array(N * N), q = [0]; open[0] = 1;
     while (q.length) { const c = q.pop(), x = c % N, y = (c - x) / N; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const j = b * N + a; if (a < 0 || b < 0 || a >= N || b >= N || open[j]) continue; const o = w.cells.get((a - R) + ',' + (b - R)); if (o && o.owner === id && o.state !== 'gone') continue; open[j] = 1; q.push(j); } }
-    const got = []; for (const c of w.cells.values()) if (c.state === 'ok' && c.owner !== id && !open[(c.k + R) * N + c.i + R]) got.push(c);
+    const inside = new Set(), held = w.tubs.map(() => 0);
+    for (const c of w.cells.values()) {
+      if (c.owner >= 0 && c.state !== 'gone') held[c.owner]++;
+      if (c.state === 'ok' && c.owner !== id && !open[(c.k + R) * N + c.i + R]) inside.add(c); else if (c.ringed === id) c.ringed = -1; // the ring round it broke, so the next one counts again
+    }
+    // What a loop leaves a rival is marked (c.ringed): being ringed counts once, or every hatch painted anywhere would take another bite and freeze them again.
+    const left = held.map(n => Math.min(Math.floor(n * (SHARE + MORE * Math.min(1, n / Math.max(1, held[id])))), Math.max(0, n - SAFE))), got = [], stuck = [];
+    for (const first of inside) {
+      const patch = [first]; inside.delete(first);
+      for (const c of patch) for (const [i, k] of [[c.i + 1, c.k], [c.i - 1, c.k], [c.i, c.k + 1], [c.i, c.k - 1]]) { const o = w.cells.get(i + ',' + k); if (inside.delete(o)) patch.push(o); }
+      if (patch.some(c => c.ringed === id)) { for (const c of patch) c.ringed = id; continue; }
+      const had = got.length, cars = w.tubs.filter(t => t.id !== id && t.state === 'drive' && patch.includes(w.cellAt(t.x, t.z)));
+      for (const c of patch) if (c.owner < 0) got.push(c);
+      for (const r of w.tubs) {
+        const land = patch.filter(c => c.owner === r.id); if (!land.length) continue;
+        const from = cars.includes(r) ? r : { x: land.reduce((s, c) => s + c.x, 0) / land.length, z: land.reduce((s, c) => s + c.z, 0) / land.length }, far = c => (c.x - from.x) ** 2 + (c.z - from.z) ** 2;
+        land.sort((a, b) => far(b) - far(a)); const lost = land.splice(0, left[r.id]); left[r.id] -= lost.length; got.push(...lost); for (const c of land) c.ringed = id; // they keep what is nearest their car
+      }
+      if (got.length - had > 3) stuck.push(...cars.filter(t => held[t.id] > SAFE));
+    }
     if (!got.length) return;
-    for (const c of got) c.owner = id;
+    for (const c of got) { c.owner = id; c.ringed = -1; }
     if (got.length > 3) w.emit('fill', { id, n: got.length, x: got.reduce((s, c) => s + c.x, 0) / got.length, z: got.reduce((s, c) => s + c.z, 0) / got.length, cells: got.map(c => [c.x, c.z]) });
-    if (got.length > 3) for (const t of w.tubs) if (t.id !== id && t.state === 'drive' && !t.fx.goo && !t.fx.gooproof && got.includes(w.cellAt(t.x, t.z))) {
+    for (const t of stuck) if (!t.fx.goo && !t.fx.gooproof) {
       t.fx.goo = STUCK; t.fx.gooproof = STUCK + PROOF; t.boosting = false; t.vx *= .25; t.vz *= .25; w.emit('caught', { id: t.id, by: id, x: t.x, z: t.z });
     }
   }
