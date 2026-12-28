@@ -163,8 +163,8 @@ body.over #item { visibility: hidden; }
 #mtag { margin: 0; min-width: 0; min-height: 48px; padding: 4px 16px 4px 12px; border-radius: 16px; background: var(--seat); color: var(--seatInk); display: flex; align-items: center; gap: 10px; }
 #mnum { font: normal 34px/1 Striper, Pilcrow, sans-serif; }
 #mme { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mtop { display: flex; gap: 8px; } .mtop button { flex: 1 1 auto; } .mtop [hidden] { display: none; }
-#mcar, #mleave, #mvote { min-height: 48px; padding: 0 12px; border-radius: 16px; background: var(--rail); font-size: 18px; }
+.mtop { display: flex; flex-wrap: wrap; gap: 8px; } .mtop button { flex: 1 1 auto; } .mtop [hidden] { display: none; }
+#mcar, #mleave, #mvote, #mshare { min-height: 48px; padding: 0 12px; border-radius: 16px; background: var(--rail); font-size: 18px; }
 #mbody { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; text-align: center; }
 #menu.list #mbody { justify-content: flex-start; align-items: stretch; }
 #mbody p { margin: 0; }
@@ -256,3 +256,29 @@ body.ask #code { display: block; }
 
 /* words that lie on the asphalt itself */
 #who, #score, #say, .mhead, #mbody p, .mbig, .mline { color: var(--rail); }
+
+/* ---------- playing from far away: the game picture is on this phone, with the controls on top of it ---------- */
+#tv, #shot, #tune { display: none; }
+#tv, #shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.watch #drive { background: #0d0b09; }
+.watch:not(.stills) #tv, .watch.stills #shot { display: block; }
+.watch:not(.seen) #tune { display: block; position: absolute; left: 0; right: 0; top: 40%; margin: 0; text-align: center; color: var(--rail); }
+.watch .pad { opacity: .5; } .watch .pad.down { opacity: .8; } .watch #ring { opacity: .4; } .watch #ring.on { opacity: .6; }
+.watch #item:not(.has) { opacity: 0; } .watch #tag, .watch #dshare { opacity: .85; }
+@media (orientation: landscape) { .watch #boost { --B: min(34vh, 16vw); } .watch #drift { --D: min(34vh, 16vw); } .watch #item { --I: min(24vh, 12vw); right: calc(var(--sr) + 3vw + min(34vh, 16vw) / 2 - var(--I) / 2); bottom: calc(var(--sb) + 9vh + min(34vh, 16vw)); } .watch #ring { --R: clamp(46px, 14vmin, 76px); } }
+@media (orientation: portrait) { #tv, #shot { inset: calc(var(--st) + 70px) 0 auto; height: 57vw; } .watch:not(.seen) #tune { top: calc(var(--st) + 70px + 26vw); } }
+
+/* inviting */
+#dshare { position: absolute; z-index: 3; top: calc(var(--st) + 64px); left: calc(var(--sl) + 12px); width: 48px; height: 48px; display: grid; place-items: center; color: var(--rail); }
+#dshare svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#share { position: absolute; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: center; gap: 14px; text-align: center; background: var(--sky); color: var(--rail); padding: calc(var(--st) + 20px) calc(var(--sr) + 24px) calc(var(--sb) + 20px) calc(var(--sl) + 24px); }
+#share[hidden] { display: none; }
+#share h2 { margin: 0; font: normal 40px/1.05 Striper, Pilcrow, sans-serif; }
+#share p { margin: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 18px; line-height: 1.25; }
+#share button { width: min(100%, 340px); } #share button:disabled { opacity: .45; }
+#scopy { min-height: 54px; border-radius: 18px; background: var(--rail); color: var(--ink); font-size: 21px; } #sshut { min-height: 48px; font-size: 19px; }
+@media (orientation: landscape) { #share { gap: 9px; } #share h2 { font-size: 32px; } #share .go { min-height: 54px; font-size: 24px; } #scopy { min-height: 46px; } #sshut { min-height: 44px; } }
+
+#gone { position: absolute; left: 0; right: 0; top: 30%; margin: 0; text-align: center; z-index: 2; pointer-events: none; font: normal clamp(38px, 13vmin, 64px)/1 Striper, Pilcrow, sans-serif; color: var(--mustard); }
+#gone:empty { display: none; }
+.mtip { font-size: 18px; line-height: 1.25; max-width: 30ch; opacity: .85; }

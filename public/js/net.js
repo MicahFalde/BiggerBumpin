@@ -10,6 +10,8 @@
   const set = m => { const o = net.seats[m.seat]; net.seats[m.seat] = Object.assign(o || { input: idle() }, { name: m.name, driver: m.driver, tub: m.tub, on: m.on !== false }); };
   const out = o => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
   net.toPad = (seat, m) => out({ t: 'pad', seat, m });
+  net.raw = b => { if (ws && ws.readyState === 1 && ws.bufferedAmount < 400000) ws.send(b); }; // a picture for phones far away (cast.js)
+  net.share = {}; net.online = on => out({ t: 'online', on }); // the link for people who are not in the room
   net.kick = seat => out({ t: 'kick', seat });
   net.release = seat => { if (seat < 0) net.seats = {}; else delete net.seats[seat]; return out({ t: 'release', seat }); }; // out of the game (-1: every phone); they may join again
   function room() { fetch('/room.json').then(r => r.json()).then(r => { net.room = r.room; net.nets = r.nets; fire('room', r); }).catch(() => setTimeout(room, 2000)); }
@@ -24,6 +26,7 @@
       else if (m.t === 'in') { if (s) { s.input.x = m.x; s.input.z = m.z; s.input.boost = !!m.b; s.input.item = !!m.i; s.input.drift = !!m.d; s.at = performance.now(); } return; }
       else if (m.t === 'drop' && s) { s.on = false; s.input = idle(); }
       else if (m.t === 'left') delete net.seats[m.seat];
+      if (m.t === 'share') { net.share = m; room(); }
       fire(m.t, m); fire('any', m);
     };
     ws.onclose = e => {

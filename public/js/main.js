@@ -24,7 +24,7 @@
       for (const e of w.events) { G.view.event(w, e); for (const f of G.listeners) f(e, w); } w.events.length = 0;
       G.view.update(w, dt);
     }
-    G.view.render();
+    G.view.render(); if (TT.cast) TT.cast.frame(now);
   }
   G.boot = canvas => { G.view = TT.createView(canvas); requestAnimationFrame(frame); };
 })();

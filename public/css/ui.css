@@ -61,6 +61,8 @@ kbd.pad { background: #2f9e5b; color: #fff; border-radius: 50%; width: 1.7rem; h
 .qr .code svg { width: 100%; height: 100%; display: block; }
 .qr .code.wait { background: rgba(255, 255, 255, .6); }
 .qr .addr { font-size: 1.35rem; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+
+.qr .err { margin: 0; text-align: center; font-size: 1.2rem; }
 .qr .nets { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
 .qr .nets .sign { box-shadow: none; background: var(--tint); }
 .qr .nets .sign.sel { background: var(--ink); color: var(--paper); }
@@ -360,3 +362,12 @@ kbd.pad.y { background: #f2b632; color: var(--dark); }
 .slider button .arw { width: 1.2rem; height: 1.2rem; display: block; } .slider button:disabled { opacity: .3; cursor: default; }
 .slider .rdy.yes { background: #21793f; color: #fff; } .slider .rdy { min-width: 8.6rem; } .slider .pad { font-size: .9rem; width: 1.45rem; height: 1.45rem; }
 .slider.bot { background: color-mix(in srgb, var(--paper) 72%, transparent); box-shadow: none; padding: .3rem 1rem; } .slider.bot .gl { width: 1.4rem; height: 1.4rem; }
+
+/* hints */
+.tip { margin: 0; font-size: 1.45rem; line-height: 1.25; max-width: 46rem; text-wrap: balance; }
+.aim .tip { font-size: 1.25rem; max-width: 26rem; white-space: normal; padding-top: .3rem; opacity: .85; }
+.scr-sides > .tip { position: fixed; left: 50%; top: 1.4rem; transform: translateX(-50%); width: max-content; max-width: 70vw; text-align: center; background: var(--paper); border-radius: .7rem; padding: .7rem 1.3rem .85rem; z-index: 2; }
+.pause .tip { margin-top: 1.2rem; max-width: 24rem; }
+/* a wrecked car's card counts down to its return */
+.pc { position: relative; } .pc[data-gone] { opacity: 1; } .pc[data-gone] > * { opacity: .35; }
+.pc[data-gone]::after { content: attr(data-gone); position: absolute; inset: 0; display: grid; place-items: center; font: normal 2.9rem/1 Striper, Pilcrow, sans-serif; color: var(--sun); }

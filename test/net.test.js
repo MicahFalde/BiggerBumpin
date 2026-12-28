@@ -43,7 +43,7 @@ const step = s => console.log('  ' + s);
     junk.send(d);
   host.send('null'); host.send('{"t":"kick","seat":"length"}'); host.send('{"t":"pad","seat":"__proto__","m":{}}'); host.send('{"t":"pad","seat":99,"m":1}'); host.send('{"t":"kick","seat":-1}');
   await wait(100); junk.send(JSON.stringify({ t: 'ping', n: 5 })); assert.equal((await got(junk, m => m.t === 'pong')).n, 5);
-  const big = await open('/pad'); big.send('x'.repeat(5000)); await closed(big); junk.close();
+  const big = await open('/pad'); big.send(JSON.stringify({ t: 'look', name: 'x'.repeat(5000) })); await closed(big); junk.close();
   step('junk messages ignored, oversize message closes only that socket');
 
   // --- 8 phones

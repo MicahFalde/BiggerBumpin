@@ -8,5 +8,7 @@ for(const mode of['hockey','hill','overboard','flag']){const w=world(mode),[a,,b
 {const w=world('hockey',true),[a,b]=w.tubs;ok(!beat(w,a,b,48,14),'teammates cannot destroy each other')}
 {const w=world('hockey'),[a,,b]=w.tubs;ok(!beat(w,a,b,48,14,t=>{t.fx.shield=9}),'nor can anyone hurt a shielded car')}
 {const w=world('hockey'),[a,,b]=w.tubs;ok(!beat(w,a,b,14,20),'shoving does no damage')}
+{const w=world('hockey'),[a,,b]=w.tubs;beat(w,a,b,48,2);ok(a.dmg>0&&!(b.dmg>0),'only the car that was hit is hurt');const w2=world('hockey'),[c,,d]=w2.tubs;beat(w2,c,d,48,2,()=>{d.fx.shield=9});ok(c.dmg>a.dmg*1.8||c.state==='wait','a shield hits about twice as hard: '+(c.dmg||0).toFixed(0)+' against '+a.dmg.toFixed(0))}
+for(const[mode,s]of[['hockey',10],['hill',5]]){const w=world(mode),[a,,b]=w.tubs;beat(w,a,b,48,14);let t=0;while(a.state==='wait'&&t<20){Object.assign(b,{x:-30,z:-20});TT.step(w,dt);t+=dt}ok(Math.abs(t-s)<2.2,mode+': back after about '+s+' seconds, '+t.toFixed(1)+' left when the test looked')}
 for(const mode of['hockey','ball']){const w=world(mode),p=w.m.puck||w.m.ball,[a,,b]=w.tubs;a.fx.magnet=9;b.fx.shield=9;const g=w.arena.rink;Object.assign(a,{x:-20,z:20});Object.assign(b,{x:-20,z:-20});Object.assign(p,{x:g.GX-1,z:0,y:0,vx:30,vz:0});let goal=false;for(let i=0;i<120&&!goal;i++){TT.step(w,dt);goal=w.events.some(e=>e.t==='goal');w.events.length=0}ok(goal&&!(a.fx.magnet>0)&&!(b.fx.shield>0),mode+': a goal ends the magnet and the shield')}
 console.log(bad?bad+' failed':'all ok');process.exit(bad?1:0);

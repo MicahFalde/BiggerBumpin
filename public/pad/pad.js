@@ -76,7 +76,7 @@
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/pad'); } catch { return later(); }
     const me = ws; lastPong = performance.now();
     me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(true); else tx({ t: 'check', room }); };
-    me.onmessage = e => { if (me === ws) { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
+    me.onmessage = e => { if (me === ws) { if (typeof e.data !== 'string') return TT.watch.still(e.data); let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
     me.onclose = e => {
       if (me !== ws) return; seat = -1; link();
       if (e.code === 4001 || e.code === 4003 || stop) return;
@@ -97,9 +97,11 @@
     }
     if (m.t === 'seat') {
       seat = num = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = true;
-      store.set('was', seat); $('go').textContent = 'Done'; paintSeat(); if (body.dataset.s !== 'menu') show('drive'); link(); flush(true); return;
+      store.set('was', seat); $('go').textContent = 'Done'; paintSeat(); if (body.dataset.s !== 'menu') show('drive'); link(); flush(true); if (m.far) TT.watch.start(tx); return;
     }
-    if (m.t === 'host') { hostUp = true; return link(); }
+    if (m.t === 'host') { hostUp = true; if (seat >= 0) TT.watch.again(); return link(); }
+    if (m.t === 'rtc') return TT.watch.hear(m.d);
+    if (m.t === 'share') { invite = m; return paintShare(); }
     if (m.t === 'nohost') { hostUp = false; release(); return link(); }
     if (m.t === 'kicked') { stop = true; store.set('tok', null); return kickedNote(); }
     if (m.t === 'out') { seat = -1; want = false; store.set('tok', null); $('go').textContent = 'Join'; show('make'); return link(); } // no seat now: Join puts this phone back in
@@ -124,6 +126,19 @@
     else if (ws && ws.readyState === 1) join(); else open();
   };
   $('tag').onclick = () => { if (phase === 'play') menu('pause'); };
+  // ---------- inviting a friend who is not in the room ----------
+  let invite = {}; const sheet = $('share');
+  function paintShare() {
+    const u = invite.url, own = !!navigator.share; $('slink').textContent = u ? u.replace('https://', '') : invite.err || 'Making a link'; $('ssend').textContent = own ? 'Share' : 'Text it'; $('ssend').disabled = $('scopy').disabled = !u;
+  }
+  const openShare = () => { buzz(8); release(); $('scopy').textContent = 'Copy link'; sheet.hidden = false; if (!invite.url) { invite = { busy: true }; tx({ t: 'share' }); } paintShare(); };
+  $('mshare').onclick = $('dshare').onclick = openShare; $('sshut').onclick = () => { sheet.hidden = true; };
+  // The phone's own share menu only exists on https, which is how phones that came by the link are here. Phones on the Wi-Fi get a text message instead.
+  $('ssend').onclick = () => { const say = 'Play BiggerBumpin with me'; if (navigator.share) navigator.share({ title: 'BiggerBumpin', text: say, url: invite.url }).catch(() => {}); else location.href = 'sms:?&body=' + encodeURIComponent(say + ' ' + invite.url); };
+  $('scopy').onclick = () => {
+    const t = document.createElement('textarea'); t.value = invite.url; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px;user-select:text;-webkit-user-select:text'; document.body.append(t); t.focus(); t.select(); t.setSelectionRange(0, 999);
+    let ok = false; try { ok = document.execCommand('copy'); } catch {} t.remove(); $('scopy').textContent = ok ? 'Copied' : 'Copy did not work';
+  };
   $('mvote').onclick = () => { buzz(8); menu('callvote'); };
   $('mleave').onclick = () => { buzz(8); tx({ t: 'leave' }); };
   $('mcar').onclick = () => { drawTub(); show('make'); };
@@ -166,6 +181,7 @@
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
     else if (m.at === 'paused') { say('Paused'); if (m.go) set('Resume', 'resume'); else say(m.by + ' can resume', 'mline'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
     else if (m.at === 'next') say("You're in the next game"); else say('Use the laptop');
+    if (m.tip) say(m.tip, 'mtip');
     go.classList.toggle('yes', m.at === 'lobby' && m.ready); $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
   }
 
@@ -187,7 +203,7 @@
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; if (Number.isInteger(m.num)) num = m.num; paintSeat(); }
     body.classList.toggle('over', phase === 'over' && m.place > 0);
     if (phase === 'over') { $('place').textContent = m.place > 0 ? ORD(m.place | 0) : ''; $('score').textContent = Number.isFinite(m.score) ? m.score : ''; if (m.place === 1) buzz([40, 60, 40, 60, 160]); }
-    if (phase === 'play') { setItem(null); power(null); if (body.dataset.s !== 'drive') show('drive'); }
+    if (phase === 'play') { fx({ k: 'out', s: 0 }); setItem(null); power(null); if (body.dataset.s !== 'drive') show('drive'); }
   }
   function setItem(id) {
     const held = $('held'), item = $('item'); held.innerHTML = '';
@@ -206,14 +222,15 @@
     e.querySelector('span').innerHTML = TT.itemIcon(id); i.style.transition = 'none'; i.style.transform = 'none'; e.className = 'on' + (id === 'bomb' ? ' bomb' : ''); void i.offsetWidth; i.style.transition = `transform ${secs}s linear`; i.style.transform = 'scaleX(0)'; powerT = setTimeout(() => power(null), secs * 1000);
   }
   // The boost button is its own gauge: it drains while the boost runs and fills up again after (same rates as TT.PHYS).
-  const fuel = $('fuel');
-  function tank(on, v) { fuel.style.transition = 'none'; fuel.style.transform = `translateY(${(1 - v) * 100}%)`; void fuel.offsetHeight; fuel.style.transition = `transform ${on ? v / .75 : (1 - v) / .26}s linear`; fuel.style.transform = `translateY(${on ? 100 : 0}%)`; boost.classList.toggle('on', on); }
+  let goneT = 0, goneAt = 0; const fuel = $('fuel');
+  function tank(on, v) { fuel.style.transition = 'none'; fuel.style.transform = `translateY(${(1 - v) * 100}%)`; void fuel.offsetHeight; fuel.style.transition = `transform ${on ? v / .135 : (1 - v) / .5}s linear`; fuel.style.transform = `translateY(${on ? 100 : 0}%)`; boost.classList.toggle('on', on); }
   function fx(m) {
     const p = Math.max(0, Math.min(40, +m.p || 0));
     if (m.k === 'hit') buzz(Math.round(18 + p * 4));
     else if (m.k === 'fall') buzz([70, 50, 140]);
     else if (m.k === 'boost') tank(!!m.on, +m.v || 0);
     else if (m.k === 'flare') { drift.dataset.k = +m.n || 0; if (m.n) buzz(m.n > 1 ? 26 : 14); } // the drift has stored a burst
+    else if (m.k === 'out') { goneAt = performance.now() + (+m.s || 0) * 1000; clearInterval(goneT); const tick = () => { const s = Math.ceil((goneAt - performance.now()) / 1000); $('gone').textContent = s > 0 ? 'Back in ' + s : ''; if (s <= 0) clearInterval(goneT); }; goneT = setInterval(tick, 200); tick(); }
     else if (m.k === 'win') buzz([40, 60, 40, 60, 160]);
     else if (m.k === 'power') { power(m.item, +m.s || 0); if (m.item) buzz(m.item === 'bomb' ? [90, 40, 90] : [14, 40, 14]); }
     else if (m.k === 'item') { setItem(m.item || null); if (m.item) buzz([14, 40, 14]); }
@@ -271,7 +288,7 @@
   function release() { touches.clear(); stickId = null; out.x = out.z = out.b = out.i = out.d = 0; for (const k in KEYS) KEYS[k].classList.remove('down'); rest(); flush(); }
 
   const drive = $('drive'), opt = { passive: false };
-  const isTag = e => e.target && e.target.closest && e.target.closest('#tag'); // the seat tag: change car between matches, pause during one
+  const isTag = e => e.target && e.target.closest && e.target.closest('#tag, #dshare'); // the seat tag: change car between matches, pause during one
   drive.addEventListener('touchstart', e => { if (isTag(e) && e.touches.length === 1) return; e.preventDefault(); for (const t of e.changedTouches) start('t' + t.identifier, t.clientX, t.clientY); }, opt);
   drive.addEventListener('touchmove', e => { if (isTag(e) && e.touches.length === 1) return; e.preventDefault(); for (const t of e.changedTouches) move('t' + t.identifier, t.clientX, t.clientY); }, opt);
   const lift = e => {
