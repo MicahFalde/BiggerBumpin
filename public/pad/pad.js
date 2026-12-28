@@ -228,8 +228,12 @@
     if (!force && now - lastSend < 16) { if (!pend) pend = setTimeout(() => { pend = 0; flush(); }, 16 - (now - lastSend)); return; }
     if (tx({ t: 'in', x: out.x, z: out.z, b: out.b, i: out.i, d: out.d })) { sent = key; lastSend = now; }
   }
-  setInterval(() => { if (!stop && !document.hidden && ws && seat >= 0 && performance.now() - lastPong > 3000) { seat = -1; const old = ws; tries = 0; open(); try { old.close(); } catch {} link(); return; } // the line went dead without closing: do not wait for it, get a new one
-    if (seat >= 0) { tx({ t: 'ping', n: performance.now() }); if (performance.now() - lastSend > 900) flush(true); } }, 1000); // keepalive, and resend the held state
+  // The line can go dead without closing, and so can the new one opened in its place: a phone may wait minutes on a connection that will never answer. So as long as nothing is heard, a fresh one is tried every few seconds, for ever.
+  setInterval(() => {
+    if (stop || document.hidden || !room) return;
+    if (performance.now() - lastPong > (seat >= 0 ? 3000 : 5000)) { seat = -1; const old = ws; ws = null; tries = 0; open(); try { if (old) old.close(); } catch {} link(); return; }
+    tx({ t: 'ping', n: performance.now() }); if (seat >= 0 && performance.now() - lastSend > 900) flush(true);
+  }, 1000); // keepalive, and resend the held state
 
   const ring = $('ring'), knob = $('knob'), boost = $('boost'), item = $('item'), drift = $('drift'), KEYS = { b: boost, i: item, d: drift };
   const touches = new Map(); // id -> {kind:'stick'|'btn', ox, oy, x, y, on}
