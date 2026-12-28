@@ -1,7 +1,7 @@
 // Overboard: hatches fall away from the rim inwards. Each tub has LIVES splashes a round (t.lives);
 // the last tub left takes the round. First to 2 rounds wins, and round 3 is always the last: most rounds won,
 // then who lasted longest over the match (t.stand).
-// The deck shrinks on a clock, not a hatch count, so a round lasts 30 to 60 seconds on every arena.
+// The deck shrinks on a clock, not a hatch count, so a round lasts about a minute on every arena. The last patch holds from calm + shrink to final: time for the last few to fight over it.
 // Knock Off is the same game with one life and a floor that holds for longer.
 (function (g) {
   const TT = g.TT, WINS = 2, ROUNDS = 3, LAST = .035; // LAST: share of the floor left at the end, small enough that not everyone fits on it
@@ -10,7 +10,7 @@
     for (const c of w.cells.values()) {
       if (c.state !== 'ok') continue; let s = 0;
       for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { const o = w.cells.get((c.i + di) + ',' + (c.k + dk)); if (o && o.state === 'ok') s += 2; }
-      s += Math.min(6, ...others.map(o => Math.hypot(o.x - c.x, o.z - c.z))) - Math.hypot(c.x - m.cx, c.z - m.cz) * .05 - (TT.kit.wallDist(w, c.x, c.z) < 1.2 ? 4 : 0) - (w.arena.danger ? w.arena.danger(w, c.x, c.z) * 10 : 0);
+      s += Math.min(6, ...others.map(o => Math.hypot(o.x - c.x, o.z - c.z))) - Math.hypot(c.x - m.cx, c.z - m.cz) * .05 - (TT.kit.wallDist(w, c.x, c.z) < 1.2 * t.r ? 40 : 0) - (w.arena.danger ? w.arena.danger(w, c.x, c.z) * 10 : 0);
       if (s > bs) { bs = s; best = c; }
     }
     if (best) Object.assign(t, { x: best.x, z: best.z, vx: 0, vz: 0, y: 0, vy: 0 });
@@ -60,6 +60,6 @@
       hud: (w, t) => t.wins, max: WINS, rounds: ROUNDS, lives
     });
   }
-  deck({ id: 'overboard', name: 'Overboard', goal: 'Stay on deck', what: 'The floor falls away. Last car on deck wins', lives: 5, calm: 4, shrink: 44, final: 56 });
+  deck({ id: 'overboard', name: 'Overboard', goal: 'Stay on deck', what: 'The floor falls away. Last car on deck wins', lives: 5, calm: 4, shrink: 36, final: 70 });
   deck({ id: 'knockoff', name: 'Knock Off', goal: 'Knock them off the edge', what: 'One life. No walls. Last car on the floor wins', lives: 1, calm: 25, shrink: 35, final: 65 });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

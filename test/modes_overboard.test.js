@@ -7,13 +7,13 @@ const run = (w, s, f) => { for (let i = 0; i < s / dt && w.phase !== 'over'; i++
 const world = (arena, seed, n) => TT.createWorld({ arena, mode: 'overboard', seed, items: false, seats: Array.from({ length: n || 8 }, (_, i) => ({ bot: i % 3 })) });
 
 for (const arena of Object.keys(TT.arenas).filter(a => TT.fits(TT.modes.overboard, TT.arenas[a]) && (!process.argv[2] || process.argv.includes(a)))) {
-  // 1. Late comebacks: every respawn from 25s until the last of the deck goes at 56s lands on a solid hatch and still has deck under it 1.5s later.
+  // 1. Late comebacks: every respawn from 25s until the last of the deck goes at 70s lands on a solid hatch and still has deck under it 1.5s later.
   let backs = 0, badLand = 0;
   for (const seed of [3, 11, 19, 27, 35, 43, 51, 59]) {
     const w = world(arena, seed); run(w, 3.1); const was = w.tubs.map(t => t.state), watch = [];
-    run(w, 60, () => {
+    run(w, 80, () => {
       w.tubs.forEach((t, i) => {
-        if (was[i] === 'wait' && t.state === 'drive' && w.clock > 25 && w.clock < 56) watch.push({ t, at: w.t });
+        if (was[i] === 'wait' && t.state === 'drive' && w.clock > 25 && w.clock < 70) watch.push({ t, at: w.t });
         was[i] = t.state;
       });
       for (let k = watch.length - 1; k >= 0; k--) {
@@ -27,7 +27,7 @@ for (const arena of Object.keys(TT.arenas).filter(a => TT.fits(TT.modes.overboar
 
   // 2. The last two lose their final life in the same instant.
   { const w = world(arena, 5, 3); run(w, 3.1); w.tubs[0].state = 'out'; w.m.out.push(0);
-    [w.tubs[1], w.tubs[2]].forEach((t, i) => Object.assign(t, { lives: 1, x: 60 + i * 4, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }));
+    [w.tubs[1], w.tubs[2]].forEach((t, i) => Object.assign(t, { lives: 1, x: 300 + i * 4, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }));
     run(w, 1.5); ok(w.phase === 'roundEnd' || w.phase === 'over', arena + ': both last tubs splash together, round still ends (' + w.phase + ')'); }
 
   // 3. No hatches left while tubs still have lives.

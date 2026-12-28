@@ -611,7 +611,7 @@
   // Three lists in a row: the game, the map, the options. What has been chosen stays on top as one thin row, and the next list opens under it, a step to the right.
   // While maps are being looked at, each one fills the screen behind the lists. Looking picks nothing; a click does.
   let stage = 'game', shotT = 0; const STAGES = ['game', 'map', 'opts'];
-  const at = s => { stage = s === 'map' && pick.mix ? 'opts' : s; focusEl = null; render(); show(); };
+  const at = s => { stage = s === 'map' && pick.mix ? 'opts' : s; focusEl = null; mouseMoved = false; render(); show(); }; // a row that opens under a resting pointer does not take the focus from Play
   function show() { // the picture behind the lists, and the room the camera leaves for them
     clearInterval(shotT); const on = cur === 'pick'; TT.game.view.leave(on ? (stage === 'game' ? .5 : .33) : 0, on ? .03 : null); if (on && stage === 'map') look(focusEl); else shot(null); if (on) preview();
   }
