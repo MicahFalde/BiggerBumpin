@@ -310,6 +310,7 @@
     else if (e.t === 'grab') { feed(e.id, 'has the flag'); rum(e.id, .3); }
     else if (e.t === 'crown') rum(e.id, .3);
     else if (e.t === 'spill') { if (e.by != null) rum(e.id, .4); }
+    else if (e.t === 'powersOff') w.tubs.forEach(t => fx(t.id, { k: 'power', item: null })); // the icon on the phones goes too
     else if (e.t === 'power') { fx(e.id, { k: 'power', item: e.gives, s: e.gives === 'heavy' ? 1.4 : TT.ITEM[e.gives].time }); rum(e.id, .25); gotTag(e.id, { magnet: 'Magnet', shield: 'Shield', heavy: 'Heavy' }[e.gives]); }
     else if (e.t === 'go') banner('Go', null, .8);
     else if (e.t === 'roundEnd') { const wi = (e.winners || [])[0]; const nm = 'Round ' + w.round; if (w.mode.teams && wi != null) banner(TEAMN[w.tubs[wi].team], TEAM()[w.tubs[wi].team], 2.4, nm); else if ((e.winners || []).length === 1) banner(nameOfTub(wi), slotColOfTub(wi), 2.4, nm); else banner(nm + ' over', null, 2.4); }

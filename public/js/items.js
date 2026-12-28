@@ -162,7 +162,7 @@
   TT.mend = (w, dt) => { for (const t of w.tubs) if (t.dmg > 0) t.dmg = t.state !== 'drive' || w.phase === 'count' ? 0 : w.t - t.dmgT > SM.rest ? Math.max(0, t.dmg - SM.mend * dt) : t.dmg; };
 
   // A goal ends whatever anyone was carrying: everybody starts the next face-off level.
-  TT.powersOff = w => { for (const t of w.tubs) { t.fx.magnet = t.fx.shield = 0; t.held = null; t.link = null; } };
+  TT.powersOff = w => { for (const t of w.tubs) { t.fx.magnet = t.fx.shield = 0; t.held = null; t.link = null; } for (const p of w.props) if (p.gives) p.dead = true; if (w.it) w.it.next = Math.max(w.it.next, 5); w.emit('powersOff', {}); }; // nor is any left lying there to be picked up while everyone celebrates, and none comes before play is on again
 
   // Trailing tubs: weights lean toward stronger items, by up to +120% at the very back.
   function standing(w, t) { const s = w.mode.hud ? w.mode.hud(w, t) : t.score; return typeof s === 'number' && isFinite(s) ? s : 0; }
