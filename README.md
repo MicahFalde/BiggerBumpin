@@ -24,6 +24,8 @@ node server.js --open
 
 Hold a drift through a turn and the sparks change colour; let go for a burst of speed.
 
+**Ride**, in the options before a match, picks Cars or Bumper: Bumper brings back the smaller, slower bumper cars and their drivers, without drifting.
+
 Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is Ready up. In the menus Y, A and the right trigger choose, B and the left trigger go back, so a worn-out controller still works. The party goes on once everyone is ready, and the captain picks a game, then a map, then the time, cars and bots. Before a team game, everyone slides left or right to pick a side.
 
 ## What works

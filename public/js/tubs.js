@@ -151,7 +151,7 @@
     (p, x, y, top) => { p.add('trim', box(.12, .06, 1.02), [top[0], top[1] + .05, 0]); for (let i = 0; i < 4; i++) p.add('lamp', sph(.085, 10, 8), [top[0] + .05, top[1] + .13, (i - 1.5) * .26], null, [.7, 1, 1]); return p; }
   ];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  TT.makeTub = function (seat, kit) {
+  TT.makeStreet = function (seat, kit) {
     kit = kit || gameKit();
     const P = paintOf(seat), id = seat.id || 0, car = TT.DRIVERS[((seat.driver | 0) % 8 + 8) % 8].id, B = BODY[car], x0 = B.top[0][0], own = new T.MeshBasicMaterial({ color: TT.col(C.tail) }), fire = new T.MeshBasicMaterial({ color: TT.col(C.flame), transparent: true, opacity: .9, depthWrite: false });
     const over = { shell: kit.mat('#ffffff', { map: shellTexture(kit, P), roughness: .22, metalness: .1 }), pa: kit.mat(P.a, { roughness: .3 }), pb: kit.mat(P.b, { roughness: .3 }), tail: own, flame: fire };
@@ -177,6 +177,8 @@
     };
     return g;
   };
+  // The one entry point: which builder runs depends on the match's ride, so a kit and its materials always come from the same file.
+  TT.makeTub = (seat, kit) => (TT.ride === 'bumper' ? TT.makeBumper(seat, kit) : TT.makeStreet(seat, kit));
 
   // Building a graphics program freezes the page, and three.js throws one away as soon as nothing on screen uses it. Kept, the next screen
   // that needs it opens at once: while the page is frozen, button presses are lost.
@@ -187,14 +189,19 @@
   TT.tubPreview = function (canvas, driver, paint) {
     if (!shared) { shared = new T.WebGLRenderer({ antialias: true, alpha: true }); shared.outputEncoding = T.sRGBEncoding; shared.setClearColor(0, 0); shared.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); }
     const r = shared, pen = canvas.getContext('2d');
-    const s = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 50); cam.position.set(4.4, 3.1, 4.4); cam.lookAt(0, .42, 0);
+    const s = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 50); // framed inside set(), per ride
     s.add(new T.HemisphereLight(0xe8fbff, 0x8a6a4a, .85)); const sun = new T.DirectionalLight(PAL.sun, 1.1); sun.position.set(-3, 6, 4); s.add(sun);
     const spin = new T.Group(); s.add(spin);
     let kit = newKit(), tub = null, raf = 0, last = 0, W = 0, H = 0, live = true;
     const fake = { id: 0, x: 0, z: 0, vx: 0, vz: 0, a: 0, state: 'drive', boosting: false, lastHitT: 0, hits: 0, fx: {} };
     const free = () => { spin.traverse(o => { if (o.geometry) o.geometry.dispose(); }); while (spin.children.length) spin.remove(spin.children[0]); Object.values(kit.mats).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); for (const k in kit.tex) kit.tex[k].dispose(); };
     const api = {
-      set(d, p) { free(); kit = newKit(); tub = TT.makeTub({ id: 0, driver: d | 0, paint: p || null }, kit); spin.add(tub); fake.hits = 0; },
+      // Each ride is drawn from further back or nearer down, since the two bodies are not the same height.
+      set(d, p) {
+        free(); const bumper = TT.ride === 'bumper'; kit = bumper ? TT.bumperKit() : newKit();
+        cam.position.set(...(bumper ? [4.6, 3.6, 4.6] : [4.4, 3.1, 4.4])); cam.lookAt(...(bumper ? [0, 1, 0] : [0, .42, 0]));
+        tub = TT.makeTub({ id: 0, driver: d | 0, paint: p || null }, kit); spin.add(tub); fake.hits = 0;
+      },
       stop() { if (!live) return; live = false; cancelAnimationFrame(raf); free(); }
     };
     api.set(driver, paint);
