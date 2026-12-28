@@ -274,7 +274,7 @@
     if (!goal) goal = TT.botChase(w, t) || wander(w, t);
     goal = pickup(w, t, S, goal);
     // Something in the way: steer for the next corner of the route instead. On ice there is nothing to go round, and the rink's goals lie behind its boards.
-    const under = w.floorAt(t.x, t.z) || TT.FLAT; if (under.trac == null || under.mud || under.ice) { const to = goal.foe || goal, via = detour(w, t, to.x, to.z); if (via) goal = { x: via.x, z: via.z, avoid: goal.avoid, via: true }; }
+    const under = w.floorAt(t.x, t.z) || TT.FLAT; if (under.trac == null || under.ice) { const to = goal.foe || goal, via = detour(w, t, to.x, to.z); if (via) goal = { x: via.x, z: via.z, avoid: goal.avoid, via: true }; }
     const dx = goal.x - t.x, dz = goal.z - t.z, dist = Math.hypot(dx, dz) || 1e-6;
     const fl = w.floorAt(t.x, t.z) || TT.FLAT, trac = fl.trac == null ? 1 : fl.trac;
     // Steer to cancel sideways drift (moving floors, slopes, wind) as well as head for the goal.

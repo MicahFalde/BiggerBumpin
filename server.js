@@ -90,6 +90,8 @@ server.on('upgrade', (req, sock, head) => {
     });
   } catch { sock.destroy(); }
 });
+// What the phone page is made of, as one number: a phone still showing an older page than this reloads itself.
+const padVer = () => { try { const d = path.join(__dirname, 'public/pad'); return Math.round(Math.max(...fs.readdirSync(d).map(f => fs.statSync(path.join(d, f)).mtimeMs))); } catch { return 0; } };
 function onHost(ws) {
   if (host) { const old = host; host = null; old.close(4001, 'replaced'); }
   host = ws; send(ws, { t: 'seats', seats: seats.map((s, i) => s && pub(i)).filter(Boolean) });
@@ -100,20 +102,21 @@ function onHost(ws) {
     if (m.t === 'kick' && i >= 0 && seats[i]) { const s = seats[i]; seats[i] = null; kicked.add(s.token); if (s.ws) { send(s.ws, { t: 'kicked' }); s.ws.close(4003, 'kicked'); } send(host, { t: 'left', seat: i }); }
   });
   ws.on('close', () => { if (host === ws) { host = null; seats.forEach(s => s && send(s.ws, { t: 'nohost' })); } });
-  seats.forEach(s => s && send(s.ws, { t: 'host' }));
+  const ver = padVer(); wss.clients.forEach(c => { if (c !== host && c.alive !== undefined) send(c, { t: 'host', ver }); }); // every phone, in a seat or not
 }
 function onPad(ws) {
   let seat = -1, n = 0; const reset = setInterval(() => (n = 0), 1000); ws.alive = true;
-  ws.on('pong', () => (ws.alive = true));
+  ws.on('pong', () => { ws.alive = true; ws.heard = Date.now(); });
+  ws.heard = Date.now(); ws.hush = () => { if (seat >= 0 && seats[seat] && seats[seat].ws === ws) send(host, { t: 'in', seat, x: 0, z: 0, b: 0, i: 0, d: 0 }); };
   const early = setTimeout(() => seat < 0 && ws.close(4000, 'idle'), 120000);
   ws.on('message', d => {
-    if (++n > LIMIT.msgsPerSec) { if (n > LIMIT.dropAt) ws.terminate(); return; }
+    ws.heard = Date.now(); ws.quiet = false; if (++n > LIMIT.msgsPerSec) { if (n > LIMIT.dropAt) ws.terminate(); return; }
     const m = parse(d); if (!m) return;
     if (m.t === 'ping') return send(ws, { t: 'pong', n: num(m.n, 1e15) });
     if (m.t === 'check') { // before joining: is this the right room, and is there space?
       if ((typeof m.room === 'string' ? m.room : '').toUpperCase() !== ROOM) return send(ws, { t: 'no', why: 'room' });
       const mine = typeof m.token === 'string' && seats.some(s => s && s.token === m.token);
-      return send(ws, { t: 'ok', host: !!host, back: mine, full: !mine && !free() });
+      return send(ws, { t: 'ok', ver: padVer(), host: !!host, back: mine, full: !mine && !free() });
     }
     if (m.t === 'join') {
       if (seat >= 0 && seats[seat] && seats[seat].ws === ws) return;
@@ -131,7 +134,7 @@ function onPad(ws) {
       }
       const s = seats[i]; if (s.ws && s.ws !== ws) { const o = s.ws; s.ws = null; send(o, { t: 'moved' }); o.close(4001, 'moved'); }
       s.ws = ws; seat = i; if (!back || m.name) { s.name = clean(m.name); s.driver = num(m.driver, 99) | 0; s.tub = look(m.tub); }
-      send(ws, { t: 'seat', seat: i, token: s.token, host: !!host, name: s.name, driver: s.driver, tub: s.tub });
+      send(ws, { t: 'seat', seat: i, token: s.token, host: !!host, ver: padVer(), name: s.name, driver: s.driver, tub: s.tub });
       return send(host, { t: back ? 'back' : 'joined', ...pub(i) });
     }
     if (seat < 0 || !seats[seat] || seats[seat].ws !== ws) return;
@@ -142,8 +145,9 @@ function onPad(ws) {
   });
   ws.on('close', () => { clearInterval(reset); clearTimeout(early); if (seat >= 0 && seats[seat] && seats[seat].ws === ws) { seats[seat].ws = null; seats[seat].gone = Date.now(); send(host, { t: 'drop', seat }); } });
 }
-// Phones that vanish without closing (screen off, out of range) are dropped within ~5 s so their tub hands over to a bot.
-setInterval(() => wss.clients.forEach(c => { if (c === host || c.alive === undefined) return; if (!c.alive) return c.terminate(); c.alive = false; try { c.ping(); } catch {} }), 2500).unref();
+// A phone sends something every second. Home Wi-Fi goes quiet for a few seconds now and then: after 2 the car just rolls, and only after 9 is the phone given up for gone and a bot takes over. The phone itself
+// opens a new line after 3 (pad.js), so a hiccup is usually over before anyone notices.
+setInterval(() => wss.clients.forEach(c => { if (c === host || c.alive === undefined) return; const still = Date.now() - c.heard; if (c.hush && still > 2000 && !c.quiet) { c.quiet = true; c.hush(); } if (still > 9000 && !c.alive) return c.terminate(); if (still > 5000) c.alive = false; try { c.ping(); } catch {} }), 1000).unref();
 
 // The game gets a window of its own. Laptops with two graphics chips give a browser the slow one, and only a window started with this switch gets the fast one.
 function openBrowser() {

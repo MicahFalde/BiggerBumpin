@@ -74,7 +74,7 @@
   function open() {
     clearTimeout(retry); if (stop || !room) return;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/pad'); } catch { return later(); }
-    const me = ws;
+    const me = ws; lastPong = performance.now();
     me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(true); else tx({ t: 'check', room }); };
     me.onmessage = e => { if (me === ws) { let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
     me.onclose = e => {
@@ -85,7 +85,9 @@
     };
   }
   const later = () => { clearTimeout(retry); retry = setTimeout(open, Math.min(3000, 250 * 2 ** tries++)); };
+  let ver = 0; // of this page, as the laptop first told it; a different one later means the game was updated
   function hear(m) {
+    if (m.ver) { if (ver && m.ver !== ver) return location.reload(); ver = m.ver; }
     if (m.t === 'pong') { lastPong = performance.now(); rtt = lastPong - m.n; return; }
     if (m.t === 'ok') { if (m.back) { want = true; return join(true); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
     if (m.t === 'no') {
@@ -226,7 +228,8 @@
     if (!force && now - lastSend < 16) { if (!pend) pend = setTimeout(() => { pend = 0; flush(); }, 16 - (now - lastSend)); return; }
     if (tx({ t: 'in', x: out.x, z: out.z, b: out.b, i: out.i, d: out.d })) { sent = key; lastSend = now; }
   }
-  setInterval(() => { if (seat >= 0) { tx({ t: 'ping', n: performance.now() }); if (performance.now() - lastSend > 900) flush(true); } }, 1000); // keepalive, and resend the held state
+  setInterval(() => { if (!stop && !document.hidden && ws && seat >= 0 && performance.now() - lastPong > 3000) { seat = -1; const old = ws; tries = 0; open(); try { old.close(); } catch {} link(); return; } // the line went dead without closing: do not wait for it, get a new one
+    if (seat >= 0) { tx({ t: 'ping', n: performance.now() }); if (performance.now() - lastSend > 900) flush(true); } }, 1000); // keepalive, and resend the held state
 
   const ring = $('ring'), knob = $('knob'), boost = $('boost'), item = $('item'), drift = $('drift'), KEYS = { b: boost, i: item, d: drift };
   const touches = new Map(); // id -> {kind:'stick'|'btn', ox, oy, x, y, on}
@@ -288,7 +291,9 @@
   addEventListener('resize', () => { if (stickId === null) rest(); });
   // No zoom, no long-press menu, no double-tap, no drag-select.
   ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart', 'dragstart'].forEach(t => document.addEventListener(t, e => { if (!(e.target.tagName === 'INPUT' && t === 'selectstart')) e.preventDefault(); }, opt));
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.pick, #mbody, button')) e.preventDefault(); }, opt); // iOS drops a button's click if the finger's tiny wobble is prevented
+  let downY = 0; document.addEventListener('touchstart', e => { downY = e.touches[0].clientY; }, { passive: true });
+  const canScroll = el => { for (; el && el !== document; el = el.parentNode) if (el.scrollTop > 0) return true; return false; };
+  document.addEventListener('touchmove', e => { if (e.cancelable && e.touches[0].clientY - downY > 10 && !canScroll(e.target)) return e.preventDefault(); /* a pull down from the top reloads the page in some browsers, and the car is lost */ if (e.touches.length > 1 || !e.target.closest('.pick, #mbody, button')) e.preventDefault(); }, opt); // iOS drops a button's click if the finger's tiny wobble is prevented
 
   // ---------- keep the screen on ----------
   // The Wake Lock API needs https (or localhost), and the game is plain http on the local network. So: use it when it is

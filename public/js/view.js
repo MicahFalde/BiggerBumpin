@@ -136,10 +136,11 @@
     const CLOSE = .6, held = []; // closest, as a share of the whole-map shot, whatever TT.ROOM is: tied to the map's size it zoomed in further on bigger maps, and the cars looked as big as ever; held: seconds each car has been driven without a jump
     function after(w) { // what everyone is chasing in this game
       const m = w.m, l = [m.puck, m.ball, m.spot, m.hole, m.cup, w.mode.id === 'hill' && m, m.gull && { x: m.gull.mx, z: m.gull.mz }], f = m.flags || []; for (const q of f) { l.push(q); if (q.by >= 0) l.push(...f.filter(o => o.team === w.tubs[q.by].team).map(o => ({ x: o.bx, z: o.bz }))); }
+      for (const p of w.props) if (p.gives === 'magnet' && !p.dead) l.push(p); // a magnet is worth racing for, so it is always in the shot
       return l.filter(p => p && isFinite(p.x) && isFinite(p.z)).map(p => [p.x, p.z]);
     }
     function pack(w, all) {
-      if (still.matches || w.mode.wide || w.phase !== 'play') return null; const us = w.tubs.filter(t => t.bot == null && t.state === 'drive'); if (!us.length) return null;
+      if (still.matches || w.mode.wide || w.phase !== 'play') return null; const us = w.tubs.filter(t => (t.bot == null || t.lost) && t.state === 'drive'); if (!us.length) return null;
       const box = (x, z, a, b) => [[x - a, z - b], [x + a, z + b]], at = us.flatMap(t => box(t.x + t.vx * .3, t.z + t.vz * .3, 9.5, 6.5)); for (const q of (w.arena.plain || {}).tunnels || []) for (const t of us) for (const [a, b, c, d] of [q, [q[2], q[3], q[0], q[1]]]) if (Math.hypot(t.x - a, t.z - b) < 10 * TT.ROOM) at.push(...box(c, d, 3, 3)); // about to go through: the way out comes into view first
       for (const [x, z] of after(w)) at.push(...box(x, z, 4, 3.5));
       const q = fit(at, v.tilt), D = Math.max(q.dw, q.dh, all.D * CLOSE); if (D >= all.D) return null; const g = TT.clamp((D / all.D - .85) / .15, 0, 1), u = (q.e - q.up * D + q.f + q.dn * D) / 2, X = all.tx * (all.D - D), mid = all.u + (all.up - all.dn) * (all.D - D) / 2, Y = (all.up + all.dn) * (all.D - D) / 2;

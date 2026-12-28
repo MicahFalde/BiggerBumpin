@@ -130,7 +130,7 @@
 
   TT.views.items = {
     update(v, w, dt) {
-      const s = ensure(v), t0 = w.t; if (TT.views.saws) TT.views.saws.update(v, w, dt); // this view runs in every mode, so the saws ride on it
+      const s = ensure(v), t0 = w.t; if (TT.views.saws) TT.views.saws.update(v, w, dt); if (TT.views.smash) TT.views.smash.update(v, w, dt); // this view runs in every mode, so the saws ride on it
       // pickups: glass fishing floats in a rope net, bobbing over a ring on the deck
       let n = 0, ns = 0, nd = 0, nk = 0, nm = 0, ng = 0, nh = 0, nw = 0, nr = 0;
       for (const p of w.props) {
@@ -180,7 +180,7 @@
       for (const r of s.rings) { if (r.t >= r.life) { r.mesh.visible = false; continue; } r.t += dt; const k = Math.min(1, r.t / r.life), e = 1 - (1 - k) * (1 - k), R = r.r0 + (r.r1 - r.r0) * e; r.mesh.position.set(r.x, r.y, r.z); r.mesh.scale.set(R, R, 1 + R * .1); r.mesh.material.opacity = r.o * (1 - k); }
     },
     event(v, w, e) {
-      if (TT.views.saws) TT.views.saws.event(v, w, e);
+      if (TT.views.saws) TT.views.saws.event(v, w, e); if (TT.views.smash) TT.views.smash.event(v, w, e);
       const s = ensure(v), y = x => (w.floorAt(e.x, e.z) ? floorY(w, e.x, e.z) : -.2) + x;
       if (e.t === 'horn') { const f = tubFx(s, v, e.id); f.hornT = 1; ring(s, e.x, y(.5), e.z, 1.2, TT.ITEM.horn.reach, .7, C.wave, .85); ring(s, e.x, y(.35), e.z, 1, TT.ITEM.horn.reach * .7, .9, C.wave, .6); }
       if (e.t === 'get') ring(s, e.x, y(.4), e.z, .6, 2.2, .45, C.ring, .9);
