@@ -26,12 +26,12 @@
     v.cam = new T.PerspectiveCamera(38, 1, 1, 700);
     s.add(new T.HemisphereLight(0xc9e2e4, 0x6a5138, .56)); // floodlights over the deck, warm street light bounced up from below
     const sun = v.sun = new T.DirectionalLight(PAL.sun, .9); sun.position.set(-22, 38, 16); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1840);
-    Object.assign(sun.shadow.camera, { near: 2, far: 190 }); sun.shadow.bias = -.0006; s.add(sun, sun.target);
+    Object.assign(sun.shadow.camera, { near: 2, far: 109 * TT.ROOM }); sun.shadow.bias = -.0006; s.add(sun, sun.target);
     // The sun's shadow picture covers only what is on screen, so shadows stay sharp close up. It moves in whole pixels: they do not crawl.
     const RAY = sun.position.clone().normalize(), ACROSS = new T.Vector3(0, 1, 0).cross(RAY).normalize(), ALONG = RAY.clone().cross(ACROSS); let half = 0;
     function shade(x, z, D) {
       const h = Math.ceil(D * .86 / 8) * 8; if (h !== half) { half = h; Object.assign(sun.shadow.camera, { left: -h, right: h, top: h * .9, bottom: -h * .9 }); sun.shadow.camera.updateProjectionMatrix(); }
-      const px = h / 1024, a = Math.round((x * ACROSS.x + z * ACROSS.z) / px) * px, b = Math.round((x * ALONG.x + z * ALONG.z) / px) * px; sun.target.position.copy(ACROSS).multiplyScalar(a).addScaledVector(ALONG, b); sun.position.copy(sun.target.position).addScaledVector(RAY, 95);
+      const px = h / 1024, a = Math.round((x * ACROSS.x + z * ACROSS.z) / px) * px, b = Math.round((x * ALONG.x + z * ALONG.z) / px) * px; sun.target.position.copy(ACROSS).multiplyScalar(a).addScaledVector(ALONG, b); sun.position.copy(sun.target.position).addScaledVector(RAY, 54 * TT.ROOM);
     }
     const city = v.city = TT.city(); s.add(city.group);
     const water = TT.water(), sea = v.sea = water.mesh; sea.position.y = -5.2; s.add(sea); v.marks = TT.marks(); s.add(v.marks.mesh);
@@ -121,7 +121,7 @@
       const dw = (a - b) / (2 * tx), dh = (e - f) / (up + dn), D = Math.max(20, dw, dh); return { dw, dh, D, a, b, e, f, tx, up, dn, x: (a + b) / 2, u: (e - up * D + f + dn * D) / 2, s, c };
     }
     // Knockout games, two cars left: move in on the pair, closer as they close in and back out as they part. Never wider than the whole map.
-    const NEAR = 24; // closest the camera gets
+    const NEAR = 48; // closest the camera gets
     function duel(w, all) {
       if (still.matches || !(w.mode.last || w.mode.lives) || w.mode.wide || w.phase === 'count') return null;
       const left = w.tubs.filter(t => t.state !== 'out'); if (!left.length || left.length > 2 || left.some(t => t.state === 'wait')) return null; // someone is coming back: show the map
@@ -131,8 +131,8 @@
       const g = TT.clamp((D / all.D - .8) / .2, 0, 1), u = (q.e - q.up * D + q.f + q.dn * D) / 2; // the last fifth slides over to the full shot, so nothing jumps
       return { x: q.x + (all.x - q.x) * g, u: u + (all.u - u) * g, D, cars: fit(left.map(t => [t.x, t.z]).flatMap(([x, z]) => [[x - 2.8, z - 2.8], [x + 2.8, z + 2.8]]), v.tilt) };
     }
-    // Someone at the wheel: move in on the people playing and whatever they are after, so the cars are big and the map runs on past the edge of the screen.
-    const CLOSE = .7 / TT.ROOM, held = []; // closest, as a share of the whole-map shot; held: seconds each car has been driven without a jump
+    // Someone at the wheel: move in on the people playing and whatever they are after, so the cars are easy to follow and the map runs on a little past the edge of the screen.
+    const CLOSE = .6, held = []; // closest, as a share of the whole-map shot, whatever TT.ROOM is: tied to the map's size it zoomed in further on bigger maps, and the cars looked as big as ever; held: seconds each car has been driven without a jump
     function after(w) { // what everyone is chasing in this game
       const m = w.m, l = [m.puck, m.ball, m.spot, m.hole, m.cup, w.mode.id === 'hill' && m, m.gull && { x: m.gull.mx, z: m.gull.mz }], f = m.flags || []; for (const q of f) { l.push(q); if (q.by >= 0) l.push(...f.filter(o => o.team === w.tubs[q.by].team).map(o => ({ x: o.bx, z: o.bz }))); }
       return l.filter(p => p && isFinite(p.x) && isFinite(p.z)).map(p => [p.x, p.z]);

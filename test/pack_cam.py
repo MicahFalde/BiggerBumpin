@@ -14,7 +14,7 @@ try:
     b=p.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']); g=b.new_page(viewport={'width':1600,'height':900}); g.on('pageerror',lambda e:ck(False,'page error '+str(e))); g.goto('http://localhost:'+PT); g.wait_for_function('window.TT&&TT.ui')
     for k,(mode,arena,n) in enumerate((('pearls','slab',1),('pearls','snake',2),('hockey','slab',2),('scrap','cheese',4),('hill','circuit',3),('flag','lanes',2),('overboard','pretzel',2),('ducks','waffle',1),('pearls','burrow',2))):
       if HALF>=0 and k%2!=HALF: continue
-      q=g.evaluate(JS,[mode,arena,n]); print('    ',mode,arena,n,q); ck(q['lost']<=q['frames']*.004,f'{mode} {arena}: players stay in shot'); ck(q['jump']<2.2*1.75,'and no jumps'); 
+      q=g.evaluate(JS,[mode,arena,n]); print('    ',mode,arena,n,q); ck(q['lost']<=q['frames']*.004,f'{mode} {arena}: players stay in shot'); ck(q['jump']<2.2*2.5,'and no jumps'); 
       if n==1 and mode=='pearls': ck(q['avg']<.7,'one player alone is seen close')
 finally: srv.kill()
 sys.exit(bool(bad))

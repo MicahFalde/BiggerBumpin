@@ -5,7 +5,7 @@
 (function (g) {
   const TT = g.TT = g.TT || {};
   const IT = TT.ITEM = {
-    gap: [2, 3.6],          // seconds between pickup spawns
+    gap: [1.4, 2.6],        // seconds between pickup spawns
     first: 2.5,             // first spawn after "go"
     grab: 2.1,              // pickup radius
     anchor: { time: 5, mass: 2.6 },
@@ -151,7 +151,7 @@
     S.next -= dt; if (S.next > 0) return;
     S.next = IT.gap[0] + w.rnd() * (IT.gap[1] - IT.gap[0]);
     const live = w.tubs.filter(t => t.state === 'drive').length, have = w.props.filter(p => p.kind === 'pickup');
-    if (have.length >= 4 + Math.floor(live / 2)) return;
+    if (have.length >= 7 + Math.floor(live / 2)) return;
     const ok = []; for (const c of S.seen) if (c.state === 'ok') ok.push(c); // only hatches a tub has driven on: never outside the boards
     for (let n = 0; n < 14 && ok.length; n++) {
       const c = ok[Math.floor(w.rnd() * ok.length)];

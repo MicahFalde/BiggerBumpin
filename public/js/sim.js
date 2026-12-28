@@ -10,7 +10,7 @@
   // An arena may limit itself with only:[mode ids]; a mode may limit itself with arenas:[ids]. Menus and tests ask here.
   TT.fits = (m, a) => (!(m.rink || m.nets) || !!a.rink) && (!m.arenas || m.arenas.includes(a.id)) && (!a.only || a.only.includes(m.id) || !!m.ice); // ice: the mode also plays on the rink; rink, nets: it needs a map with goals
 
-  const ROOM = TT.ROOM = 1.75;             // how much longer and wider every map is than its plan in arenas/ is drawn: the one number to change for bigger or smaller floors
+  const ROOM = TT.ROOM = 2.5;              // how much longer and wider every map is than its plan in arenas/ is drawn: the one number to change for bigger or smaller floors
   const CELL = TT.CELL = 2 * ROOM;          // deck hatch size: grows with the maps, so pits and belts stay on whole hatches and a map has no more hatches than before
   const P = TT.PHYS = {
     size: 1.8, // every car, on screen and in a crash; t.r starts here
@@ -29,8 +29,8 @@
   };
   // What a match is driven in. P starts as the street cars, so cars must repeat P's own numbers; daze: Infinity because bumper cars never had the shake-off.
   TT.RIDES = {
-    cars: { size: 1.8, accel: 57, boostAccel: 104, maxSpeed: 36, daze: 1.3, canDrift: true },
-    bumper: { size: 1.2, accel: 48, boostAccel: 88, maxSpeed: 30, daze: Infinity, canDrift: false }
+    cars: { accel: 57, boostAccel: 104, maxSpeed: 36, daze: 1.3, canDrift: true },
+    bumper: { accel: 48, boostAccel: 88, maxSpeed: 30, daze: Infinity, canDrift: false }
   };
   TT.ride = 'cars';
   // Only the differing numbers go in, so whatever P shared before a switch stays shared. No-op when the ride is already the one in force: tests set TT.PHYS by hand.
