@@ -264,7 +264,7 @@
   }
   let musicN = 0;
   function run(kind, opts) {
-    opts.ride = pick.ride === 'bumper' ? 'bumper' : 'cars';
+    opts.ride = pick.ride === 'bumper' ? 'bumper' : 'cars'; if (kind === 'bg') opts.catch = opts.mode === 'hockey' && !pick.mix && !!pick.catch;
     try { G.start(opts); } catch (e) { console.warn(e); return false; }
     M = { kind, opts, prev: opts.seats.map(() => ({})), feed: [], t0: performance.now(), count: 0 };
     G.paused = false; if (kind !== 'bg') G.view.leave(0, null); tagsEl.innerHTML = ''; hudEl.hidden = kind === 'bg'; if (kind === 'bg') TT.talk.stop(); else TT.talk.begin(G.w);
@@ -293,6 +293,8 @@
     if (e.t === 'turbo') { rum(e.id, .3); au('sfx', 'turbo', { k: e.k, pan: side(e.id) }); }
     if (e.t === 'drift' && !e.on) fx(e.id, { k: 'flare', n: 0 });
     if (e.t === 'hit') { for (const i of [e.a, e.b]) { fx(i, { k: 'hit', p: Math.round(e.power * 10) / 10 }); rum(i, e.power / 20); } }
+    else if (e.t === 'grab') rum(e.id, .3);
+    else if (e.t === 'steal') { rum(e.id, .7); if (e.by >= 0) gotTag(e.by, 'Stolen'); }
     else if (e.t === 'slam') rum(e.id, e.power / (e.heavy ? 36 : 60)); // a magnet's puck landing on its own car
     else if (e.t === 'wall') rum(e.id, e.power / 40);
     else if (e.t === 'fall') { fx(e.id, { k: 'fall' }); rum(e.id, .45); }
@@ -336,7 +338,7 @@
   const hudVal = (w, t) => { try { const v = w.mode.hud && !(w.mode.teams && w.m.goals) ? w.mode.hud(w, t) : t.score; return v === '' && w.phase === 'over' ? t.score : v; } catch (e) { return t.score; } };
   const teamGoals = w => (w.mode.teams && w.m && Array.isArray(w.m.goals) ? w.m.goals : null);
 
-  let tipNow = ''; const hint = m => (tipNow = TT.tip(m, TT.ride === 'bumper')) && `<p class="tip">${esc(tipNow)}</p>`; // a new one each time a screen opens; the phones show the same
+  let tipNow = ''; const hint = m => (m = m.id === 'hockey' && (cur === 'sides' ? T && T.catch : G.w && G.w.catch) ? Object.assign({}, m, { id: 'catch' }) : m, tipNow = TT.tip(m, TT.ride === 'bumper')) && `<p class="tip">${esc(tipNow)}</p>`; // a new one each time a screen opens; the phones show the same
 
   // ---------- HUD ----------
   function buildHud() {
@@ -393,6 +395,7 @@
       const pv = M.prev[i]; pv.bt = (pv.bt || 0) + dt; // whirr and spark crackle while the pole sparks: on boost start, then every .7 s
       if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
       const sc = M.opts.seats[i].src; if (sc && sc[0] === 'p' && (pv.boost !== t.boosting || (pv.gt = (pv.gt || 0) + dt) > 1)) { pv.gt = 0; TT.net.toPad(+sc.slice(1), { t: 'fx', k: 'boost', on: t.boosting ? 1 : 0, v: Math.round(t.boost * 100) / 100 }); } // the phone's button drains and fills with it
+      if (sc && sc[0] === 'p' && (!!pv.carry !== !!t.carry || !!pv.wind !== !!t.winding)) TT.net.toPad(+sc.slice(1), { t: 'fx', k: 'carry', on: t.carry ? 1 : 0, w: t.winding ? 1 : 0 }); pv.carry = !!t.carry; pv.wind = !!t.winding; // its boost button turns into Throw
       pv.boost = t.boosting;
       const slip = t.state === 'drive' && t.y < .1 ? Math.abs(-t.vx * Math.sin(t.a) + t.vz * Math.cos(t.a)) : 0; pv.sk = (pv.sk || 0) - dt; if (t.drift && slip > 4 && pv.sk <= 0) { pv.sk = .2; au('sfx', 'skid', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: Math.min(1, slip / 12) }); }
       const tag = M.tags[i]; if (tag) {
@@ -624,7 +627,7 @@
 
   // Mode and arena
   let previewT = 0;
-  function preview() { clearTimeout(previewT); previewT = setTimeout(() => { if (cur === 'pick' && stage !== 'map' && (!M || M.kind === 'bg') && G.w && !pick.mix && (G.w.mode.id !== pick.mode || G.w.arena.id !== pick.arena || G.w.ride !== pick.ride || !!M.opts.teams !== sides(pick.mode))) startBg(pick.mode, pick.arena); }, 350); }
+  function preview() { clearTimeout(previewT); previewT = setTimeout(() => { if (cur === 'pick' && stage !== 'map' && (!M || M.kind === 'bg') && G.w && !pick.mix && (G.w.mode.id !== pick.mode || G.w.arena.id !== pick.arena || !!G.w.catch !== (pick.mode === 'hockey' && !!pick.catch) || G.w.ride !== pick.ride || !!M.opts.teams !== sides(pick.mode))) startBg(pick.mode, pick.arena); }, 350); }
   const ANY = { id: 'any', name: 'Any map' };
   // Three lists in a row: the game, the map, the options. What has been chosen stays on top as one thin row, and the next list opens under it, a step to the right.
   // While maps are being looked at, each one fills the screen behind the lists. Looking picks nothing; a click does.
@@ -656,13 +659,14 @@
         ${stage === 'game' ? btn('back', 'back', `${ARW(-1)}<span>Players</span>`, { cls: 'crumb' }) : crumb('game', m)}${stage === 'opts' && !mix ? crumb('map', a) : ''}${party() && P.i ? `<b class="big count">${P.i + 1}/${P.of}</b>` : ''}
         ${stage === 'game' ? `<div class="pane modes">${[MIX, ...modeList()].map(x => row('m-' + x.id, 'mode', x.id, x.id === on, `<b>${esc(x.name)}</b><span>${esc(x.what || x.goal || '')}</span>`)).join('')}</div>`
         : stage === 'map' ? `<div class="pane arenas">${[ANY, ...arenasFor(m)].map(x => row('a-' + x.id, 'arena', x.id, x.id === mapPicked(), `<b>${esc(x.name)}</b>`)).join('')}</div>`
-        : `<div class="pane opts end">${party() && P.i ? '' : step('ride', 'ride', 'Ride', pick.ride === 'bumper' ? 'Bumper' : 'Cars')}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${!mix && scored(m.id) ? step('wins', 'wins', 'Goals to win', goalsText(m.id)) : ''}${!mix && m.lives > 1 ? step('lives', 'lives', 'Lives', livesOf(m.id)) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
+        : `<div class="pane opts end">${party() && P.i ? '' : step('ride', 'ride', 'Ride', pick.ride === 'bumper' ? 'Bumper' : 'Cars')}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${!mix && m.id === 'hockey' ? step('puck', 'puck', 'Puck', pick.catch ? 'Catch' : 'Hit') : ''}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${!mix && scored(m.id) ? step('wins', 'wins', 'Goals to win', goalsText(m.id)) : ''}${!mix && m.lives > 1 ? step('lives', 'lives', 'Lives', livesOf(m.id)) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
       </section>`;
     }
   };
   ACT.mode = el => { pickMode(el.dataset.id); at('map'); };
   ACT.arena = el => { pickArena(el.dataset.id); at('opts'); };
   ACT.stage = el => at(el.dataset.to);
+  LR.puck = () => { pick.catch = !pick.catch; store.set('tt.pick', pick); render(); if (cur === 'pick') preview(); }; // Hit: knock it about. Catch: it sticks to your nose and the boost button throws it
   LR.sides = () => { pick.teams = !pick.teams; store.set('tt.pick', pick); render(); if (cur === 'pick') preview(); };
   // The ride is one choice for the whole party, so it sits with the other options and switches the engine's set
   // in place. Only names that came from the old driver list have to be pulled after it — anything typed stays.
@@ -684,6 +688,7 @@
   function launch(g) {
     g.time = timeOf(g.mode) === TT.modes[g.mode].time ? 0 : timeOf(g.mode);
     if (!P.mix && scored(g.mode)) g.win = winOf(g.mode); else if (g.time === Infinity) g.time = 0; // Mix keeps the usual rules
+    if (!P.mix && g.mode === 'hockey') g.catch = !!pick.catch;
     if (!P.mix && TT.modes[g.mode].lives > 1) g.lives = livesOf(g.mode); // in Mix the deck keeps its own number, so only a picked game passes one
     keep(); if (TT.modes[g.mode].teams || g.teams && TT.modes[g.mode].either) { T = g; return go('sides'); }
     if (run('party', Object.assign(g, { seats: partySeats() }))) go('play');
@@ -881,7 +886,7 @@
     if (!inSetup()) return Object.assign(base, { at: 'away' });
     if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
-    return Object.assign(base, { at: 'setup', ride: pick.ride === 'bumper' ? 'Bumper' : 'Cars', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', wins: !pick.mix && scored(pick.mode) ? goalsText(pick.mode) : '', lives: !pick.mix && TT.modes[pick.mode].lives > 1 ? String(livesOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
+    return Object.assign(base, { at: 'setup', ride: pick.ride === 'bumper' ? 'Bumper' : 'Cars', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, puck: !pick.mix && pick.mode === 'hockey' ? (pick.catch ? 'Catch' : 'Hit') : '', time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', wins: !pick.mix && scored(pick.mode) ? goalsText(pick.mode) : '', lives: !pick.mix && TT.modes[pick.mode].lives > 1 ? String(livesOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
   }
   function tellPhones() {
     paintCap(); clearTimeout(tellT); tellT = setTimeout(() => {
@@ -901,6 +906,7 @@
     if (inSetup()) {
       if (a === 'play') return ACT.play();
       if (a === 'sides') { if (!pick.mix && TT.modes[pick.mode].either) { LR.sides(); au('sfx', 'move'); if (cur !== 'pick') go('pick'); } return; }
+      if (a === 'puck') { if (!pick.mix && pick.mode === 'hockey') { LR.puck(); au('sfx', 'move'); } return; }
       if (a === 'time') { if (!pick.mix && TT.modes[pick.mode].time) { LR.time(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'wins') { if (!pick.mix && scored(pick.mode)) { LR.wins(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'lives') { if (!pick.mix && TT.modes[pick.mode].lives > 1) { LR.lives(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }

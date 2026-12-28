@@ -170,7 +170,7 @@
       const two = el('div', 'picks'), g = el('button', 'pgame'); g.append(el('span', '', 'Game'), el('b', '', nameOf(m.modes, m.mode))); g.onclick = open('game'); two.append(g);
       if (m.arenas.length) { const a = el('button', 'pmap'); a.append(pic(m.arena), el('span', '', 'Map'), el('b', '', nameOf(m.arenas, m.arena))); a.onclick = open('map'); a.disabled = m.arenas.length < 2; two.append(a); } kids.push(two);
       const steps = el('div', 'steps');
-      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Ride', 'ride', m.ride], ['Games', 'games', m.games]], m.time ? [['Time', 'time', m.time]] : [], m.wins ? [['Goals', 'wins', m.wins]] : [], m.lives ? [['Lives', 'lives', m.lives]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
+      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Ride', 'ride', m.ride], ['Games', 'games', m.games]], m.puck ? [['Puck', 'puck', m.puck]] : [], m.time ? [['Time', 'time', m.time]] : [], m.wins ? [['Goals', 'wins', m.wins]] : [], m.lives ? [['Lives', 'lives', m.lives]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
         const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
         less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
         d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);
@@ -203,7 +203,7 @@
     if (typeof m.color === 'string' && /^#[0-9a-f]{6}$/i.test(m.color)) { SEATS[seat] = m.color; if (Number.isInteger(m.num)) num = m.num; paintSeat(); }
     body.classList.toggle('over', phase === 'over' && m.place > 0);
     if (phase === 'over') { $('place').textContent = m.place > 0 ? ORD(m.place | 0) : ''; $('score').textContent = Number.isFinite(m.score) ? m.score : ''; if (m.place === 1) buzz([40, 60, 40, 60, 160]); }
-    if (phase === 'play') { fx({ k: 'out', s: 0 }); setItem(null); power(null); if (body.dataset.s !== 'drive') show('drive'); }
+    if (phase === 'play') { fx({ k: 'out', s: 0 }); fx({ k: 'carry', on: 0 }); setItem(null); power(null); if (body.dataset.s !== 'drive') show('drive'); }
   }
   function setItem(id) {
     const held = $('held'), item = $('item'); held.innerHTML = '';
@@ -222,13 +222,14 @@
     e.querySelector('span').innerHTML = TT.itemIcon(id); i.style.transition = 'none'; i.style.transform = 'none'; e.className = 'on' + (id === 'bomb' ? ' bomb' : ''); void i.offsetWidth; i.style.transition = `transform ${secs}s linear`; i.style.transform = 'scaleX(0)'; powerT = setTimeout(() => power(null), secs * 1000);
   }
   // The boost button is its own gauge: it drains while the boost runs and fills up again after (same rates as TT.PHYS).
-  let goneT = 0, goneAt = 0; const fuel = $('fuel');
+  let carry = false, goneT = 0, goneAt = 0; const fuel = $('fuel');
   function tank(on, v) { fuel.style.transition = 'none'; fuel.style.transform = `translateY(${(1 - v) * 100}%)`; void fuel.offsetHeight; fuel.style.transition = `transform ${on ? v / .135 : (1 - v) / .5}s linear`; fuel.style.transform = `translateY(${on ? 100 : 0}%)`; boost.classList.toggle('on', on); }
   function fx(m) {
     const p = Math.max(0, Math.min(40, +m.p || 0));
     if (m.k === 'hit') buzz(Math.round(18 + p * 4));
     else if (m.k === 'fall') buzz([70, 50, 140]);
     else if (m.k === 'boost') tank(!!m.on, +m.v || 0);
+    else if (m.k === 'carry') { carry = !!m.on; boost.querySelector('span').textContent = carry ? 'Throw' : 'Boost'; boost.classList.toggle('throw', carry); boost.classList.toggle('wind', carry && !!m.w); } // the puck is on this car's nose
     else if (m.k === 'flare') { drift.dataset.k = +m.n || 0; if (m.n) buzz(m.n > 1 ? 26 : 14); } // the drift has stored a burst
     else if (m.k === 'out') { goneAt = performance.now() + (+m.s || 0) * 1000; clearInterval(goneT); const tick = () => { const s = Math.ceil((goneAt - performance.now()) / 1000); $('gone').textContent = s > 0 ? 'Back in ' + s : ''; if (s <= 0) clearInterval(goneT); }; goneT = setInterval(tick, 200); tick(); }
     else if (m.k === 'win') buzz([40, 60, 40, 60, 160]);
