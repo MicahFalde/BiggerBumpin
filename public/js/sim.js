@@ -53,7 +53,8 @@
     if (mode.lives > 1 && opts.lives > 0) mode = Object.assign({}, mode, { lives: Math.min(9, opts.lives | 0) }); // only a multi-life deck asks how many splashes; a one-life deck keeps its own
     TT.setRide(opts.ride); // before any number below is read off P
     const w = {
-      ride: TT.ride, arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0, time: mode.time && opts.time > 0 ? opts.time : 0, people: opts.seats.some(s => s.bot == null),
+      ride: TT.ride, arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0, time: mode.time && opts.time > 0 ? opts.time : 0, win: opts.win != null ? opts.win : opts.time > 0 ? 0 : mode.win || 0, // win: goals that end it at once, 0 for none; time may be Infinity
+      people: opts.seats.some(s => s.bot == null),
       rnd: rng(opts.seed || 1), events: [], tubs: [], cells: new Map(), walls: [], props: [], pads: [],
       a: {}, m: {}, result: null, nextId: 1
     };
