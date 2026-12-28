@@ -13,24 +13,24 @@
   const ROOM = TT.ROOM = 2.5;              // how much longer and wider every map is than its plan in arenas/ is drawn: the one number to change for bigger or smaller floors
   const CELL = TT.CELL = 2 * ROOM;          // deck hatch size: grows with the maps, so pits and belts stay on whole hatches and a map has no more hatches than before
   const P = TT.PHYS = {
-    size: 1.8, // every car, on screen and in a crash; t.r starts here
-    accel: 57, boostAccel: 104, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.4, gravity: 26, maxSpeed: 36, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
+    size: 2.1, // every car, on screen and in a crash; t.r starts here
+    accel: 80, boostAccel: 146, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.6, gravity: 26, maxSpeed: 47.5, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
-    bounce: 0.85, kick: 3.2, boostKick: 0.55, wallBounce: 0.8,
-    botPace: [.82, .93, 1], botShove: [.55, .78, .95], botGive: [1.35, 1.14, 1.05], // bots by level: how fast they drive, how hard they shove people, how far people shove them
-    boostDrain: 0.75, boostFill: 0.26, boostMin: 0.25,
+    bounce: 0.85, kick: 3.2, boostKick: 0.75, wallBounce: 0.8,
+    botPace: [.82, .93, 1, 1.15], botShove: [.55, .78, .95, 1.1], botGive: [1.35, 1.14, 1.05, .92], // bots by level: how fast they drive, how hard they shove people, how far people shove them
+    boostDrain: .42, boostFill: .5, boostMin: .2, boostSlide: .6, // a full tank is 2.4 seconds and refills in 2; boostSlide: how much of that drain a boosted drift takes, so it goes a long way
     // Drifting: held, the car slides round at the speed it came in with, tail out, and stores a burst for when it is let go.
     // slide: speed needed; whirl: how fast the slide turns toward the stick, radians a second; tail: how far the nose points inside the slide; thrust: drive that is left; hold: drag that is left;
-    // charge: seconds of real sliding for each burst; burst: how long each lasts; surge: its push; top: how far over the speed limit it goes
-    slide: 6, whirl: 3.5, tail: .9, thrust: .7, hold: .34, charge: [.55, 1.35], burst: [.45, .95], surge: 118, top: 1.3,
+    // charge: seconds of real sliding for each burst; burst: how long each lasts; surge: its push; top: how far over the speed limit it goes; blast: the same for drifting with the boost on
+    slide: 6, whirl: 3.5, tail: .9, thrust: .7, hold: .34, charge: [.55, 1.35], burst: [.45, .95], surge: 164, top: 1.3, blast: 1.25,
     stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, canDrift: true, outDepth: -9, respawn: 1.6,
     // Overhanging the rim: lip how far past the edge the middle may hang, in car radii; tipRate how fast the lean builds; tipPush the outward shove while it pivots round the edge.
     lip: .5, tipRate: 5, tipPush: 14
   };
   // What a match is driven in. P starts as the street cars, so cars must repeat P's own numbers; daze: Infinity because bumper cars never had the shake-off.
   TT.RIDES = {
-    cars: { accel: 57, boostAccel: 104, maxSpeed: 36, daze: 1.3, canDrift: true },
-    bumper: { accel: 48, boostAccel: 88, maxSpeed: 30, daze: Infinity, canDrift: false }
+    cars: { accel: 80, boostAccel: 146, maxSpeed: 47.5, daze: 1.3, canDrift: true },
+    bumper: { accel: 67, boostAccel: 123, maxSpeed: 39.5, daze: Infinity, canDrift: false }
   };
   TT.ride = 'cars';
   // Only the differing numbers go in, so whatever P shared before a switch stays shared. No-op when the ride is already the one in force: tests set TT.PHYS by hand.
@@ -185,7 +185,7 @@
       // A boost starts on a fresh press with enough in the tank, then runs while held: tapping an empty button does nothing, so it is plain when one is on.
       const press = !!n.boost && !t.boostHeld; t.boostHeld = !!n.boost;
       const on = !!n.boost && t.boost > 0 && (t.boosting || t.coast || press && t.boost >= P.boostMin); t.boosting = on && mag > .12 && !t.fx.goo; t.coast = on && !t.boosting; // coast: the stick crossed its middle, the boost carries on after
-      if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
+      if (t.boosting) t.boost = Math.max(0, t.boost - P.boostDrain * (t.drift ? P.boostSlide : 1) * dt); else t.boost = Math.min(1, t.boost + P.boostFill * dt);
       const cx = Math.cos(t.a), cz = Math.sin(t.a), fx = Math.cos(t.a + ahead), fz = Math.sin(t.a + ahead);
       const acc = (t.turbo > 0 ? P.surge : t.boosting ? P.boostAccel : P.accel) * (t.drift ? P.thrust : 1) * (t.bot == null ? 1 : P.botPace[t.bot]) * mag * ctl * (t.fx.tangle ? .6 : 1) * (t.fx.goo ? .3 : 1) * (fl.trac == null ? 1 : fl.trac) / (t.puff ? 1 : .5 + .5 * t.mass); // trac: how well wheels bite (ice is low)
       t.vx += (fx * acc + (fl.gx || 0)) * dt; t.vz += (fz * acc + (fl.gz || 0)) * dt;
@@ -222,8 +222,8 @@
       }
     }
     t.spin = (t.spin || 0) * Math.exp(-7 * dt); t.a += t.spin * dt; t.om = t.yaw + t.spin;
-    const v = Math.hypot(t.vx, t.vz), cap = P.maxSpeed * (t.fx.launched ? 1.6 : t.turbo > 0 ? P.top : 1);
-    if (v > cap) { t.vx *= cap / v; t.vz *= cap / v; }
+    const v = Math.hypot(t.vx, t.vz), cap = P.maxSpeed * (t.fx.launched ? 1.6 : t.turbo > 0 ? P.top : t.drift && t.boosting ? P.blast : 1);
+    if (v > cap) { const k = (cap + (v - cap) * Math.exp(-9 * dt)) / v; t.vx *= k; t.vz *= k; } // eased, not cut: a big hit throws a car faster than it can drive
     t.x += t.vx * dt; t.z += t.vz * dt; t.y += t.vy * dt;
     if (t.state === 'drive' && t.y < 0 && w.floorAt(t.x, t.z)) t.y = 0;
     if (t.state === 'drive') for (const s of TT.wallsNear(w, t.x, t.z)) hitWall(w, t, s);

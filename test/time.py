@@ -18,7 +18,7 @@ try:
       for _ in range(n): g.evaluate('([i,a,v])=>P[i].axes[a]=v',[i,*d]); time.sleep(.05); g.evaluate('([i,a])=>P[i].axes[a]=0',[i,d[0]]); time.sleep(.05)
     rd=lambda:g.evaluate("document.querySelectorAll('.seat .rdy.yes').length"); typing=lambda:g.evaluate("document.querySelectorAll('.seat.typing').length"); goto=lambda t:g.evaluate("t=>TT.ui.go(t)",t)
     T=lambda:g.evaluate("document.querySelector('[data-f=time] .val')?.textContent||''"); pk=lambda m:pick(g,m)
-    ready=lambda:[(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.1)) for _ in range(8)]
+    ready=lambda:[(g.evaluate("(document.querySelector('.slider.mid [data-dir=\"1\"]')||document.querySelector('[data-f=sidego]'))?.click()"),time.sleep(.1)) for _ in range(8)]
     g.evaluate('mk(0)'); time.sleep(.1); tap(0,B); [tap(0,LT) for _ in range(2) if typing()]; tap(0,B); time.sleep(.9); ck(st()['screen']=='pick','picking a game')
     pk('hockey'); ck(T()=='2:00','hockey starts at two minutes '+T())
     for _ in range(8):

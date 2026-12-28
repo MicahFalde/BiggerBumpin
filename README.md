@@ -22,15 +22,15 @@ node server.js --open
 | Keyboard, left | Left Shift | W A S D | Q | Left Shift | E |
 | Keyboard, right | Enter | Arrow keys | / | Enter | Right Shift |
 
-Hold a drift through a turn and the sparks change colour; let go for a burst of speed.
+Hold a drift through a turn and the sparks change colour; let go for a burst of speed. Boost works while drifting too, and burns slower there, so a boosted drift goes a long way. Power-ups land on the same four ringed spots all match, two at most at a time, and magnets are rare. Bots come in Easy, Steady, Sharp and Expert. On a phone, a thumb on the seam between Boost and Drift holds both. In team games every car wears its team's color.
 
 **Ride**, in the options before a match, picks Cars or Bumper: Bumper brings back the slower bumper cars and their drivers, without drifting.
 
-Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is Ready up. In the menus Y, A and the right trigger choose, B and the left trigger go back, so a worn-out controller still works. The party goes on once everyone is ready, and the captain picks a game, then a map, then the time, cars and bots. Before a team game, everyone slides left or right to pick a side.
+Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is Ready up. In the menus Y, A and the right trigger choose, B and the left trigger go back, so a worn-out controller still works. The party goes on once everyone is ready, and the captain picks a game, then a map, then the time, cars and bots. Before a team game, everyone slides left or right to pick a side, and once everyone has one the captain starts.
 
 ## What works
 
-Seventeen games on 65 maps:
+Seventeen games on 71 maps:
 
 | Game | Aim |
 |---|---|
@@ -55,7 +55,7 @@ Seventeen games on 65 maps:
 - Own the Puck, King of the Hill, Wreckers, Scrap and Ducklings can be played solo or in teams
 - Timed games run from half a minute to ten minutes, and never end in a draw: the next point wins
 - Overboard lets you pick 1 to 5 splashes a round before the match; one-life games keep their own number
-- 65 maps: paperclip, pretzel, duck, skull, waffle, clover, cogs, a record that turns, a frozen pond and more, with ice, mud, springs, tunnels, turning floors and sliding walls
+- 71 maps, six of them ice rinks for the puck games: paperclip, pretzel, duck, skull, waffle, clover, cogs, a record that turns, a frozen pond and more, with ice, mud, springs, tunnels, turning floors and sliding walls
 - Mix: every game of the party is a different one. Any map: every match is on a different map
 - Pickups, including a magnet that rips the puck in from across the map and slams it into your car (a metal puck throws you), a shield that knocks it away, and Dead Weight, which makes the puck so heavy that cars bounce off it
 - Big cars that steer from the front: the nose leads, and the tail whips round to hit things

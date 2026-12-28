@@ -100,11 +100,12 @@
   };
 
   // ---------- Bots ----------
-  // think: seconds between decisions, aim: heading noise, boost: appetite, look: how far ahead it reads drift and edges, wits: use of mode tactics and items
+  // think: seconds between decisions, aim: heading noise, boost: appetite, look: how far ahead it reads drift and edges, wits: use of mode tactics and items, want: how far it will go for a power-up
   const SKILL = TT.BOT_SKILL = [
-    { think: .42, aim: .7, boost: .15, look: .35, wits: 0 },
-    { think: .27, aim: .38, boost: .32, look: .65, wits: .4 },
-    { think: .14, aim: .14, boost: .7, look: 1, wits: .85 }];
+    { think: .42, aim: .7, boost: .15, look: .35, wits: 0, want: 8 },
+    { think: .27, aim: .38, boost: .32, look: .65, wits: .4, want: 24 },
+    { think: .14, aim: .14, boost: .7, look: 1, wits: .85, want: 48 },
+    { think: .06, aim: .02, boost: 1, look: 1.1, wits: 1, want: 90, pro: true }]; // Expert: drives like a good player too, boosting on every straight, drifting the corners and going out of its way for power-ups
   const safe = (w, x, z) => { const c = w.cellAt(x, z); return !!c && c.state === 'ok'; };
   const holds = (w, x, z, s) => { const c = w.cellAt(x, z); return !!c && c.state === 'shake' && c.t > .25 + s * .5; }; // shaking, but up long enough to cross
   const danger = (w, x, z) => w.arena.danger ? w.arena.danger(w, x, z) || 0 : 0;
@@ -311,16 +312,21 @@
     const lined = Math.abs(TT.angDiff(t.a, Math.atan2(dz, dx))) < .45;
     const boost = clear && t.boost > .3 && w.rnd() < S.boost && (goal.ram ? dist < 11 && lined : goal.dash && dist > 9 && t.boost > .7 && lined);
     t.input = { x: Math.cos(bestA) * mag, z: Math.sin(bestA) * mag, boost, item: useItem(w, t, S, goal, dist) };
+    if (S.pro) {
+      const turn = v > 1 ? Math.abs(TT.angDiff(Math.atan2(t.vz, t.vx), bestA)) : 0, room = clear && !b.back && safe(w, t.x + Math.cos(bestA) * v * .6, t.z + Math.sin(bestA) * v * .6);
+      const go = room && !goal.slow && turn < .5 && (goal.ram ? lined : dist > 12); t.input.boost = go && (t.boosting ? t.boost > 0 : t.boost > (goal.ram ? .25 : .5)); // a boost once lit is burned, and there is always some left for a hit
+      t.input.drift = !w.mode.openEdge && trac > .6 && room && v > 16 && dist > 12 && (t.drift ? turn > .15 : turn > .8 && turn < 2.4);
+    }
   };
-  // Detour to an item pickup when it is near and cheap to reach; never for a keeper, a lined-up shot or near danger.
+  // Going for a power-up: a magnet from as far as this level cares, the others from closer. One bot a side goes, whoever is nearest; never a keeper, a lined-up shot or a car that already has the puck.
   function pickup(w, t, S, goal) {
-    if (t.item || w.opts.items === false || goal.busy) return goal;
+    if (w.opts.items === false || goal.busy || t.held) return goal;
     const gd = Math.hypot(goal.x - t.x, goal.z - t.z); if (goal.ram && gd < 8) return goal;
     if (w.mode.teams) { const own = TT.kit.goals(w)[t.team]; if (own && Math.hypot(goal.x - own.x, goal.z - own.z) < 7) return goal; }
-    let best = null, bd = 4 + 3 * S.wits;
+    let best = null, bd = 1e9;
     for (const p of w.props) {
-      if (p.kind !== 'pickup' || p.dead) continue; const d = Math.hypot(p.x - t.x, p.z - t.z); if (d >= bd) continue;
-      const extra = d + Math.hypot(goal.x - p.x, goal.z - p.z) - gd; if (extra > 3 + 3 * (1 - S.wits) && gd < 12) continue;
+      if (p.kind !== 'pickup' || p.dead || !p.gives && t.item || t.fx.magnet > 0 && p.gives === 'shield') continue; const d = Math.hypot(p.x - t.x, p.z - t.z); if (d >= bd || d > S.want * (p.gives === 'magnet' ? 1 : p.gives ? .5 : .7)) continue;
+      if (w.mode.teams && w.tubs.some(o => o !== t && o.team === t.team && o.bot != null && o.state === 'drive' && Math.hypot(p.x - o.x, p.z - o.z) < d)) continue;
       if (danger(w, p.x, p.z) > .2 || danger(w, t.x, t.z) > .2 || !safe(w, p.x, p.z)) continue; bd = d; best = p;
     }
     return best ? { x: best.x, z: best.z, avoid: goal.avoid } : goal;

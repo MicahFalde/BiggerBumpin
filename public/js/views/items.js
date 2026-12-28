@@ -42,6 +42,7 @@
   const PAL = TT.PAL, C = PAL.itemv = { glass: 0x4fb9b4, rope: 0xead6a0, ring: 0xf2b632, kelp: 0x2f9e5b, kelpLeaf: 0x4fb9b4, cork: 0xf2b632, soap: 0xfbf8ee, suds: 0x8fd3e8, iron: 0x3d4b4d, spring: 0xf2b632, pad: 0xe4572e, bubble: 0x8fd3e8, wave: 0xf4f1e6, brass: 0xe0a83c };
   const UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), S = new T.Vector3(), E = new T.Euler();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const HALO = TT.ITEM.grab / .95; // the ring's own radius is .95: this draws it as wide as IT.grab, so the middle of the car inside it takes the pickup
   let st = null;
 
   function mergeInto(list) { // [[geometry, pos, rot, scale]] -> one geometry
@@ -89,7 +90,7 @@
     Object.assign(s.mats, { red: mat(PAL.coral, { roughness: .4 }), cream: mat(PAL.rail, { roughness: .35, metalness: .2 }), guard: mat(C.glass, { roughness: .3 }), star: mat(PAL.mustard) });
     const inst = (g, m, n, shadow) => { const im = new T.InstancedMesh(g, m, n); im.count = 0; im.castShadow = !!shadow; im.frustumCulled = false; root.add(im); return im; };
     s.pk = { glass: inst(G.glass, s.mats.glass, 16, true), net: inst(G.net, s.mats.rope, 16, true), ring: inst(G.ring, s.mats.ring, 16) };
-    s.gv = { magnet: inst(G.magnet, s.mats.red, 8, true), tips: inst(G.tips, s.mats.cream, 8, true), shield: inst(G.shield, s.mats.guard, 8, true), star: inst(G.star, s.mats.star, 8, true), mring: inst(G.ring, s.mats.red, 8), sring: inst(G.ring, s.mats.guard, 8), weight: inst(G.weight, s.mats.iron = mat(0x3b3f44, { roughness: .38, metalness: .55 }), 12, true), wring: inst(G.ring, s.mats.star, 12) };
+    s.gv = { magnet: inst(G.magnet, s.mats.red, 8, true), tips: inst(G.tips, s.mats.cream, 8, true), shield: inst(G.shield, s.mats.guard, 8, true), star: inst(G.star, s.mats.star, 8, true), mring: inst(G.ring, s.mats.red, 8), sring: inst(G.ring, s.mats.guard, 8), weight: inst(G.weight, s.mats.iron = mat(0x3b3f44, { roughness: .38, metalness: .55 }), 12, true), wring: inst(G.ring, s.mats.star, 12), spot: inst(G.ring, s.mats.spot = mat(C.ring, { transparent: true, opacity: .75 }), 4) };
     const rod = new T.BoxGeometry(1, 1, 1), lit = c => new T.MeshBasicMaterial({ color: c }); s.bolt = { edge: inst(rod, lit(0xffffff), 8 * BOLT), core: inst(rod, lit(0xffffff), 8 * BOLT), n: 0 }; for (const k of ['edge', 'core']) s.bolt[k].instanceColor = new T.InstancedBufferAttribute(new Float32Array(8 * BOLT * 3), 3); // the lightning from a magnet to what it holds
     s.soap = { pad: inst(G.soap, s.mats.soap, 160), sud: inst(G.sud, s.mats.suds, 480) };
     s.kelp = { ball: inst(G.netBall, s.mats.kelp, 16, true), mat: inst(G.netMat, s.mats.kelp, 16), cork: inst(G.corks, s.mats.cork, 16) };
@@ -134,17 +135,17 @@
       let n = 0, ns = 0, nd = 0, nk = 0, nm = 0, ng = 0, nh = 0, nw = 0, nr = 0;
       for (const p of w.props) {
         if (p.kind === 'pickup' && p.gives) {
-          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = still.matches ? .4 : Math.sin(t0 * 1.4 + p.id) * .5, grow = Math.min(1, p.age * 3) * 1.7, k = grow * (1 + Math.sin(t0 * 2.6 + p.id) * .06);
-          if (p.gives === 'magnet' && ng < 8) { put(s.gv.magnet, ng, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.tips, ng, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.mring, ng++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
-          else if (p.gives === 'shield' && nh < 8) { put(s.gv.shield, nh, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.star, nh, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.sring, nh++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
-          else if (p.gives === 'heavy' && nw < 10) { put(s.gv.weight, nw++, p.x, y + 1.25 + b, p.z, -.35, sp, 0, grow); put(s.gv.wring, nr++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
+          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = still.matches ? .4 : Math.sin(t0 * 1.4 + p.id) * .5, born = Math.min(1, p.age * 3, p.life * 2), grow = born * 4, k = born * HALO * (1 + Math.sin(t0 * 2.6 + p.id) * .04);
+          if (p.gives === 'magnet' && ng < 8) { put(s.gv.magnet, ng, p.x, y + 2.2 + b, p.z, -.95, sp, 0, grow); put(s.gv.tips, ng, p.x, y + 2.2 + b, p.z, -.95, sp, 0, grow); put(s.gv.mring, ng++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
+          else if (p.gives === 'shield' && nh < 8) { put(s.gv.shield, nh, p.x, y + 2.2 + b, p.z, -.95, sp, 0, grow); put(s.gv.star, nh, p.x, y + 2.2 + b, p.z, -.95, sp, 0, grow); put(s.gv.sring, nh++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
+          else if (p.gives === 'heavy' && nw < 10) { put(s.gv.weight, nw++, p.x, y + 2.2 + b, p.z, -.35, sp, 0, grow); put(s.gv.wring, nr++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
         } else if ((p.kind === 'puck' || p.kind === 'ball') && p.heavy > 0 && nw < 12) { // the weight sits on the puck, lands with a drop and shivers before it lifts off
           const y = floorY(w, p.x, p.z) + (p.y || 0) + (p.kind === 'ball' ? p.r * 2 : .45), age = TT.ITEM.heavy.time - p.heavy, fall = Math.max(0, 1 - age * 4) ** 2 * 7, sh = p.heavy < 1.4 && !still.matches ? Math.sin(t0 * 40) * .07 : 0, k = (p.r || 1) * 1.15 * Math.min(1, p.heavy * 5);
           put(s.gv.weight, nw++, p.x + sh, y + .45 * k + fall, p.z, 0, .5, 0, k); put(s.gv.wring, nr++, p.x, floorY(w, p.x, p.z) + .07, p.z, Math.PI / 2, 0, 0, 1.15 + .55 * (p.r || 1));
         } else if (p.kind === 'pickup' && n < 16) {
-          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = t0 * 1.3 + p.id, grow = Math.min(1, p.age * 3);
-          put(s.pk.glass, n, p.x, y + 1.05 + b, p.z, 0, sp, 0, grow); put(s.pk.net, n, p.x, y + 1.05 + b, p.z, 0, sp, 0, grow);
-          put(s.pk.ring, n, p.x, y + .08, p.z, Math.PI / 2, 0, 0, grow * (1 + Math.sin(t0 * 2.6 + p.id) * .06)); n++;
+          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = t0 * 1.3 + p.id, born = Math.min(1, p.age * 3, p.life * 2), grow = born * 3.6;
+          put(s.pk.glass, n, p.x, y + 2.4 + b, p.z, 0, sp, 0, grow); put(s.pk.net, n, p.x, y + 2.4 + b, p.z, 0, sp, 0, grow);
+          put(s.pk.ring, n, p.x, y + .08, p.z, Math.PI / 2, 0, 0, born * HALO * (1 + Math.sin(t0 * 2.6 + p.id) * .04)); n++;
         } else if (p.kind === 'soap' && ns < 160) {
           const y = floorY(w, p.x, p.z), k = Math.min(1, p.age * 6) * Math.min(1, p.life / 1.2);
           put(s.soap.pad, ns, p.x, y + .03, p.z, 0, p.spin, 0, p.r * k * .9, 1, p.r * k * .75);
@@ -156,6 +157,7 @@
           else if (nm < 16) { const k = Math.min(1, p.life / 1.5); put(s.kelp.mat, nm, p.x, y + .04, p.z, 0, p.id, 0, k); put(s.kelp.cork, nm, p.x, y + .04 + Math.sin(t0 * 2 + p.id) * .03, p.z, 0, p.id, 0, k); nm++; }
         }
       }
+      let q = 0; if (w.opts.items !== false && w.it) for (const c of w.it.spots || []) if (q < 4 && !w.props.some(p => p.kind === 'pickup' && !p.dead && Math.hypot(p.x - c.x, p.z - c.z) < 3)) { put(s.gv.spot, q++, c.x, floorY(w, c.x, c.z) + .06, c.z, Math.PI / 2, 0, 0, 2.2); } done(s.gv.spot, q); // an empty spot keeps a small ring, so everyone learns where to wait
       done(s.gv.weight, nw); done(s.gv.wring, nr); done(s.gv.magnet, ng); done(s.gv.tips, ng); done(s.gv.mring, ng); done(s.gv.shield, nh); done(s.gv.star, nh); done(s.gv.sring, nh); done(s.pk.glass, n); done(s.pk.net, n); done(s.pk.ring, n); done(s.soap.pad, ns); done(s.soap.sud, nd); done(s.kelp.ball, nk); done(s.kelp.mat, nm); done(s.kelp.cork, nm);
       // effects on tubs
       w.tubs.forEach((t, i) => {

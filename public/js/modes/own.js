@@ -1,7 +1,7 @@
 // Own the Puck, solo or in teams: the puck wears the colour of whoever hit it last, and the clock runs for them.
 // Most seconds after five minutes wins. Events: 'take' {id, from, x, z}, 'puck' {x, z, power, by}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 300, PR = 1.05, PM = .3, TOP = 38, POP = 22, KEEP = .6, ROLL = { rail: 99, fric: .4, bounce: .3, slope: .5, wall: .85 };
+  const TT = g.TT, K = TT.kit, TIME = 300, PR = 1.05, PM = .3, TOP = 50, POP = 22, KEEP = .6, ROLL = { rail: 99, fric: .4, bounce: .3, slope: .5, wall: .85 };
   // rail: outer walls stop the puck at any height, so one hit as it drops in cannot sail over them.
   function drop(w) {
     const c = K.spot(w, c => !w.tubs.some(t => t.state === 'drive' && Math.hypot(t.x - c.x, t.z - c.z) < 4), 2.4) || { x: 0, z: 0 };
@@ -21,7 +21,7 @@
       if (v < 0) { const M = TT.puckMass(p, PM), J = -(1.6 + (t.boosting ? .35 : 0)) * v / (1 / M + 1 / t.mass); p.vx += h.nx * J / M; p.vz += h.nz * J / M; t.vx -= h.nx * J / t.mass; t.vz -= h.nz * J / t.mass; p.spin += (w.rnd() - .5) * 8; TT.puckKick(w, t, p, h.nx, h.nz); if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id }); }
       const was = m.own; claim(w, t, p); if (m.own !== was && !(t.fx.magnet > 0) && !(p.heavy > 0)) { const q = p.vx * h.nx + p.vz * h.nz; if (q < POP) { p.vx += h.nx * (POP - q); p.vz += h.nz * (POP - q); } }
     }
-    K.roll(w, p, dt, ROLL); const q = Math.hypot(p.vx, p.vz); if (q > TOP) { p.vx *= TOP / q; p.vz *= TOP / q; } p.spin *= Math.exp(-dt); if (p.hitWall > 3) w.emit('puck', { x: p.x, z: p.z, power: p.hitWall, by: -1 }); p.hitWall = 0;
+    K.roll(w, p, dt, ROLL); const q = Math.hypot(p.vx, p.vz), top = Math.max(TOP, p.top || 0); if (q > top) { p.vx *= top / q; p.vz *= top / q; } p.spin *= Math.exp(-dt); if (p.hitWall > 3) w.emit('puck', { x: p.x, z: p.z, power: p.hitWall, by: -1 }); p.hitWall = 0;
     if (p.heavy > 0 || Math.hypot(p.x - (m.sx || 0), p.z - (m.sz || 0)) > 1.6) { m.sx = p.x; m.sz = p.z; m.still = 0; } else m.still += dt; // pinned in a corner, however much it wriggles: it comes down somewhere else
     if (p.lost || m.still > 5) { p.dead = true; m.puck = null; m.wait = 1; }
   }

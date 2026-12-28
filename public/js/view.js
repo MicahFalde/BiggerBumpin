@@ -42,7 +42,8 @@
     const clear = g => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && !m.map.keep) m.map.dispose(); m.dispose(); }); }); while (g.children.length) g.remove(g.children[0]); };
     v.load = w => { v.stage = null; skids.clear(); // stage: another scene in front of the match (the home screen, title.js); it stands aside for every new match
       [v.arena, v.fx, v.actors].forEach(clear); v.w = w; v.round = 0;
-      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); m.scale.setScalar(TT.PHYS.size); m.rotation.order = 'YXZ'; v.actors.add(m); return m; }); // YXZ: the yaw is applied first, so the lean below is measured in the car's own frame
+      const side = t => (w.mode.teams && TT.TEAM ? Object.assign({}, t, { paint: { a: TT.COLORS.indexOf('#' + TT.TEAM[t.team].toString(16).padStart(6, '0')), b: 6, p: 0, f: t.paint ? t.paint.f : 1 } }) : t); // with sides, everyone wears their side's color and their own paint waits for the next solo game
+      v.tubs = w.tubs.map(t => { const m = TT.makeTub(side(t)); m.scale.setScalar(TT.PHYS.size); m.rotation.order = 'YXZ'; v.actors.add(m); return m; }); // YXZ: the yaw is applied first, so the lean below is measured in the car's own frame
       deck(w); rails(w);
       const a = TT.views.arenas[w.arena.id], m = TT.views.modes[w.mode.id]; if (a && a.build) a.build(v, w); if (m && m.build) m.build(v, w);
     };
@@ -147,7 +148,7 @@
     function camera(w, dt) {
       const pts = outline(w); if (!pts.length) return;
       if (v.tiltFor !== w || v.tiltAsp !== v.cam.aspect) { v.tiltFor = w; v.tiltAsp = v.cam.aspect; v.tilt = .8; for (let el = .8; el <= 1.13; el += .03) { const q = fit(pts, el); if (q.dh > q.dw) break; v.tilt = el; } v.now = null; } // wide maps are seen from higher up, so they fill the height too
-      w.tubs.forEach((t, i) => { const h = held[i], ok = h && t.state === 'drive' && Math.hypot(t.x - (t.camx == null ? t.x : t.camx), t.z - (t.camz == null ? t.z : t.camz)) < 3; held[i] = ok ? h + dt : 1e-6; t.camx = t.x; t.camz = t.z; });
+      w.tubs.forEach((t, i) => { const h = held[i], ok = h && t.state === 'drive' && Math.hypot(t.x - (t.camx == null ? t.x : t.camx), t.z - (t.camz == null ? t.z : t.camz)) < 5; held[i] = ok ? h + dt : 1e-6; t.camx = t.x; t.camz = t.z; });
       const q = fit(pts, v.tilt), z2 = duel(w, q) || pack(w, q), o = z2 || q, n = v.now || (v.now = { x: q.x, u: q.u, D: q.D }), ease = r => 1 - Math.exp(-dt * r), k = ease(z2 ? (z2.soft ? 3 : 4) : 2.2);
       const top = 72 * TT.ROOM * dt, go = d => TT.clamp(d, -top, top); n.x += go((o.x - n.x) * k); n.u += go((o.u - n.u) * k); n.D += go((o.D - n.D) * ease(z2 && o.D > n.D ? 6 : z2 && z2.soft ? 1.1 : 2.2)); // out quicker than in
       if (z2 && z2.cars) { const h = z2.cars; n.D = Math.max(n.D, Math.min(n.D + 60 * TT.ROOM * dt, Math.max(h.dw, h.dh))); n.x += go(TT.clamp(n.x, h.a - h.tx * n.D, h.b + h.tx * n.D) - n.x); n.u += go(TT.clamp(n.u, h.e - h.up * n.D, h.f + h.dn * n.D) - n.u); } // both cars stay in shot, whatever the easing says

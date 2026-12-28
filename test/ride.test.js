@@ -6,12 +6,12 @@ const ids=()=>TT.DRIVERS.map(d=>d.id).join(',');
 // One match of one ride: the whole table is read off P, so every number is checked against its own value rather than a literal.
 function match(r){TT.setRide(r);const w=TT.createWorld({mode:'hill',arena:'slab',seed:4,items:false,ride:r,seats:[{},{}]});while(w.phase!=='play')TT.step(w,dt);w.tubs.forEach((t,i)=>Object.assign(t,{x:-20+i*9,z:8,vx:0,vz:0,a:0}));w.events.length=0;return w}
 const run=(w,t,n,st)=>{let top=0;for(let i=0;i<n;i++){t.input={x:1,z:0,boost:false,item:false,drift:st};TT.step(w,dt);top=Math.max(top,Math.hypot(t.vx,t.vz))}return top};
-ck(TT.ride==='cars'&&H.size===1.8&&H.maxSpeed===36,'on load the match is the street cars: size 1.8, top speed 36');
+ck(TT.ride==='cars'&&H.size===2.1&&H.maxSpeed===47.5,'on load the match is the street cars: size 2.1, top speed 47.5');
 {const w=match('cars'),[t]=w.tubs,v=run(w,t,360);
- ck(w.ride==='cars'&&t.r===1.8&&t.r===H.size,'a cars world carries its own ride and the big car radius');
+ ck(w.ride==='cars'&&t.r===2.1&&t.r===H.size,'a cars world carries its own ride and the big car radius');
  top.cars=v;}
 {const w=match('bumper'),[t]=w.tubs,v=run(w,t,720);
- ck(w.ride==='bumper'&&t.r===1.8&&t.r===H.size,'the tub is the same size as the cars');
+ ck(w.ride==='bumper'&&t.r===2.1&&t.r===H.size,'the tub is the same size as the cars');
  top.bumper=v;}
 ck(top.bumper>10&&top.cars>top.bumper*1.05,'over the same stretch the street car is the quicker: '+top.cars.toFixed(1)+' against '+top.bumper.toFixed(1));
 {const w=match('bumper'),[t]=w.tubs;run(w,t,40,true);
@@ -23,7 +23,7 @@ ck(top.bumper>10&&top.cars>top.bumper*1.05,'over the same stretch the street car
  ck(t.drift===true&&t.slid>0,'the street car does swing its tail through the same turn (slid '+t.slid.toFixed(2)+')');
  t.input={x:0,z:-1,boost:false,item:false,drift:false};TT.step(w,dt);ck(t.turbo>0,'and pays a burst out on release');}
 {const before=Object.assign({},H);TT.setRide('bumper');
- ck(H.size===1.8&&H.accel===48&&H.boostAccel===88&&H.maxSpeed===30&&H.daze===Infinity&&H.canDrift===false,'the tub table is in force, down to an endless daze and no drift');
+ ck(H.size===2.1&&H.accel===67&&H.boostAccel===123&&H.maxSpeed===39.5&&H.daze===Infinity&&H.canDrift===false,'the tub table is in force, down to an endless daze and no drift');
  TT.setRide('cars');ck(Object.keys(H).every(k=>H[k]===before[k]),'switching back restores every number in TT.PHYS exactly');
  TT.setRide('bumper');TT.setRide('cars');TT.setRide('bumper');TT.setRide('cars');
  ck(Object.keys(H).every(k=>H[k]===before[k]),'and does so again after more switching: nothing leaks through the shared object');}
@@ -36,7 +36,7 @@ ck(top.bumper>10&&top.cars>top.bumper*1.05,'over the same stretch the street car
  ck(TT.DRIVERS===D&&ids()===CARS,'back to the eight cars, in the same array');
  ck(TT.PATTERNS[2]==='Two-tone'&&TT.FLAGS[5]==='Roof lights','with the street names on them');}
 {TT.setRide('bumper');TT.setRide('nonsense');
- ck(TT.ride==='cars'&&H.size===1.8&&ids()===CARS,'an id nobody knows is the street cars, table and catalog both');
+ ck(TT.ride==='cars'&&H.size===2.1&&ids()===CARS,'an id nobody knows is the street cars, table and catalog both');
  TT.setRide();ck(TT.ride==='cars'&&ids()===CARS,'and so is no id at all');
  const w=TT.createWorld({mode:'hill',arena:'slab',seed:4,items:false,seats:[{}]});ck(w.ride==='cars','a world built without a ride is a cars match');}
 console.log(bad?bad+' failed':'all ok');process.exit(bad?1:0);

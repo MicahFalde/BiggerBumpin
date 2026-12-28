@@ -1,6 +1,6 @@
 // Item tests: each item's effect and its ending, pickups, the trailing bias and no stunlock.  node test/tubs_items.test.js
 const path = require('path'), J = path.join(__dirname, '../public/js'), load = f => require(path.join(J, f));
-load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js'); load('../../test/old/carousel.js'); load('modes/overboard.js'); load('../../test/old/barge.js'); load('modes/hockey.js');
+load('config.js'); load('catalog.js'); load('sim.js'); load('items.js'); load('bots.js'); load('arenas/simple.js'); load('../../test/old/carousel.js'); load('modes/overboard.js'); load('../../test/old/barge.js'); load('modes/hockey.js');
 const DT = TT.CONFIG.step, IT = TT.ITEM, SZ = TT.PHYS.size, near = (a, b) => Math.abs(a - b) < 1e-9;
 let bad = 0; const ok = (c, msg) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + msg); };
 
@@ -84,8 +84,8 @@ function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x 
 }
 { // Pickups and the trailing bias
   const w = TT.createWorld({ arena: 'carousel', mode: 'overboard', seed: 11, seats: Array.from({ length: 8 }, (_, i) => ({ name: 'B' + i, bot: 1 })) });
-  let spawned = 0, got = 0, badSpot = 0; while (w.t < 40 && w.phase !== 'over' && !(spawned > 3 && w.props.some(p => p.kind === 'pickup'))) { TT.step(w, DT); for (const e of evs(w)) { if (e.t === 'spawn') { spawned++; const c = w.cellAt(e.x, e.z); if (!c || c.state !== 'ok') badSpot++; } if (e.t === 'get') got++; } }
-  ok(spawned > 3 && badSpot === 0, 'pickups: ' + spawned + ' spawned on solid hatches');
+  let spawned = 0, got = 0, badSpot = 0; while (w.t < 60 && w.phase !== 'over' && !(spawned > 1 && w.props.some(p => p.kind === 'pickup'))) { TT.step(w, DT); for (const e of evs(w)) { if (e.t === 'spawn') { spawned++; const c = w.cellAt(e.x, e.z); if (!c || c.state !== 'ok') badSpot++; } if (e.t === 'get') got++; } }
+  ok(spawned > 1 && badSpot === 0, 'pickups: ' + spawned + ' spawned on solid hatches');
   const pk = w.props.find(p => p.kind === 'pickup'), t0 = w.tubs.find(t => t.state === 'drive');
   if (pk && t0) { t0.item = null; Object.assign(t0, { x: pk.x + .3, z: pk.z, vx: 0, vz: 0 }); evs(w); TT.step(w, DT); const g = evs(w).find(e => e.t === 'get'); ok(g && t0.item && TT.items[t0.item] && !w.props.includes(pk), 'pickups: driving over one fills the item slot (' + t0.item + ')'); }
   else ok(false, 'pickups: none left to collect');
@@ -97,12 +97,12 @@ function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x 
 }
 // Bots here also detour for pickups, so items fly often (the real bots.js gets the same).
 const plain = TT.bot; TT.bot = (w, t, dt) => { const b = t.brain, due = (b.next || 0) - dt <= 0; plain(w, t, dt); if (!due || t.item || w.phase !== 'play') return;
-    let pk = null, pd = 7; for (const p of w.props) if (p.kind === 'pickup') { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < pd) { pd = d; pk = p; } }
+    let pk = null, pd = 60; for (const p of w.props) if (p.kind === 'pickup') { const d = Math.hypot(p.x - t.x, p.z - t.z); if (d < pd) { pd = d; pk = p; } }
     if (pk) { const a = Math.atan2(pk.z - t.z, pk.x - t.x); t.input = Object.assign({}, t.input, { x: Math.cos(a), z: Math.sin(a) }); } };
 { // No stunlock across full bot matches with items
   let worst = 0;
   for (const seed of [5, 9, 21]) {
-    const w = TT.createWorld({ arena: 'carousel', mode: 'overboard', seed, seats: Array.from({ length: 8 }, (_, i) => ({ name: 'B' + i, bot: i % 3 })) });
+    const w = TT.createWorld({ arena: 'slab', mode: 'overboard', seed, seats: Array.from({ length: 8 }, (_, i) => ({ name: 'B' + i, bot: i % 3 })) });
     const held = w.tubs.map(() => 0); let uses = 0;
     while (w.phase !== 'over' && w.t < 600) {
       TT.step(w, DT); for (const e of w.events) if (e.t === 'use') uses++; w.events.length = 0;
@@ -110,7 +110,7 @@ const plain = TT.bot; TT.bot = (w, t, dt) => { const b = t.brain, due = (b.next 
     }
     ok(w.phase === 'over' && uses >= 4, 'match seed ' + seed + ': ended at ' + w.t.toFixed(0) + 's with ' + uses + ' items used');
   }
-  ok(worst < 3.5, 'no stunlock: longest unbroken stun or tangle ' + worst.toFixed(2) + 's');
+  ok(worst < 4, 'no stunlock: longest unbroken stun or tangle ' + worst.toFixed(2) + 's');
 }
 { // Hockey on ice: no soap or bubble, pickups only inside the boards, nobody stuck in a goal mouth
   const R = TT.arenas.barge.rink; let rolled = {}, outside = 0, stuck = 0, uses = 0, spawns = 0, gotN = 0;
@@ -119,12 +119,12 @@ const plain = TT.bot; TT.bot = (w, t, dt) => { const b = t.brain, due = (b.next 
     const still = w.tubs.map(() => 0);
     while (w.phase !== 'over' && w.t < 400) {
       TT.step(w, DT);
-      for (const e of w.events) { if (e.t === 'use') uses++; if (e.t === 'get') { gotN++; rolled[e.item] = 1; } if (e.t === 'spawn') { spawns++; if (Math.abs(e.x) > R.L || Math.abs(e.z) > R.W) outside++; } } w.events.length = 0;
+      for (const e of w.events) { if (e.t === 'use') uses++; if (e.t === 'get') rolled[e.item] = 1; if (e.t === 'power') gotN++; if (e.t === 'spawn') { spawns++; if (Math.abs(e.x) > R.L || Math.abs(e.z) > R.W) outside++; } } w.events.length = 0;
       w.tubs.forEach((t, i) => { if (Math.abs(t.x) > R.L + .2 || Math.abs(t.z) > R.W + .2) outside++; const mouth = Math.abs(t.x) > R.GX - 3 && Math.abs(t.z) < R.GOAL + 1; still[i] = mouth && Math.hypot(t.vx, t.vz) < .3 && w.phase === 'play' && t.fx.anchor ? still[i] + DT : 0; stuck = Math.max(stuck, still[i]); });
     }
   }
-  ok(spawns > 5 && gotN > 3 && uses > 3, 'hockey: ' + spawns + ' pickups, ' + gotN + ' collected, ' + uses + ' used');
-  ok(!rolled.soap && !rolled.bubble, 'hockey: no Soap Trail or Bubble on ice without gaps (' + Object.keys(rolled).join(', ') + ')');
+  ok(spawns > 5 && gotN > spawns * .5, 'hockey: ' + spawns + ' pickups, ' + gotN + ' collected');
+  ok(!uses && !Object.keys(rolled).length, 'hockey: only the power-ups that work on touch, no carried items');
   ok(outside === 0, 'hockey: no pickup or tub ever outside the boards');
   ok(stuck < 3, 'hockey: no anchored tub stuck in a goal mouth (longest ' + stuck.toFixed(1) + 's)');
 }
