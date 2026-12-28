@@ -2,7 +2,7 @@
 //   shape: outline points; walls: [x1,z1,x2,z2] lines inside; bumps: [x,z,r] springy posts; pits: [x1,z1,x2,z2] holes; belts: [x1,z1,x2,z2,push, down?] strips that push along x, or along z when the last one is true. Pits and belts sit on whole hatches (even numbers).
 // Every map here keeps the same two goals, so every game, hockey too, works on all of them.
 (function (g) {
-  const TT = g.TT, B = TT.ROOM, L = 36, W = 19.5, MOUTH = 14, GX = 25.5, D = 7.6, NC = 2.8; // half length, half width, half goal mouth, goal line, goal depth, goal's back corner radius
+  const TT = g.TT, B = TT.ROOM, L = 36, W = 19.5, MOUTH = 14, GX = 25.5, D = 11, NC = 2.8; // half length, half width, half goal mouth, goal line, goal depth, goal's back corner radius
   const ICE = Object.assign({}, TT.FLAT, { slip: .2 }), arc = (x, z, r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const q = a + (b - a) * i / n; return [x + r * Math.cos(q), z + r * Math.sin(q)]; }), PI = Math.PI;
   const box = (l, w, c) => [...arc(l - c, w - c, c, 0, PI / 2, 8), ...arc(-l + c, w - c, c, PI / 2, PI, 8), ...arc(-l + c, -w + c, c, PI, PI * 1.5, 8), ...arc(l - c, -w + c, c, PI * 1.5, PI * 2, 8)];
   const line = (p, shut) => p.slice(shut ? 0 : 1).map((q, i) => { const o = shut ? p[(i + p.length - 1) % p.length] : p[i]; return [o[0], o[1], q[0], q[1]]; }).filter(s => Math.hypot(s[0] - s[2], s[1] - s[3]) > .01);

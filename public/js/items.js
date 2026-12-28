@@ -8,6 +8,8 @@
     gap: [6, 10],           // seconds between pickup spawns
     first: 5,               // first spawn after "go"
     most: 2, stay: 20,      // how many pickups are out at once; how long one waits to be taken
+    restShield: 14,         // and for the shield, or it fills every gap the other two leave
+    restHeavy: [20, 45],    // the same for the weight, a different wait each time; it never comes while a magnet is about, so the two take turns
     rest: 30,               // seconds without any magnet, on the floor or on a car, before another may turn up: it is meant to be a relief, worth racing for
     grab: 5.4,              // from a pickup to the car's middle: a near miss counts, or on maps this size half the passes go by it. HALO in views/items.js draws it
     anchor: { time: 5, mass: 2.6 },
@@ -184,8 +186,8 @@
 
   // ---- per step ----
   TT.itemStep = function (w, dt) {
-    const S = w.it && w.it.round === w.round && w.it.w === w ? w.it : (w.it = { w, round: w.round, next: IT.first, mag: w.t - IT.rest * .5 }); // the first magnet comes a little sooner
-    if (w.tubs.some(t => t.fx.magnet > 0) || w.props.some(p => p.gives === 'magnet')) S.mag = w.t;
+    const S = w.it && w.it.round === w.round && w.it.w === w ? w.it : (w.it = { w, round: w.round, next: IT.first, mag: w.t - IT.rest * .5, bat: -99, iron: w.t + IT.restHeavy[0] * w.rnd() }); // the first magnet comes a little sooner
+    if (w.tubs.some(t => t.fx.magnet > 0) || w.props.some(p => p.gives === 'magnet')) S.mag = w.t; if (w.props.some(p => p.gives === 'shield') || w.tubs.some(t => t.fx.shield > 0)) S.bat = w.t; if (w.props.some(p => p.heavy > 0 || p.gives === 'heavy')) { if (!S.out) S.wait = IT.restHeavy[0] + w.rnd() * (IT.restHeavy[1] - IT.restHeavy[0]); S.out = true; S.iron = w.t + S.wait; } else S.out = false;
     for (const t of w.tubs) {
       mods(t);
       if (t.fx.soaping && t.state === 'drive') {
@@ -202,7 +204,7 @@
     const have = w.props.filter(p => p.kind === 'pickup'); if (have.length >= IT.most) return;
     const free = TT.itemSpots(w).filter(q => solid(w, q.x, q.z) && !have.some(p => near(p, q.x, q.z, 3)) && !w.tubs.some(t => t.state === 'drive' && near(t, q.x, q.z, IT.grab + 2)));
     let gives = null; if (w.mode.puck) { // the puck games have only the three that work on touch, one of a kind at a time
-      const kinds = ['shield', 'heavy', 'magnet'].filter(k => !have.some(p => p.gives === k) && !(k === 'magnet' && w.t - S.mag < IT.rest) && !(k === 'heavy' && w.props.some(p => p.heavy > 0))); if (!kinds.length) return;
+      const kinds = ['shield', 'heavy', 'magnet'].filter(k => !have.some(p => p.gives === k) && !(k === 'shield' && w.t - S.bat < IT.restShield) && !(k === 'magnet' && (w.t - S.mag < IT.rest || S.out)) && !(k === 'heavy' && (w.t < S.iron || S.mag === w.t))); if (!kinds.length) return;
       gives = kinds[Math.floor(w.rnd() * kinds.length)];
     }
     if (free.length) { const c = free[Math.floor(w.rnd() * free.length)]; w.addProp({ kind: 'pickup', x: c.x, z: c.z, life: IT.stay, step: pickupStep, gives }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return; }
