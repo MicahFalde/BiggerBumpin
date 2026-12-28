@@ -50,6 +50,7 @@
     const arena = TT.arenas[opts.arena]; let mode = TT.modes[opts.mode];
     if (!arena || !mode) throw new Error('unknown arena or mode: ' + opts.arena + '/' + opts.mode);
     if (mode.either) mode = Object.assign({}, mode, { teams: !!opts.teams }); // played solo or in teams, as the match asks
+    if (mode.lives > 1 && opts.lives > 0) mode = Object.assign({}, mode, { lives: Math.min(9, opts.lives | 0) }); // only a multi-life deck asks how many splashes; a one-life deck keeps its own
     TT.setRide(opts.ride); // before any number below is read off P
     const w = {
       ride: TT.ride, arena, mode, opts, t: 0, phase: 'count', phaseT: 3, round: 1, clock: 0, time: mode.time && opts.time > 0 ? opts.time : 0, people: opts.seats.some(s => s.bot == null),

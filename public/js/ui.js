@@ -250,6 +250,8 @@
   const bgPick = () => pick.mix ? startBg() : startBg(pick.mode, pick.arena);
   // Timed games: half a minute to ten, remembered for each game. Left alone, a game keeps its own time and its own finish line.
   const mins = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, timeOf = id => { const t = pick.times && +pick.times[id]; return t >= 30 && t <= 600 && t % 30 === 0 ? t : TT.modes[id].time; };
+  // Only a deck with more than one splash has a number to pick; a one-life game keeps its own and shows no row.
+  const livesOf = id => { const v = pick.lives && +pick.lives[id]; return v >= 1 && v <= 5 ? v : TT.modes[id].lives; };
   const sides = id => !!(TT.modes[id].either && pick.teams); // Solo or Teams, for the modes that can be played either way
   function startBg(mode, arena) {
     const ms = modeList(); if (!ms.length) return;
@@ -636,7 +638,7 @@
         ${stage === 'game' ? btn('back', 'back', `${ARW(-1)}<span>Players</span>`, { cls: 'crumb' }) : crumb('game', m)}${stage === 'opts' && !mix ? crumb('map', a) : ''}${party() && P.i ? `<b class="big count">${P.i + 1}/${P.of}</b>` : ''}
         ${stage === 'game' ? `<div class="pane modes">${[MIX, ...modeList()].map(x => row('m-' + x.id, 'mode', x.id, x.id === on, `<b>${esc(x.name)}</b><span>${esc(x.what || x.goal || '')}</span>`)).join('')}</div>`
         : stage === 'map' ? `<div class="pane arenas">${[ANY, ...arenasFor(m)].map(x => row('a-' + x.id, 'arena', x.id, x.id === mapPicked(), `<b>${esc(x.name)}</b>`)).join('')}</div>`
-        : `<div class="pane opts end">${party() && P.i ? '' : step('ride', 'ride', 'Ride', pick.ride === 'bumper' ? 'Bumper' : 'Cars')}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
+        : `<div class="pane opts end">${party() && P.i ? '' : step('ride', 'ride', 'Ride', pick.ride === 'bumper' ? 'Bumper' : 'Cars')}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${!mix && m.lives > 1 ? step('lives', 'lives', 'Lives', livesOf(m.id)) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
       </section>`;
     }
   };
@@ -655,12 +657,14 @@
   };
   LR.time = (el, d) => { const id = pick.mode, t = Math.max(30, Math.min(600, timeOf(id) + d * 30)); pick.times = Object.assign({}, pick.times); if (t === TT.modes[id].time) delete pick.times[id]; else pick.times[id] = t; store.set('tt.pick', pick); render(); };
   LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
+  LR.lives = (el, d) => { const id = pick.mode, v = Math.max(1, Math.min(5, livesOf(id) + d)); pick.lives = Object.assign({}, pick.lives); if (v === TT.modes[id].lives) delete pick.lives[id]; else pick.lives[id] = v; store.set('tt.pick', pick); render(); };
   ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.any ? anyArena(TT.modes[pick.mode]) : pick.arena, teams: sides(pick.mode) }; played(g.arena); launch(g); };
 
   // Team games first ask who is on which side: everybody slides their own bar left or right, then readies up. Bots even it out.
   let T = null; const SIDE = 4; // T: the game about to start; at most four cars a side
   function launch(g) {
     g.time = timeOf(g.mode) === TT.modes[g.mode].time ? 0 : timeOf(g.mode);
+    if (!P.mix && TT.modes[g.mode].lives > 1) g.lives = livesOf(g.mode); // in Mix the deck keeps its own number, so only a picked game passes one
     keep(); if (TT.modes[g.mode].teams || g.teams && TT.modes[g.mode].either) { T = g; return go('sides'); }
     if (run('party', Object.assign(g, { seats: partySeats() }))) go('play');
   }
@@ -856,7 +860,7 @@
     if (!inSetup()) return Object.assign(base, { at: 'away' });
     if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
-    return Object.assign(base, { at: 'setup', ride: pick.ride === 'bumper' ? 'Bumper' : 'Cars', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
+    return Object.assign(base, { at: 'setup', ride: pick.ride === 'bumper' ? 'Bumper' : 'Cars', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', lives: !pick.mix && TT.modes[pick.mode].lives > 1 ? String(livesOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
   }
   function tellPhones() {
     paintCap(); clearTimeout(tellT); tellT = setTimeout(() => {
@@ -877,6 +881,7 @@
       if (a === 'play') return ACT.play();
       if (a === 'sides') { if (!pick.mix && TT.modes[pick.mode].either) { LR.sides(); au('sfx', 'move'); if (cur !== 'pick') go('pick'); } return; }
       if (a === 'time') { if (!pick.mix && TT.modes[pick.mode].time) { LR.time(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
+      if (a === 'lives') { if (!pick.mix && TT.modes[pick.mode].lives > 1) { LR.lives(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'ride') { if (!(party() && P.i)) LR.ride(); return; } // a party stays on the ride it began with
       if (a === 'total' || a === 'skill' || a === 'games') return LR[a](null, v === '-1' ? -1 : 1);
       if (a === 'mode' && (v === 'mix' || modeList().some(x => x.id === v))) pickMode(v); else if (a === 'arena' && !pick.mix && (v === 'any' || arenasFor(TT.modes[pick.mode]).some(x => x.id === v))) pickArena(v); else return;

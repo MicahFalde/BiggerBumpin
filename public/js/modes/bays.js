@@ -18,7 +18,7 @@
     m.bays = []; m.left = null; m.wait = 2.2 + w.rnd() * 2;
   }
   TT.mode({
-    id: 'bays', name: 'No Vacancy', openEdge: false, teams: false, last: true, wide: true, goal: 'Park before the buzzer', what: 'Too few parking bays. Be in one at the buzzer', max: WINS, rounds: ROUNDS, bay: { HX, HZ },
+    id: 'bays', name: 'No Vacancy', openEdge: false, teams: false, last: true, wide: true, goal: 'Park before the buzzer', what: 'One life. Too few parking bays, be in one at the buzzer', max: WINS, rounds: ROUNDS, bay: { HX, HZ },
     init(w) { w.m = { bays: [], out: [], stage: 0, wait: 2.6 + w.rnd() * 1.5, left: null }; },
     step(w, dt) {
       const m = w.m; if (m.left == null) {
