@@ -153,7 +153,7 @@
       const two = el('div', 'picks'), g = el('button', 'pgame'); g.append(el('span', '', 'Game'), el('b', '', nameOf(m.modes, m.mode))); g.onclick = open('game'); two.append(g);
       if (m.arenas.length) { const a = el('button', 'pmap'); a.append(pic(m.arena), el('span', '', 'Map'), el('b', '', nameOf(m.arenas, m.arena))); a.onclick = open('map'); a.disabled = m.arenas.length < 2; two.append(a); } kids.push(two);
       const steps = el('div', 'steps');
-      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Ride', 'ride', m.ride], ['Games', 'games', m.games]], m.time ? [['Time', 'time', m.time]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
+      for (const [name, k, v] of [['Cars', 'total', m.total], ['Bots', 'skill', m.skill]].concat(m.game ? [] : [['Ride', 'ride', m.ride], ['Games', 'games', m.games]], m.time ? [['Time', 'time', m.time]] : [], m.lives ? [['Lives', 'lives', m.lives]] : [], m.sides ? [['Sides', 'sides', m.sides]] : [])) {
         const d = el('div', 'mstep'), less = act('', k + ':-1'), more = act('', k + ':1'); less.setAttribute('aria-label', 'less ' + name); more.setAttribute('aria-label', 'more ' + name);
         less.innerHTML = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8L10 13"/></svg>'; more.innerHTML = '<svg viewBox="0 0 16 16"><path d="M6 3L11 8L6 13"/></svg>';
         d.append(el('span', '', name), less, el('b', '', v), more); steps.append(d);

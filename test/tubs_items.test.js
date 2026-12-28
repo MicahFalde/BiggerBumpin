@@ -57,7 +57,7 @@ function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x 
   use(w, b, 'bubble'); ok(b.fx.float > 0 && near(b.r, SZ + IT.bubble.r - 1) && b.mass === IT.bubble.mass, 'bubble: floats, bigger and lighter');
   b.input = { x: 1, z: 0, boost: false, item: false }; let overGap = false; run(w, 1.4, () => { if (b.x > -1 && b.x < 2 && b.state === 'drive') overGap = true; });
   ok(overGap && b.state === 'drive', 'bubble: crosses a gap without falling (x ' + b.x.toFixed(1) + ')');
-  b.input = { x: 0, z: 0, boost: false, item: false }; Object.assign(b, { x: .5, z: 0, vx: 0, vz: 0 });
+  b.input = { x: 0, z: 0, boost: false, item: false }; Object.assign(b, { x: TT.CELL / 2, z: 0, vx: 0, vz: 0 }); // the middle of the hole: nearer its rim the car would hang on
   let fell = false, outOk = null; run(w, IT.bubble.time + 1.5, () => { if (b.state === 'fall') fell = true; if ((b.state === 'out' || b.state === 'wait') && outOk === null) outOk = b.mass === 1 && near(b.r, SZ); });
   ok(fell, 'bubble: popping over a gap drops you');
   ok(outOk === true, 'bubble: size and mass restored after falling out');

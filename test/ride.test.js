@@ -11,7 +11,7 @@ ck(TT.ride==='cars'&&H.size===1.8&&H.maxSpeed===36,'on load the match is the str
  ck(w.ride==='cars'&&t.r===1.8&&t.r===H.size,'a cars world carries its own ride and the big car radius');
  top.cars=v;}
 {const w=match('bumper'),[t]=w.tubs,v=run(w,t,720);
- ck(w.ride==='bumper'&&t.r===1.2&&t.r===H.size,'the tub is the smaller car, off the same table');
+ ck(w.ride==='bumper'&&t.r===1.8&&t.r===H.size,'the tub is the same size as the cars');
  top.bumper=v;}
 ck(top.bumper>10&&top.cars>top.bumper*1.05,'over the same stretch the street car is the quicker: '+top.cars.toFixed(1)+' against '+top.bumper.toFixed(1));
 {const w=match('bumper'),[t]=w.tubs;run(w,t,40,true);
@@ -23,7 +23,7 @@ ck(top.bumper>10&&top.cars>top.bumper*1.05,'over the same stretch the street car
  ck(t.drift===true&&t.slid>0,'the street car does swing its tail through the same turn (slid '+t.slid.toFixed(2)+')');
  t.input={x:0,z:-1,boost:false,item:false,drift:false};TT.step(w,dt);ck(t.turbo>0,'and pays a burst out on release');}
 {const before=Object.assign({},H);TT.setRide('bumper');
- ck(H.size===1.2&&H.accel===48&&H.boostAccel===88&&H.maxSpeed===30&&H.daze===Infinity&&H.canDrift===false,'the tub table is in force, down to an endless daze and no drift');
+ ck(H.size===1.8&&H.accel===48&&H.boostAccel===88&&H.maxSpeed===30&&H.daze===Infinity&&H.canDrift===false,'the tub table is in force, down to an endless daze and no drift');
  TT.setRide('cars');ck(Object.keys(H).every(k=>H[k]===before[k]),'switching back restores every number in TT.PHYS exactly');
  TT.setRide('bumper');TT.setRide('cars');TT.setRide('bumper');TT.setRide('cars');
  ck(Object.keys(H).every(k=>H[k]===before[k]),'and does so again after more switching: nothing leaks through the shared object');}
