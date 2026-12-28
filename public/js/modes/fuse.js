@@ -1,7 +1,7 @@
 // Short Fuse: someone has the bomb. Bump a car to hand it over; whoever holds it when it blows is out. Last car left wins.
 // Six or more cars means two bombs. Events: 'bomb' {id}, 'pass' {id, from}, 'boom' {id, x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, HOT = .55, BLAST = 7.5;
+  const TT = g.TT, K = TT.kit, HOT = .55, BLAST = 11;
   const alive = w => w.tubs.filter(t => t.state !== 'out');
   function give(w) {
     const m = w.m, up = alive(w).filter(t => t.state === 'drive' && !m.bombs.some(b => b.id === t.id)); if (!up.length) return; const t = up[Math.floor(w.rnd() * up.length)];

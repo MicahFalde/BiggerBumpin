@@ -123,7 +123,7 @@
       if (p) {
         const h = floorH(w, p.x, p.z), sp = Math.hypot(p.vx, p.vz);
         if (sp > .05) { AX.set(p.vz, 0, -p.vx).normalize(); s.spin.premultiply(Q.setFromAxisAngle(AX, sp * dt / p.r)); }
-        s.ball.position.set(p.x, h + p.y + p.r, p.z); s.ball.quaternion.copy(s.spin);
+        s.ball.scale.setScalar(p.r / 1.5); s.ball.position.set(p.x, h + p.y + p.r, p.z); s.ball.quaternion.copy(s.spin);
       }
       w.tubs.forEach((t, i) => { const r = s.rings[i]; r.visible = t.state === 'drive'; r.position.set(t.x, t.y + floorH(w, t.x, t.z) + .08, t.z); r.rotation.z = t.a; });
       s.confetti.step(dt, 2.2);

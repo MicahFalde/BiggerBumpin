@@ -36,7 +36,7 @@
             const far = c => Math.hypot(c.x - m.cx, c.z - m.cz) + c.i * .001;
             ok.sort((a, b) => far(b) - far(a));
             const fresh = w.tubs.filter(t => t.state === 'drive' && t.safe > 0); // never pull the deck from under a tub that just came back
-            const pool = ok.filter(c => !fresh.some(t => Math.hypot(c.x - t.x, c.z - t.z) < 4.5));
+            const pool = ok.filter(c => !fresh.some(t => Math.hypot(c.x - t.x, c.z - t.z) < 2.15 * t.r));
             for (let n = Math.min(pool.length, ok.length - keep, 8); n > 0; n--) { // outer ring first, picked loosely so the rim crumbles unevenly
               const j = Math.floor(w.rnd() * Math.min(pool.length, 14)), c = pool.splice(j, 1)[0];
               c.state = 'shake'; c.t = 1.4; w.emit('shake', { i: c.i, k: c.k });

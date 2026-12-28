@@ -1,10 +1,10 @@
 // Own the Puck, solo or in teams: the puck wears the colour of whoever hit it last, and the clock runs for them.
 // Most seconds after five minutes wins. Events: 'take' {id, from, x, z}, 'puck' {x, z, power, by}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 300, PR = 1.05, PM = .3, TOP = 50, POP = 22, KEEP = .6, ROLL = { rail: 99, fric: .4, bounce: .3, slope: .5, wall: .85 };
+  const TT = g.TT, K = TT.kit, TIME = 300, PR = 4, PM = .3, TOP = 50, POP = 22, KEEP = .6, ROLL = { rail: 99, fric: .4, bounce: .3, slope: .5, wall: .85 };
   // rail: outer walls stop the puck at any height, so one hit as it drops in cannot sail over them.
   function drop(w) {
-    const c = K.spot(w, c => !w.tubs.some(t => t.state === 'drive' && Math.hypot(t.x - c.x, t.z - c.z) < 4), 2.4) || { x: 0, z: 0 };
+    const c = K.spot(w, c => !w.tubs.some(t => t.state === 'drive' && Math.hypot(t.x - c.x, t.z - c.z) < 7), 4) || { x: 0, z: 0 };
     w.m.puck = w.addProp({ kind: 'puck', x: c.x, z: c.z, y: 4, vx: 0, vz: 0, vy: 0, r: PR, spin: 0, step: puck, touched: claim }); w.m.own = -1; w.m.still = 0;
   }
   // A hit makes the puck yours and sends it flying, so it leaves the crowd instead of flickering between bumpers in it.
@@ -43,9 +43,9 @@
         if (w.mode.teams || near < 3 || !S.wits) return { x: px, z: pz, ram: true };
         const v = Math.hypot(p.vx, p.vz) || 1, x = p.x + p.vx / v * 9, z = p.z + p.vz / v * 9; return w.floorAt(x, z) ? { x, z, slow: true } : TT.botChase(w, t); // the back of the crowd waits where it is going, not in the scrum
       }
-      if (o !== t) return TT.botChase(w, t, q => Math.hypot(q.x - p.x, q.z - p.z) < 10) || { x: px, z: pz, slow: true }; // hold rivals off a mate's puck
+      if (o !== t) return TT.botChase(w, t, q => Math.hypot(q.x - p.x, q.z - p.z) < 13) || { x: px, z: pz, slow: true }; // hold rivals off a mate's puck
       const far = K.flee(w, p, w.tubs.filter(q => q.state === 'drive' && q.team !== t.team)); const ax = far.x - px, az = far.z - pz, l = Math.hypot(ax, az) || 1; // knock it toward open floor
-      const back = (t.x - px) * ax / l + (t.z - pz) * az / l; return back < -.5 ? { x: px + ax / l * 2, z: pz + az / l * 2 } : { x: px - ax / l * 2.8, z: pz - az / l * 2.8 };
+      const back = (t.x - px) * ax / l + (t.z - pz) * az / l; return back < -.5 ? { x: px + ax / l * 3, z: pz + az / l * 3 } : { x: px - ax / l * (PR + 2), z: pz - az / l * (PR + 2) };
     },
     hud: (w, t) => t.score
   });
