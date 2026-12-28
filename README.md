@@ -39,7 +39,7 @@ Seventeen games on 65 maps:
 | Hockey | Ice, a puck, and goals you can drive into |
 | Pearl Rush | Carry the most pearls |
 | Beach Ball | Knock the ball into their goal |
-| Fresh Paint | Every square you hold pays a point a second; close a loop to fill it and trap whoever is inside |
+| Fresh Paint | Every square you hold pays a point a second; close a loop to fill it, take up to half of a rival's land and trap whoever is inside |
 | Gull Trouble | Bump for points, dodge the gull |
 | Own the Puck | The puck takes your colour; hold it longest in five minutes |
 | King of the Hill | Hold the ring |
