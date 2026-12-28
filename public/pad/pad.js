@@ -239,7 +239,7 @@
   function place(cx, cy, kx, ky) { ring.style.transform = `translate(${cx}px,${cy}px)`; knob.style.transform = `translate(${kx}px,${ky}px)`; }
   function moveStick(t) {
     const r = R(); let dx = t.x - t.ox, dy = t.y - t.oy, m = Math.hypot(dx, dy);
-    if (m > r) { t.ox = t.x - dx / m * r; t.oy = t.y - dy / m * r; dx = t.x - t.ox; dy = t.y - t.oy; m = r; } // the ring follows a thumb that runs past the edge
+    if (m > r) { dx *= r / m; dy *= r / m; m = r; } // the pivot stays where the thumb first landed, however far it slides
     place(t.ox, t.oy, dx, dy);
     const n = m / r, DZ = .12, s = n < DZ ? 0 : Math.min(1, (n - DZ) / (1 - DZ - .04)) / (n || 1);
     out.x = Math.round(dx / r * s * 50) / 50; out.z = Math.round(dy / r * s * 50) / 50;

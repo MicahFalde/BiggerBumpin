@@ -16,8 +16,8 @@
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
     spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
-    magnet: { time: 10, reach: 15, rush: 100, near: 100, top: 62, metal: 1.3, home: 9, second: .3, trail: 24, tow: 70, far: 80 * TT.ROOM, tug: 12, pull: 50, grip: 260, lose: 12, cut: .22, knock: 9, slack: .25, shove: .32, shoveCap: 17, throw: .8, throwCap: 38 }, // rush, top: flying in from anywhere on the map, near: that much more close up, metal: times that for a heavy puck; second: what a magnet farther off still adds. trail, tow: a metal puck following its car, top speed and pull. tug, pull, grip: holding it on the nose. shove, throw: what the landing does to the car, plain puck and metal
-    heavy: { time: 8, mass: 30, drag: 1.6 },
+    magnet: { time: 10, reach: 15, rush: 95, near: 95, top: 59, metal: 1.3, home: 9, second: .3, trail: 24, tow: 70, far: 80 * TT.ROOM, tug: 12, pull: 50, grip: 260, lose: 16, cut: .22, knock: 9, slack: .25, shove: .32, shoveCap: 17, throw: .8, throwCap: 38 }, // rush, top: flying in from anywhere on the map, near: that much more close up, metal: times that for a heavy puck; second: what a magnet farther off still adds. trail, tow: a metal puck following its car, top speed and pull. tug, pull, grip: holding it on the nose. shove, throw: what the landing does to the car, plain puck and metal
+    heavy: { time: 8, mass: 5, drag: .5 },
     shield: { time: 7, reach: 3.4, speed: 30 }
   };
   const near = (a, x, z, r) => (a.x - x) ** 2 + (a.z - z) ** 2 < r * r;
@@ -137,9 +137,9 @@
     return hit + 1e-6;
   };
   // Where a bot with a working magnet goes once the puck is on its nose: straight at the far goal. Null while there is nothing to carry.
-  TT.puckCarry = (t, p, x, z) => (t.fx.magnet > 0 && Math.hypot(p.x - t.x, p.z - t.z) < 5 + (p.r || .75) ? { x, z, ram: true, busy: true } : null);
-  TT.puckMass = (p, m) => (p.heavy > 0 ? m * IT.heavy.mass : m); // a heavy puck: cars bounce off it, only a magnet or a shield shifts it
-  TT.puckPart = (t, p, nx, nz, over) => { const k = p.heavy > 0 ? .06 : 1; p.x += nx * over * k; p.z += nz * over * k; t.x -= nx * over * (1 - k); t.z -= nz * over * (1 - k); }; // out of each other: the puck gives way, or the car does
+  TT.puckCarry = (t, p, x, z) => (t.fx.magnet > 0 && Math.hypot(p.x - t.x, p.z - t.z) < 6.5 + (p.r || .75) ? { x, z, ram: true, busy: true } : null);
+  TT.puckMass = (p, m) => (p.heavy > 0 ? m * IT.heavy.mass : m); // a heavy puck: a hit sends it sliding about half as fast as a plain one
+  TT.puckPart = (t, p, nx, nz, over) => { const k = p.heavy > 0 ? .35 : 1; p.x += nx * over * k; p.z += nz * over * k; t.x -= nx * over * (1 - k); t.z -= nz * over * (1 - k); }; // out of each other: the puck gives way, or the car does
   TT.puckKick = function (w, t, p, nx, nz) {
     if (!(t.fx.shield > 0)) return; if (p.touched) p.touched(w, t, p); const v = p.vx * nx + p.vz * nz, S = IT.shield.speed; if (v >= S * .9) return; p.vx += nx * (S - v); p.vz += nz * (S - v); if (w.t - (t.batted || -9) > .25) { t.batted = w.t; w.emit('bat', { id: t.id, x: p.x, z: p.z }); }
   };

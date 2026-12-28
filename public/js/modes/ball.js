@@ -2,7 +2,7 @@
 // w.m.goals = [team 0 score, team 1 score] (the HUD reads it); w.m.nets = the two goal mouths.
 // Events: 'goal' {team (that scored), by, x, z}, 'ballOut' {x,z}, 'kick' {id,power,x,z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 42, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8 };
+  const TT = g.TT, K = TT.kit, TIME = 90, BR = 4.6, BM = .38, CAP = 42, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8 };
   // The goal team k defends is goals[k]; the ball beyond its line, inside the mouth, is a goal for the other team.
   function setGoals(w) {
     const gs = K.goals(w).slice(0, 2), ax = (gs[0].axis || 'x') === 'z' ? 'z' : 'x';
@@ -39,7 +39,7 @@
     const lead = .25, px = p.x + p.vx * lead, pz = p.z + p.vz * lead;
     let ux = ax - px, uz = az - pz; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
     const rx = t.x - px, rz = t.z - pz, back = rx * ux + rz * uz, side = -rx * uz + rz * ux, gap = BR + t.r;
-    if (back < -.4 && Math.abs(side) < 1.5) return { x: px + ux * 3, z: pz + uz * 3, ram: ul < 22 };
+    if (back < -.4 && Math.abs(side) < 3) return { x: px + ux * 3, z: pz + uz * 3, ram: ul < 22 };
     const bx = px - ux * (gap + .6), bz = pz - uz * (gap + .6);
     if (back > -gap * .5) { const s = side >= 0 ? 1 : -1; return { x: bx - uz * s * (gap + .8), z: bz + ux * s * (gap + .8), avoid: [{ x: p.x, z: p.z, r: gap + .2 }], dash: true }; }
     return { x: bx, z: bz, dash: true };
@@ -83,7 +83,7 @@
       const mates = w.tubs.filter(o => o.team === t.team && o.state === 'drive').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       const role = mates.indexOf(t), danger = Math.hypot(p.x - own.x, p.z - own.z);
       if (mates.length >= 2 && role === mates.length - 1) { // keeper: clear it away when it comes close, else guard the mouth
-        if (danger < 9) return Object.assign(push(t, p, 2 * p.x - own.x, 2 * p.z - own.z), { busy: true });
+        if (danger < 13) return Object.assign(push(t, p, 2 * p.x - own.x, 2 * p.z - own.z), { busy: true });
         const k = Math.min(.35, 6 / (danger + 1));
         return { x: own.x + (p.x - own.x) * k - own.out * (own.ax === 'x' ? 2.5 : 0), z: own.z + (p.z - own.z) * k - own.out * (own.ax === 'z' ? 2.5 : 0), slow: true, busy: true };
       }
@@ -91,7 +91,7 @@
         const ox = own.x - p.x, oz = own.z - p.z, ol = Math.hypot(ox, oz) || 1, k = Math.min(7, ol * .5), s = role % 2 ? 2.5 : -2.5;
         return { x: p.x + ox / ol * k + s * oz / ol, z: p.z + oz / ol * k - s * ox / ol, slow: true };
       }
-      if (aim.depth < 99 && Math.abs(p.x) > Math.abs(aim.x) - 1) return push(t, p, Math.sign(p.x) * (Math.abs(aim.x) - 5), p.z >= 0 ? aim.w / 2 + 4 : -aim.w / 2 - 4); // beside or behind a net: bring it round
+      if (aim.depth < 99 && Math.abs(p.x) > Math.abs(aim.x) - 1) return push(t, p, Math.sign(p.x) * (Math.abs(aim.x) - 7), p.z >= 0 ? aim.w / 2 + 6 : -aim.w / 2 - 6); // beside or behind a net: bring it round
       return push(t, p, aim.x, aim.z);
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

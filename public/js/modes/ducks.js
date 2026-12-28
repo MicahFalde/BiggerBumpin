@@ -2,7 +2,7 @@
 // A hard bump shakes some loose, the harder the more; cutting through a rival's line takes every duckling behind the cut.
 // t.score is the length of the line. trail(w, t, i) is where duckling i of a line is. Events: 'duck' {id, x, z}, 'scatter' {id, by, n, x, z}, 'cut' {id, by, n, x, z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 90, GAP = .3, FIRST = 2.3, NEXT = 1.25, HARD = 11, GRACE = 1.4, PHYS = { fric: 2.6, bounce: .3, slope: .5, wall: .5 };
+  const TT = g.TT, K = TT.kit, TIME = 90, GAP = .3, FIRST = 4.6, NEXT = 1.8, HARD = 11, GRACE = 1.4, PHYS = { fric: 2.6, bounce: .3, slope: .5, wall: .5 };
   const live = t => t.state === 'drive', most = w => 20 + w.tubs.length * 3;
   function trail(w, t, i) { const l = w.m.trail[t.id], k = Math.min(l.length - 1, Math.round((FIRST + i * NEXT) / GAP)); return l[k] || [t.x, t.z]; }
   function loose(w, x, z, o) { return w.addProp(Object.assign({ kind: 'duck', x, z, y: 0, vx: 0, vz: 0, vy: 0, r: .5, wait: 0, from: -1, a: w.rnd() * 6.28, step: waddle }, o)); }
@@ -29,7 +29,7 @@
         for (const p of free) if (!p.dead && p.wait <= 0 && !(p.from === t.id && p.age < 1) && p.y < 1.2 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + p.r + .3) { p.dead = true; t.score++; w.emit('duck', { id: t.id, x: p.x, z: p.z }); }
         if (m.n % 3 === 0) for (const o of w.tubs) {
           if (o === t || o.team === t.team || !live(o) || !o.score || w.t - m.hurt[o.id] < GRACE) continue;
-          for (let i = 0; i < o.score; i++) { const q = trail(w, o, i); if (Math.hypot(q[0] - t.x, q[1] - t.z) > 1.35) continue; const n = o.score - i; o.score = i; t.score += n; m.hurt[o.id] = w.t; w.emit('cut', { id: o.id, by: t.id, n, x: q[0], z: q[1] }); break; }
+          for (let i = 0; i < o.score; i++) { const q = trail(w, o, i); if (Math.hypot(q[0] - t.x, q[1] - t.z) > 2) continue; const n = o.score - i; o.score = i; t.score += n; m.hurt[o.id] = w.t; w.emit('cut', { id: o.id, by: t.id, n, x: q[0], z: q[1] }); break; }
         }
       }
       if (m.goals) { m.goals[0] = m.goals[1] = 0; for (const t of w.tubs) m.goals[t.team] += t.score; }

@@ -7,18 +7,18 @@
   // ---------- Own the Puck: the puck, its trail and a hanging arrow all wear the owner's colour ----------
   VM.own = {
     build(v, w) {
-      v.paintCell = null; const g = new T.Group(), body = K.mesh(g, new T.CylinderGeometry(1, 1, .46, 36), TT.mat(C.ink, { roughness: .4 })), top = TT.mat(C.cream, { roughness: .45 }); v.fx.add(g);
+      v.paintCell = null; const g = new T.Group(), body = K.mesh(g, new T.CylinderGeometry(1, 1, .46, 36), TT.mat(C.ink, { roughness: .4 })), top = TT.mat(C.cream, { roughness: .45 }); v.fx.add(g); g.scale.set(4, 3, 4);
       const cap = K.mesh(g, new T.CylinderGeometry(.84, .84, .5, 36), top), mark = TT.mat(C.cream), band = K.mesh(g, new T.TorusGeometry(1, .09, 6, 36), top); band.rotation.x = PI / 2;
       const bars = [K.mesh(g, new T.BoxGeometry(1.1, .53, .2), mark, 0, 0, -.24), K.mesh(g, new T.BoxGeometry(1.1, .53, .2), mark, 0, 0, .24)], dots = [-.36, .36].map(x => K.mesh(g, new T.CylinderGeometry(.22, .22, .53, 16), mark, x, 0, 0)), plain = K.mesh(g, new T.CylinderGeometry(.26, .26, .53, 20), mark);
-      const trailM = K.basic(C.cream, { transparent: true, opacity: .5, depthWrite: false }), trail = Array.from({ length: 16 }, (_, i) => { const m = K.mesh(v.fx, new T.CircleGeometry(.95 * (1 - i / 18), 20), trailM, 0, 0, 0, false); m.rotation.x = -PI / 2; return m; });
-      v.mv = { g, body, top, bars, dots, plain, trail, trailM, path: [], halo: K.floorRing(v, 1.3, 1.62, K.basic(C.cream), { seg: 32, y: .06 }), arrow: K.pointer(v), rings: w.mode.teams ? K.rings(v, w) : null, chips: K.bits(v, new T.TetrahedronGeometry(.2), TT.mat(0xffffff), 60), own: null };
+      const trailM = K.basic(C.cream, { transparent: true, opacity: .5, depthWrite: false }), trail = Array.from({ length: 16 }, (_, i) => { const m = K.mesh(v.fx, new T.CircleGeometry(3.8 * (1 - i / 18), 20), trailM, 0, 0, 0, false); m.rotation.x = -PI / 2; return m; });
+      v.mv = { g, body, top, bars, dots, plain, trail, trailM, path: [], halo: K.floorRing(v, 4.4, 5, K.basic(C.cream), { seg: 32, y: .06 }), arrow: K.pointer(v), rings: w.mode.teams ? K.rings(v, w) : null, chips: K.bits(v, new T.TetrahedronGeometry(.2), TT.mat(0xffffff), 60), own: null };
     },
     update(v, w, dt) {
       const s = v.mv, p = w.m.puck, o = w.m.own >= 0 ? w.tubs[w.m.own] : null; s.g.visible = s.halo.mesh.visible = !!p; if (s.rings) s.rings(w); s.chips.step(dt, 1);
       const c = o ? K.colour(w, o) : C.cream; s.top.color.copy(TT.col(c)); s.trailM.color.copy(TT.col(c)); s.halo.mesh.material.color.copy(TT.col(c)); const side = o && w.mode.teams ? o.team : -1; s.bars.forEach(m => (m.visible = side === 0)); s.dots.forEach(m => (m.visible = side === 1)); s.plain.visible = side < 0;
       s.arrow.show(w, o, c);
       if (!p) { s.path.length = 0; s.trail.forEach(m => (m.visible = false)); return; }
-      const h = at(w, p.x, p.z); s.g.position.set(p.x, h + p.y + .26, p.z); s.g.rotation.y += p.spin * dt; s.halo.place(w, p.x, p.z);
+      const h = at(w, p.x, p.z); s.g.position.set(p.x, h + p.y + .75, p.z); s.g.rotation.y += p.spin * dt; s.halo.place(w, p.x, p.z);
       s.path.unshift([p.x, h, p.z]); if (s.path.length > 32) s.path.pop(); const fast = Math.hypot(p.vx, p.vz) > 6; s.trail.forEach((m, i) => { const q = s.path[i * 2]; m.visible = !!(fast && q); if (q) m.position.set(q[0], q[1] + .04 + i * .001, q[2]); });
     },
     event(v, w, e) { if (e.t !== 'take' || !v.mv || K.still.matches) return; const c = K.colour(w, w.tubs[e.id]); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; v.mv.chips.add(e.x, at(w, e.x, e.z) + .5, e.z, Math.cos(a) * 6, 4, Math.sin(a) * 6, i % 3 ? c : C.cream, .5, 1); } }

@@ -13,7 +13,7 @@
   const ROOM = TT.ROOM = 2.5;              // how much longer and wider every map is than its plan in arenas/ is drawn: the one number to change for bigger or smaller floors
   const CELL = TT.CELL = 2 * ROOM;          // deck hatch size: grows with the maps, so pits and belts stay on whole hatches and a map has no more hatches than before
   const P = TT.PHYS = {
-    size: 2.1, // every car, on screen and in a crash; t.r starts here
+    size: 2.8, // every car, on screen and in a crash; t.r starts here
     accel: 80, boostAccel: 146, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.6, gravity: 26, maxSpeed: 47.5, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.75, wallBounce: 0.8,
