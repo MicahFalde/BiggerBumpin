@@ -126,7 +126,7 @@
         const ux = nx / d, uz = nz / d, inn = p.vx * ux + p.vz * uz, k = Math.max(0, Math.min((M.rush + M.near * near) * (p.heavy > 0 ? M.metal : 1) * hold * dt, M.top - inn)), s = 1 - Math.exp(-M.home * hold * dt), side = (p.vx - t.vx) * -uz + (p.vz - t.vz) * ux;
         p.vx += ux * k + uz * side * s; p.vz += uz * k - ux * side * s; // only the sideways part is damped, or it would circle the car
       }
-      else { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
+      else if (!p.calm) { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
     }
   };
   // A magnet's puck reaching its own car, h from TT.touch: the first contact shoves the car, a metal puck far harder, and then the car has it. Once held it never pushes its own car.

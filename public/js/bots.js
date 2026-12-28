@@ -271,6 +271,7 @@
     b.next = (b.next || 0) - dt; if (b.next > 0) return; b.next = S.think * (.7 + .6 * w.rnd());
     if (w.phase !== 'play') { t.input = { x: 0, z: 0, boost: false, item: false }; return; }
     let goal = w.mode.botGoal ? w.mode.botGoal(w, t, S) : null;
+    const hold = goal ? goal.hold : null;
     if (!goal) goal = TT.botChase(w, t) || wander(w, t);
     goal = pickup(w, t, S, goal);
     // Something in the way: steer for the next corner of the route instead. On ice there is nothing to go round, and the rink's goals lie behind its boards.
@@ -317,6 +318,7 @@
       const go = room && !goal.slow && turn < .5 && (goal.ram ? lined : dist > 12); t.input.boost = go && (t.boosting ? t.boost > 0 : t.boost > (goal.ram ? .25 : .5)); // a boost once lit is burned, and there is always some left for a hit
       t.input.drift = !w.mode.openEdge && trac > .6 && room && v > 16 && dist > 12 && (t.drift ? turn > .15 : turn > .8 && turn < 2.4);
     }
+    if (hold != null) t.input.boost = hold; // carrying a puck: the button throws
   };
   // Going for a power-up: a magnet from as far as this level cares, the others from closer. One bot a side goes, whoever is nearest; never a keeper, a lined-up shot or a car that already has the puck.
   function pickup(w, t, S, goal) {

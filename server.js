@@ -114,7 +114,7 @@ function goOnline() {
     const c = online.child = require('child_process').spawn(process.env.CLOUDFLARED || 'cloudflared', ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + farDoor.address().port], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }); let log = '', at = '', known = false;
     const fail = why => { if (online.child !== c) return; online.err = why; goOffline(); };
     online.timer = setTimeout(() => !online.url && fail('No internet'), 40000);
-    c.on('error', () => fail('cloudflared is not installed')); c.on('exit', () => fail(online.url ? 'The link closed' : 'No internet'));
+    c.on('error', () => fail('The laptop running the game needs cloudflared. Nothing goes on a phone')); c.on('exit', () => fail(online.url ? 'The link closed' : 'No internet'));
     c.stderr.on('data', d => { if (online.child !== c || online.url) return; log = (log + d).slice(-20000); at = at || (log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/) || [''])[0]; if (at && !known && /Registered tunnel connection/.test(log)) { known = true; clearTimeout(online.timer); named(new URL(at).host).then(() => { if (online.child !== c) return; online.url = at + '/p?' + ROOM; tellOnline(); }); } });
     tellOnline();
   };
