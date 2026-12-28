@@ -17,14 +17,14 @@ try:
     if 'menu' in parts:
       for W,H in ((1366,768),(1920,1080)):
         g=host(W,H); K=lambda k,n=1:[(g.keyboard.press(k),time.sleep(.06)) for _ in range(n)]
-        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); ids=g.evaluate('Object.keys(TT.modes)'); ck(len(ids)==16,f"{len(ids)} modes")
+        K('Enter',3); time.sleep(.9); ck(st(g)['screen']=='pick','keyboard reaches the pick screen'); ids=g.evaluate('Object.keys(TT.modes)'); ck(len(ids)==17,f"{len(ids)} modes")
         K('ArrowUp',30); seen=set()
         for _ in range(30): seen.add(st(g)['focus'][2:]); K('ArrowDown')
         ck(set(ids)<=seen,'arrows reach every game')
         for m in ids:
           pick(g,m); bb=g.evaluate(OVER,None)
           if bb: ck(False,f'{W} {m} '+str(bb))
-          want={'to-game','to-map','total','skill','play','games'}|({'time'} if g.evaluate('m=>!!TT.modes[m].time',m) else set())|({'sides'} if g.evaluate('m=>!!TT.modes[m].either',m) else set()); have=set(g.evaluate("[...document.querySelectorAll('.pick [data-f]')].map(e=>e.dataset.f)")); ck(want==have,f'{m}: the right options '+str(want^have))
+          want={'to-game','to-map','total','skill','play','games','ride'}|({'lives'} if g.evaluate('m=>TT.modes[m].lives>1',m) else set())|({'time'} if g.evaluate('m=>!!TT.modes[m].time',m) else set())|({'sides'} if g.evaluate('m=>!!TT.modes[m].either',m) else set()); have=set(g.evaluate("[...document.querySelectorAll('.pick [data-f]')].map(e=>e.dataset.f)")); ck(want==have,f'{m}: the right options '+str(want^have))
         ar=lambda:st(g)['pick']['arena']; pick(g,'hill','pinball'); pick(g,'scrap'); ck(ar()=='pinball','Scrap plays on the same maps'); pick(g,'wreck'); ck(ar()=='pinball','and Wreckers'); pick(g,'hill'); ck(ar()=='pinball','the map picked by hand comes back')
         pick(g,'own'); print(st(g)['stage'],st(g)['focus']); [K('ArrowDown') for _ in range(9) if st(g)['focus']!='sides']; ck(st(g)['focus']=='sides','Sides can be reached')
         was=st(g)['pick'].get('teams'); K('ArrowRight'); ck(bool(st(g)['pick'].get('teams'))!=bool(was),'left and right change Solo and Teams'); time.sleep(1); ck(g.evaluate('TT.game.w.mode.id+!!TT.game.w.mode.teams')=='own'+('false' if was else 'true'),'the picture behind follows')

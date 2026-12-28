@@ -12,7 +12,7 @@
   const inkOn = c => { const n = parseInt(c.slice(1), 16), f = v => (v /= 255) <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, L = .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); return 1.05 / (L + .05) < 4 ? '#1a1613' : '#ffffff'; }; // white, unless it would be hard to read
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
-  const SKILL = ['Easy', 'Steady', 'Sharp'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+  const SKILL = ['Easy', 'Steady', 'Sharp', 'Expert'], ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
   // Controllers go by their slot in input.js ('g0'..), never by the browser's own number: over Bluetooth the two differ.
   const pads = () => TT.input.pads(), padOn = n => pads().some(p => p.index === n);
 
@@ -275,6 +275,7 @@
   }
   const slotColOfTub = i => { const w = G.w; return w && w.mode.teams ? TEAM()[w.tubs[i].team] : seatCol(M.opts.seats[i].slot); }; // with sides, a car's number wears its side's color, like the car
   const nameOfTub = i => M.opts.seats[i].name;
+  function gotTag(i, what) { const el = tagsEl.children[i], s = el && el.querySelector('span'); if (!s) return; s.textContent = what + '!'; clearTimeout(el.back); el.back = setTimeout(() => { s.textContent = nameOfTub(i); }, 1500); } // what a car just picked up, said on its own tag
 
   G.on((e, w) => {
     if (!M || w !== G.w) return;
@@ -290,7 +291,7 @@
     else if (e.t === 'slam') rum(e.id, e.power / (e.heavy ? 36 : 60)); // a magnet's puck landing on its own car
     else if (e.t === 'wall') rum(e.id, e.power / 40);
     else if (e.t === 'fall') { fx(e.id, { k: 'fall' }); rum(e.id, .45); }
-    else if (e.t === 'get' || e.t === 'use') { fx(e.id, { k: 'item', item: e.item }); if (e.t === 'get') rum(e.id, .15); }
+    else if (e.t === 'get' || e.t === 'use') { fx(e.id, { k: 'item', item: e.item }); if (e.t === 'get') { rum(e.id, .15); gotTag(e.id, TT.items[e.item].name); } }
     else if (e.t === 'ko') { koFeed(e.by, e.id); if (e.by >= 0) rum(e.by, .35); }
     else if (e.t === 'wreck') { koFeed(e.by, e.id, 'wrecked'); fx(e.id, { k: 'fall' }); rum(e.id, .9); if (e.by >= 0) rum(e.by, .4); }
     else if (e.t === 'hurt') { if (e.n > 9) rum(e.id, Math.min(.8, e.n / 40)); }
@@ -306,7 +307,7 @@
     else if (e.t === 'grab') { feed(e.id, 'has the flag'); rum(e.id, .3); }
     else if (e.t === 'crown') rum(e.id, .3);
     else if (e.t === 'spill') { if (e.by != null) rum(e.id, .4); }
-    else if (e.t === 'power') { fx(e.id, { k: 'power', item: e.gives, s: e.gives === 'heavy' ? 1.4 : TT.ITEM[e.gives].time }); rum(e.id, .25); }
+    else if (e.t === 'power') { fx(e.id, { k: 'power', item: e.gives, s: e.gives === 'heavy' ? 1.4 : TT.ITEM[e.gives].time }); rum(e.id, .25); gotTag(e.id, { magnet: 'Magnet', shield: 'Shield', heavy: 'Heavy' }[e.gives]); }
     else if (e.t === 'go') banner('Go', null, .8);
     else if (e.t === 'roundEnd') { const wi = (e.winners || [])[0]; const nm = 'Round ' + w.round; if (w.mode.teams && wi != null) banner(TEAMN[w.tubs[wi].team], TEAM()[w.tubs[wi].team], 2.4, nm); else if ((e.winners || []).length === 1) banner(nameOfTub(wi), slotColOfTub(wi), 2.4, nm); else banner(nm + ' over', null, 2.4); }
     else if (e.t === 'goal') { const by = e.by != null && e.by >= 0 ? e.by : null; banner(e.own ? 'Own goal' : w.mode.id === 'flag' ? 'Captured' : 'Goal', e.team != null && w.mode.teams ? TEAM()[e.team] : by != null ? slotColOfTub(by) : null, 1.6, by != null && !e.own ? nameOfTub(by) : null); }
@@ -509,7 +510,7 @@
   addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }); // keep DOM focus off buttons so Enter and Space stay ours
   const onClick = e => {
     const d = e.target.closest('[data-dir]');
-    if (d) { const host = d.closest('[data-lr]'); if (host && LR[host.dataset.lr]) { LR[host.dataset.lr](host, +d.dataset.dir, 'mouse'); au('sfx', 'move'); } return; }
+    if (d && d.closest('[data-lr]')) { const host = d.closest('[data-lr]'); if (host && LR[host.dataset.lr]) { LR[host.dataset.lr](host, +d.dataset.dir, 'mouse'); au('sfx', 'move'); } return; }
     const el = e.target.closest('[data-act],[data-lr]'); if (el && root().contains(el)) activate(el, lastSrc);
   };
   ui.addEventListener('click', onClick); layerEl.addEventListener('click', onClick);
@@ -603,7 +604,7 @@
   ACT.net = el => { L.net = +el.dataset.i; render(); };
   ACT.next = () => { if (!allReady()) { au('sfx', 'back'); return; } go('pick'); };
   LR.total = (el, d) => { const min = Math.max(2, players()); L.total = Math.max(min, Math.min(8, (L.total > 8 ? 8 : L.total) + d)); store.set('tt.total', L.total); render(); if (cur === 'pick') preview(); };
-  LR.skill = (el, d) => { L.skill = (L.skill + d + 3) % 3; store.set('tt.skill', L.skill); render(); };
+  LR.skill = (el, d) => { L.skill = (L.skill + d + SKILL.length) % SKILL.length; store.set('tt.skill', L.skill); render(); };
   LR.seat = (el, d) => { const s = L.slots[+el.dataset.slot]; if (!s || s.kind === 'p') return; s.row = +el.dataset.row; changeRow(s, s.row, d); };
 
   // Mode and arena

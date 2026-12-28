@@ -5,8 +5,10 @@
 (function (g) {
   const TT = g.TT = g.TT || {};
   const IT = TT.ITEM = {
-    gap: [1.4, 2.6],        // seconds between pickup spawns
-    first: 2.5,             // first spawn after "go"
+    gap: [6, 10],           // seconds between pickup spawns
+    first: 5,               // first spawn after "go"
+    most: 2, stay: 20,      // how many pickups are out at once; how long one waits to be taken
+    rest: 30,               // seconds without any magnet, on the floor or on a car, before another may turn up: it is meant to be a relief, worth racing for
     grab: 5.4,              // from a pickup to the car's middle: a near miss counts, or on maps this size half the passes go by it. HALO in views/items.js draws it
     anchor: { time: 5, mass: 2.6 },
     horn: { reach: 9, push: 19, stun: .25, proof: 1.2 },
@@ -89,6 +91,7 @@
     for (const o of w.tubs) if (o.state === 'drive' && o.y < .5 && o.id !== p.owner && near(o, p.x, p.z, p.r)) o.fx.soap = Math.max(o.fx.soap || 0, .35);
   }
   function pickupStep(w, p, dt) {
+    if ((p.life -= dt) <= 0) { p.dead = true; return; }
     if (!solid(w, p.x, p.z)) { p.dead = true; w.emit('sink', { kind: 'pickup', x: p.x, z: p.z }); return; }
     if (w.phase !== 'play') return;
     for (const o of w.tubs) if (o.state === 'drive' && (p.gives || !o.item) && o.y < 1.5 && near(o, p.x, p.z, IT.grab)) {
@@ -153,12 +156,20 @@
   }
   TT.itemRoll = roll;
 
+  // Where pickups land: the same four spots all match, two on the line between the sides and one in each half, moved to the nearest hatch a car can reach with room around it.
+  TT.itemSpots = function (w) {
+    const S = w.it; if (S.spots) return S.spots; const out = [], R = w.arena.rink, L = R ? R.L : 36 * TT.ROOM, W = R ? R.W : 19.5 * TT.ROOM, N = TT.nav && TT.nav.of(w), t = w.tubs.find(q => q.state === 'drive'); if (!N || !t) return out;
+    const F = TT.nav.flood(w, N, t); if (!F) return out; const ok = N.list.filter(n => F.dist[n] < 1e9).map(n => N.cells[n]).filter(c => solid(w, c.x, c.z) && !w.walls.some(s => wallNear(s, c.x, c.z)) && !(R && Math.abs(c.x) > R.GX - 4 && Math.abs(Math.abs(c.z) - Math.abs(R.GZ)) < R.GOAL + 3)); // nor in a goal's mouth
+    for (const [x, z] of [[0, -W * .58], [0, W * .58], [-L * .42, 0], [L * .42, 0]]) { let b = null, bd = 1e9; for (const c of ok) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd && !out.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 14)) { bd = d; b = c; } } if (b) out.push({ x: b.x, z: b.z }); }
+    return (S.spots = out);
+  };
+
   // ---- per step ----
   TT.itemStep = function (w, dt) {
-    const S = w.it && w.it.round === w.round && w.it.w === w ? w.it : (w.it = { w, round: w.round, next: IT.first, seen: new Set() });
+    const S = w.it && w.it.round === w.round && w.it.w === w ? w.it : (w.it = { w, round: w.round, next: IT.first, mag: w.t - IT.rest * .5 }); // the first magnet comes a little sooner
+    if (w.tubs.some(t => t.fx.magnet > 0) || w.props.some(p => p.gives === 'magnet')) S.mag = w.t;
     for (const t of w.tubs) {
       mods(t);
-      if (t.state === 'drive' && t.y < .5) { const c = w.cellAt(t.x, t.z); if (c) S.seen.add(c); }
       if (t.fx.soaping && t.state === 'drive') {
         t.soapNext = (t.soapNext || 0) - dt;
         if (t.soapNext <= 0 && t.y < .5) {
@@ -170,16 +181,14 @@
     if (w.opts.items === false || w.phase !== 'play') return;
     S.next -= dt; if (S.next > 0) return;
     S.next = IT.gap[0] + w.rnd() * (IT.gap[1] - IT.gap[0]);
-    const live = w.tubs.filter(t => t.state === 'drive').length, have = w.props.filter(p => p.kind === 'pickup');
-    if (have.length >= 7 + Math.floor(live / 2)) return;
-    const ok = []; for (const c of S.seen) if (c.state === 'ok') ok.push(c); // only hatches a tub has driven on: never outside the boards
-    for (let n = 0; n < 14 && ok.length; n++) {
-      const c = ok[Math.floor(w.rnd() * ok.length)];
-      if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 9)) || have.some(p => near(p, c.x, c.z, 11))) continue; // clear of IT.grab, or it is taken the moment it lands
-      if (w.walls.some(s => wallNear(s, c.x, c.z)) || w.walls.some(s => s.kind === 'net') && w.arena.rink && Math.abs(c.x) > w.arena.rink.GX && Math.abs(Math.abs(c.z) - Math.abs(w.arena.rink.GZ)) < w.arena.rink.GOAL) continue; // nor inside a goal
-      w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep, gives: w.mode.puck && w.rnd() < .62 ? ['magnet', 'shield', 'heavy'][Math.floor(w.rnd() * 3)] : null }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
+    const have = w.props.filter(p => p.kind === 'pickup'); if (have.length >= IT.most) return;
+    const free = TT.itemSpots(w).filter(q => solid(w, q.x, q.z) && !have.some(p => near(p, q.x, q.z, 3)) && !w.tubs.some(t => t.state === 'drive' && near(t, q.x, q.z, IT.grab + 2)));
+    let gives = null; if (w.mode.puck) { // the puck games have only the three that work on touch, one of a kind at a time
+      const kinds = ['shield', 'heavy', 'magnet'].filter(k => !have.some(p => p.gives === k) && !(k === 'magnet' && w.t - S.mag < IT.rest) && !(k === 'heavy' && w.props.some(p => p.heavy > 0))); if (!kinds.length) return;
+      gives = kinds[Math.floor(w.rnd() * kinds.length)];
     }
-    S.next = .5; // nowhere free yet: look again soon
+    if (free.length) { const c = free[Math.floor(w.rnd() * free.length)]; w.addProp({ kind: 'pickup', x: c.x, z: c.z, life: IT.stay, step: pickupStep, gives }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return; }
+    S.next = .5; // every spot is taken or has a car on it: look again soon
   };
   // Mass and size come from active effects only. Applied as a change relative to what was last applied,
   // so a mode that sets its own mass or size keeps it.

@@ -17,7 +17,7 @@
     accel: 80, boostAccel: 146, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.6, gravity: 26, maxSpeed: 47.5, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
     lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.75, wallBounce: 0.8,
-    botPace: [.82, .93, 1], botShove: [.55, .78, .95], botGive: [1.35, 1.14, 1.05], // bots by level: how fast they drive, how hard they shove people, how far people shove them
+    botPace: [.82, .93, 1, 1.15], botShove: [.55, .78, .95, 1.1], botGive: [1.35, 1.14, 1.05, .92], // bots by level: how fast they drive, how hard they shove people, how far people shove them
     boostDrain: .42, boostFill: .5, boostMin: .2, boostSlide: .6, // a full tank is 2.4 seconds and refills in 2; boostSlide: how much of that drain a boosted drift takes, so it goes a long way
     // Drifting: held, the car slides round at the speed it came in with, tail out, and stores a burst for when it is let go.
     // slide: speed needed; whirl: how fast the slide turns toward the stick, radians a second; tail: how far the nose points inside the slide; thrust: drive that is left; hold: drag that is left;
