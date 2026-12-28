@@ -30,7 +30,7 @@
     for (let k = 0; k < 2; k++) if (past(m.nets[k], p)) {
       const team = 1 - k; m.goals[team]++; TT.powersOff(w); p.dead = true; m.ball = null; m.wait = 2.4;
       const by = p.last >= 0 && w.tubs[p.last].team === team ? p.last : -1; if (by >= 0) w.tubs[by].score++;
-      w.emit('goal', { team, by, x: p.x, z: p.z }); return;
+      w.emit('goal', { team, by, x: p.x, z: p.z }); if (w.win && m.goals[team] >= w.win) TT.endMatch(w, TT.rank(w, t => m.goals[t.team])); return;
     }
     if (p.lost) { p.dead = true; m.ball = null; m.wait = 1.2; w.emit('ballOut', { x: p.x, z: p.z }); }
   }

@@ -26,7 +26,7 @@
 
   let vol = parseFloat(store.get('tt.vol')); if (!(vol >= 0 && vol <= 1)) vol = .8;
   let isMuted = store.get('tt.mute') === '1';
-  let ctx = null, master = null, sfxBus = null, musicBus = null, duck = null, talkBus = null, hushGain = null, talking = null, noiseBuf = null, tap = null, tapBuf = null;
+  let ctx = null, master = null, sfxBus = null, musicBus = null, duck = null, talkBus = null, hushGain = null, talking = null, noiseBuf = null, tap = null, ears = null, tapBuf = null;
   let started = false, timer = 0, want = null, uWant = 0, uCur = 0;
   const voices = [], last = {}, players = [];
 
@@ -697,6 +697,7 @@
     _names: Object.keys(SFX),
     _tracks() { const r = {}; for (const k in BUILT) r[k] = { bars: BUILT[k].chords.length, steps: BUILT[k].len }; return { tracks: r, bad: BAD.slice() }; },
     _state() { return { ctx: ctx ? ctx.state : 'none', playing: players.filter(p => !p.kill).map(p => p.name), fading: players.filter(p => p.kill).length, want, u: uCur }; },
+    stream() { if (!ctx || !tap) return null; if (!ears) { ears = ctx.createMediaStreamDestination(); tap.connect(ears); } return ears.stream; }, // everything the laptop plays, for phones far away
     _peak() { // max |sample| of the most recent ~46ms at the output
       if (!ctx) return 0;
       if (!tapBuf) { const a = ctx.createAnalyser(); a.fftSize = 2048; tap.connect(a); tap = a; tapBuf = new Float32Array(2048); }

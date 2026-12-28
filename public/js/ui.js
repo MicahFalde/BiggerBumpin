@@ -250,7 +250,9 @@
   }
   const bgPick = () => pick.mix ? startBg() : startBg(pick.mode, pick.arena);
   // Timed games: half a minute to ten, remembered for each game. Left alone, a game keeps its own time and its own finish line.
-  const mins = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, timeOf = id => { const t = pick.times && +pick.times[id]; return t >= 30 && t <= 600 && t % 30 === 0 ? t : TT.modes[id].time; };
+  const OFF = 9999, scored = id => ['hockey', 'ball', 'flag'].includes(id), mins = s => s === Infinity ? 'Off' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, timeOf = id => { const t = pick.times && +pick.times[id]; if (t === OFF && scored(id)) return Infinity; return t >= 30 && t <= 600 && t % 30 === 0 ? t : TT.modes[id].time; };
+  // Goals that end the match, in the games with goals. A time of your own drops the usual finish line, unless you pick one; with the clock off there always is one.
+  const GOALS = [0, 1, 3, 5, 7, 10, 15, 20], winOf = id => { const v = pick.wins && pick.wins[id], t = timeOf(id); return GOALS.includes(v) && (v || t !== Infinity) ? v : t === Infinity ? 10 : t !== TT.modes[id].time ? 0 : TT.modes[id].win || 0; }, goalsText = id => winOf(id) ? String(winOf(id)) : 'Off';
   // Only a deck with more than one splash has a number to pick; a one-life game keeps its own and shows no row.
   const livesOf = id => { const v = pick.lives && +pick.lives[id]; return v >= 1 && v <= 5 ? v : TT.modes[id].lives; };
   const sides = id => !!(TT.modes[id].either && pick.teams); // Solo or Teams, for the modes that can be played either way
@@ -296,7 +298,7 @@
     else if (e.t === 'fall') { fx(e.id, { k: 'fall' }); rum(e.id, .45); }
     else if (e.t === 'get' || e.t === 'use') { fx(e.id, { k: 'item', item: e.item }); if (e.t === 'get') { rum(e.id, .15); gotTag(e.id, TT.items[e.item].name); } }
     else if (e.t === 'ko') { koFeed(e.by, e.id); if (e.by >= 0) rum(e.by, .35); }
-    else if (e.t === 'wreck') { koFeed(e.by, e.id, 'wrecked'); fx(e.id, { k: 'fall' }); rum(e.id, .9); if (e.by >= 0) rum(e.by, .4); }
+    else if (e.t === 'wreck') { koFeed(e.by, e.id, 'wrecked'); fx(e.id, { k: 'fall' }); if (w.tubs[e.id].state === 'wait') fx(e.id, { k: 'out', s: Math.ceil(w.tubs[e.id].wait) }); rum(e.id, .9); if (e.by >= 0) rum(e.by, .4); }
     else if (e.t === 'hurt') { if (e.n > 9) rum(e.id, Math.min(.8, e.n / 40)); }
     else if (e.t === 'sawHit') { fx(e.id, { k: 'fall' }); rum(e.id, .8); }
     else if (e.t === 'bomb' || e.t === 'pass') { const b = w.m.bombs.find(q => q.id === e.id); fx(e.id, { k: 'power', item: 'bomb', s: b ? b.t : 0 }); rum(e.id, .6); if (e.from != null) fx(e.from, { k: 'power', item: null }); }
@@ -310,6 +312,7 @@
     else if (e.t === 'grab') { feed(e.id, 'has the flag'); rum(e.id, .3); }
     else if (e.t === 'crown') rum(e.id, .3);
     else if (e.t === 'spill') { if (e.by != null) rum(e.id, .4); }
+    else if (e.t === 'powersOff') w.tubs.forEach(t => fx(t.id, { k: 'power', item: null })); // the icon on the phones goes too
     else if (e.t === 'power') { fx(e.id, { k: 'power', item: e.gives, s: e.gives === 'heavy' ? 1.4 : TT.ITEM[e.gives].time }); rum(e.id, .25); gotTag(e.id, { magnet: 'Magnet', shield: 'Shield', heavy: 'Heavy' }[e.gives]); }
     else if (e.t === 'go') banner('Go', null, .8);
     else if (e.t === 'roundEnd') { const wi = (e.winners || [])[0]; const nm = 'Round ' + w.round; if (w.mode.teams && wi != null) banner(TEAMN[w.tubs[wi].team], TEAM()[w.tubs[wi].team], 2.4, nm); else if ((e.winners || []).length === 1) banner(nameOfTub(wi), slotColOfTub(wi), 2.4, nm); else banner(nm + ' over', null, 2.4); }
@@ -333,10 +336,12 @@
   const hudVal = (w, t) => { try { const v = w.mode.hud && !(w.mode.teams && w.m.goals) ? w.mode.hud(w, t) : t.score; return v === '' && w.phase === 'over' ? t.score : v; } catch (e) { return t.score; } };
   const teamGoals = w => (w.mode.teams && w.m && Array.isArray(w.m.goals) ? w.m.goals : null);
 
+  let tipNow = ''; const hint = m => (tipNow = TT.tip(m, TT.ride === 'bumper')) && `<p class="tip">${esc(tipNow)}</p>`; // a new one each time a screen opens; the phones show the same
+
   // ---------- HUD ----------
   function buildHud() {
     const w = G.w, S = M.opts.seats, max = w.mode.max | 0, lives = Math.min(9, w.mode.lives | 0), ten = w.mode.hp || w.mode.charge;
-    hudEl.innerHTML = `<div class="hclock">${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[0]}">0</b>` : ''}<b class="clock"></b>${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[1]}">0</b>` : ''}<span class="rnd"></span></div><div class="feed"></div><div class="ban"></div><div class="aim"><b class="big">${esc(w.mode.name)}</b><span>${esc(w.mode.goal || '')}</span></div>
+    hudEl.innerHTML = `<div class="hclock">${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[0]}">0</b>` : ''}<b class="clock"></b>${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[1]}">0</b>` : ''}<span class="rnd"></span></div><div class="feed"></div><div class="ban"></div><div class="aim"><b class="big">${esc(w.mode.name)}</b><span>${esc(w.mode.goal || '')}</span>${hint(w.mode)}</div>
       <div class="cards">${w.tubs.map((t, i) => `<div class="pc${ten ? ' ten' : ''}" data-i="${i}" style="--s:${slotColOfTub(i)};--si:${inkOn(slotColOfTub(i))}${w.mode.teams ? `;--t:${TEAM()[t.team] || 'transparent'}` : ''}">
         <b class="num">${S[i].slot + 1}</b><span class="nm"><span class="nt">${esc(S[i].name)}</span>${S[i].src ? '' : GLYPH.b}</span>
         <span class="sc">${max && max <= 7 ? `<span class="pips">${'<i></i>'.repeat(max)}</span>` : '<b>0</b>'}${lives ? `<span class="lv">${'<i></i>'.repeat(lives)}</span>` : ''}</span>
@@ -366,7 +371,7 @@
   function tickHud(dt) {
     const w = G.w; if (!w || !M || M.kind === 'bg' || !M.cards) return;
     const left = w.m && typeof w.m.left === 'number' ? w.m.left : null, max = w.mode.max | 0;
-    const ct = left != null ? fmt(left) : '';
+    const ct = left != null && left !== Infinity ? fmt(left) : '';
     if (M.clock.textContent !== ct) M.clock.textContent = ct;
     M.clock.classList.toggle('late', left != null && left <= 10);
     const gl = teamGoals(w); if (gl) M.tg.forEach((el, k) => { if (M.tgv[k] !== gl[k]) { M.tgv[k] = gl[k]; el.textContent = gl[k]; } });
@@ -383,7 +388,8 @@
       const mk = w.phase === 'over' ? '' : w.mode.id === 'fuse' && v !== '' ? 'bomb' : t.rust ? 'rusty' : w.mode.id === 'hill' && !w.mode.teams && w.m.king === t.id || w.mode.id === 'own' && w.m.own === t.id || w.m.big === t.id ? 'has' : ''; if (c.mark !== mk) { if (c.mark) c.el.classList.remove(c.mark); if (mk) c.el.classList.add(mk); c.mark = mk; }
       if (c.item !== t.item) { c.item = t.item; c.it.innerHTML = itemIcon(t.item); }
       const b = Math.round(t.boost * 40) / 40; if (c.b !== b) { c.b = b; c.bst.style.transform = `scaleX(${b})`; }
-      const st = t.state === 'out' ? 'out' : t.state === 'drive' ? '' : 'away'; if (c.st !== st) { c.st = st; c.el.classList.toggle('away', st === 'away'); c.el.classList.toggle('out', st === 'out'); }
+      const st = t.state === 'out' ? 'out' : t.state === 'drive' ? '' : 'away'; const gone = t.state === 'wait' && t.wait > 2.5 || c.gone && t.state === 'wait' ? Math.ceil(t.wait) : 0; if (c.gone !== gone) { const p = M.opts.seats[i].src; if (c.gone && !gone && p && p[0] === 'p') TT.net.toPad(+p.slice(1), { t: 'fx', k: 'out', s: 0 }); c.gone = gone; if (gone) c.el.dataset.gone = gone; else delete c.el.dataset.gone; } // seconds until a wrecked car is back
+      if (c.st !== st) { c.st = st; c.el.classList.toggle('away', st === 'away'); c.el.classList.toggle('out', st === 'out'); }
       const pv = M.prev[i]; pv.bt = (pv.bt || 0) + dt; // whirr and spark crackle while the pole sparks: on boost start, then every .7 s
       if (t.boosting && (!pv.boost || pv.bt > .7)) { pv.bt = 0; au('sfx', 'boost', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: (M.opts.seats[i].src ? 1 : .5) * (pv.boost ? .6 : 1) }); }
       const sc = M.opts.seats[i].src; if (sc && sc[0] === 'p' && (pv.boost !== t.boosting || (pv.gt = (pv.gt || 0) + dt) > 1)) { pv.gt = 0; TT.net.toPad(+sc.slice(1), { t: 'fx', k: 'boost', on: t.boosting ? 1 : 0, v: Math.round(t.boost * 100) / 100 }); } // the phone's button drains and fills with it
@@ -577,8 +583,8 @@
           ${pv('seat' + i, s.driver, s.tub)}${rows}${`<div class="two ${s.kind}">${s.kind === 'p' ? '' : `<button type="button" tabindex="-1" class="${s.row === NAMED ? 'on' : ''}" data-act="type" data-slot="${i}">${s.kind === 'g' ? '<kbd class="pad x">X</kbd>' : ''}Name</button>`}<button type="button" tabindex="-1" class="rdy ${s.row === READY ? 'on' : ''} ${s.ready ? 'yes' : ''}" data-act="ready" data-slot="${i}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd><kbd class="pad b">B</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button></div>`}</div>`;
       }).join('');
       const wait = L.slots.filter(s => s && !s.ready), sp = spare();
-      return `<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^http:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
-          ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}<p class="press">${GLYPH.g}<kbd class="pad y">Y</kbd></p></section>
+      return `<section class="qr">${n ? `<div class="code">${n.qr}</div><div class="addr">${esc(n.url.replace(/^https?:\/\//, ''))}</div>` : '<div class="code wait"></div>'}
+          ${nets.length > 1 ? `<div class="nets">${nets.map((x, i) => btn('net' + i, 'net', esc(x.name), { cls: 'small' + (i === L.net ? ' sel' : ''), attrs: `data-i="${i}"` })).join('')}</div>` : ''}${far()}<p class="press">${GLYPH.g}<kbd class="pad y">Y</kbd></p></section>
         <section class="seats">${cards}</section>
         <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}
           ${allReady() && sp ? btn('next', 'next', `<kbd class="pad y">Y</kbd>Go`, { cls: 'go', attrs: 'data-first data-primary' }) : wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
@@ -605,6 +611,11 @@
   ACT.who = el => { const i = +el.dataset.slot, s = L.slots[i]; if (s && s.type && s.type.list) { s.type.at = +el.dataset.k; if (s.type.at === s.type.list.length) L.type = i; pickName(s); } };
   ACT.letter = el => { const s = L.slots[+el.dataset.slot]; if (s && s.type) { s.type.at = +el.dataset.k; letter(s, ABC[s.type.at]); } };
   ACT.ready = el => { const s = L.slots[+el.dataset.slot]; if (s) setReady(s); };
+  // The link for friends who are not in the room. It is off until asked for, here or from a phone.
+  const far = () => { const s = TT.net.share, nets = TT.net.nets || [], here = nets[Math.min(L.net, nets.length - 1)]; return s.url && !(here && here.name === 'Online') ? '' : `${s.err ? `<p class="err">${esc(s.err)}</p>` : ''}${btn('online', 'online', s.busy ? 'Making a link' : s.url ? 'Stop online play' : 'Play online', { cls: 'small' })}`; };
+  ACT.online = () => { if (!TT.net.share.busy) TT.net.online(!TT.net.share.url); };
+  let hadLink = false; TT.net.on('room', () => { const url = !!TT.net.share.url && TT.net.nets.some(n => n.name === 'Online'); if (url && !hadLink) L.net = TT.net.nets.length - 1; if (!url && hadLink) L.net = 0; hadLink = url; if (cur === 'join') render(); });
+  TT.net.on('share', () => { if (cur === 'join') render(); });
   ACT.net = el => { L.net = +el.dataset.i; render(); };
   ACT.next = () => { if (!allReady()) { au('sfx', 'back'); return; } go('pick'); };
   LR.total = (el, d) => { const min = Math.max(2, players()); L.total = Math.max(min, Math.min(8, (L.total > 8 ? 8 : L.total) + d)); store.set('tt.total', L.total); render(); if (cur === 'pick') preview(); };
@@ -645,7 +656,7 @@
         ${stage === 'game' ? btn('back', 'back', `${ARW(-1)}<span>Players</span>`, { cls: 'crumb' }) : crumb('game', m)}${stage === 'opts' && !mix ? crumb('map', a) : ''}${party() && P.i ? `<b class="big count">${P.i + 1}/${P.of}</b>` : ''}
         ${stage === 'game' ? `<div class="pane modes">${[MIX, ...modeList()].map(x => row('m-' + x.id, 'mode', x.id, x.id === on, `<b>${esc(x.name)}</b><span>${esc(x.what || x.goal || '')}</span>`)).join('')}</div>`
         : stage === 'map' ? `<div class="pane arenas">${[ANY, ...arenasFor(m)].map(x => row('a-' + x.id, 'arena', x.id, x.id === mapPicked(), `<b>${esc(x.name)}</b>`)).join('')}</div>`
-        : `<div class="pane opts end">${party() && P.i ? '' : step('ride', 'ride', 'Ride', pick.ride === 'bumper' ? 'Bumper' : 'Cars')}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${!mix && m.lives > 1 ? step('lives', 'lives', 'Lives', livesOf(m.id)) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
+        : `<div class="pane opts end">${party() && P.i ? '' : step('ride', 'ride', 'Ride', pick.ride === 'bumper' ? 'Bumper' : 'Cars')}${party() && P.i ? '' : step('games', 'games', 'Games', L.games)}${m.time ? step('time', 'time', 'Time', mins(timeOf(m.id))) : ''}${!mix && scored(m.id) ? step('wins', 'wins', 'Goals to win', goalsText(m.id)) : ''}${!mix && m.lives > 1 ? step('lives', 'lives', 'Lives', livesOf(m.id)) : ''}${step('total', 'total', 'Cars', Math.max(players(), Math.min(8, L.total)))}${step('skill', 'skill', 'Bots', SKILL[L.skill], Math.min(8, L.total) > players() ? '' : 'dim')}${m.either ? step('sides', 'sides', 'Sides', pick.teams ? 'Teams' : 'Solo') : ''}${btn('play', 'play', (pads().length ? MENU : '') + 'Play', { cls: 'go', attrs: 'data-first data-primary' })}</div>`}
       </section>`;
     }
   };
@@ -662,7 +673,8 @@
     for (const s of L.slots) if (s && !s.own && (!s.src || s.src[0] !== 'p' || old.includes(s.name))) s.name = DR[s.driver].name;
     render(); if (cur === 'pick') preview();
   };
-  LR.time = (el, d) => { const id = pick.mode, t = Math.max(30, Math.min(600, timeOf(id) + d * 30)); pick.times = Object.assign({}, pick.times); if (t === TT.modes[id].time) delete pick.times[id]; else pick.times[id] = t; store.set('tt.pick', pick); render(); };
+  LR.time = (el, d) => { const id = pick.mode, now = timeOf(id), t = now === Infinity ? (d < 0 ? 600 : OFF) : d > 0 && now === 600 && scored(id) ? OFF : Math.max(30, Math.min(600, now + d * 30)); pick.times = Object.assign({}, pick.times); if (t === TT.modes[id].time) delete pick.times[id]; else pick.times[id] = t; store.set('tt.pick', pick); render(); };
+  LR.wins = (el, d) => { const id = pick.mode, g = timeOf(id) === Infinity ? GOALS.slice(1) : GOALS, at = g.indexOf(winOf(id)); pick.wins = Object.assign({}, pick.wins, { [id]: g[Math.max(0, Math.min(g.length - 1, at + d))] }); store.set('tt.pick', pick); render(); };
   LR.games = (el, d) => { L.games = Math.max(1, Math.min(10, L.games + d)); store.set('tt.games', L.games); render(); };
   LR.lives = (el, d) => { const id = pick.mode, v = Math.max(1, Math.min(5, livesOf(id) + d)); pick.lives = Object.assign({}, pick.lives); if (v === TT.modes[id].lives) delete pick.lives[id]; else pick.lives[id] = v; store.set('tt.pick', pick); render(); };
   ACT.play = () => { fixPick(); if (!party() || !P.i) P = { of: L.games, i: 0, rows: {}, seen: [] }; P.mix = !!pick.mix; P.seen = P.seen || []; const g = P.mix ? mixNext() : { mode: pick.mode, arena: pick.any ? anyArena(TT.modes[pick.mode]) : pick.arena, teams: sides(pick.mode) }; played(g.arena); launch(g); };
@@ -671,6 +683,7 @@
   let T = null; const SIDE = 4; // T: the game about to start; at most four cars a side
   function launch(g) {
     g.time = timeOf(g.mode) === TT.modes[g.mode].time ? 0 : timeOf(g.mode);
+    if (!P.mix && scored(g.mode)) g.win = winOf(g.mode); else if (g.time === Infinity) g.time = 0; // Mix keeps the usual rules
     if (!P.mix && TT.modes[g.mode].lives > 1) g.lives = livesOf(g.mode); // in Mix the deck keeps its own number, so only a picked game passes one
     keep(); if (TT.modes[g.mode].teams || g.teams && TT.modes[g.mode].either) { T = g; return go('sides'); }
     if (run('party', Object.assign(g, { seats: partySeats() }))) go('play');
@@ -700,11 +713,11 @@
   }
   const nudge = (s, d) => slide(s, s.side == null ? (d < 0 ? 0 : 1) : (s.side === 0) === (d > 0) ? null : s.side);
   SCR.sides = {
-    enter() { L.slots.forEach(s => { if (s) { s.ready = false; s.type = null; } }); if (T) startBg(T.mode, T.arena); },
+    enter() { L.slots.forEach(s => { if (s) { s.ready = false; s.type = null; } }); this.tip = T ? hint(TT.modes[T.mode]) : ''; if (T) startBg(T.mode, T.arena); },
     back() { T = null; if (P && !P.i) P = null; bgPick(); go('pick'); },
     html() {
       const col = TEAM(), wait = unsided(), cap = captain(), rows = lineup().sort((a, b) => !a.src - !b.src || a.slot - b.slot);
-      return `<section class="sides">${TEAMN.map((n, t) => `<div class="half" style="--t:${col[t]};--ti:${inkOn(col[t])}"><h2 class="big">${n}</h2></div>`).join('')}
+      return `${this.tip || ''}<section class="sides">${TEAMN.map((n, t) => `<div class="half" style="--t:${col[t]};--ti:${inkOn(col[t])}"><h2 class="big">${n}</h2></div>`).join('')}
         <div class="lanes">${rows.map(x => { const s = x.src ? L.slots[x.slot] : null, at = x.team == null ? 'mid' : x.team ? 'right' : 'left';
           return `<div class="slider ${at}${s ? '' : ' bot'}" data-slot="${x.slot}">${s ? `<button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="-1" aria-label="left" ${at === 'left' ? 'disabled' : ''}>${ARW(-1)}</button>` : ''}${chip(x.slot, x.name)}${s ? `<button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="1" aria-label="right" ${at === 'right' ? 'disabled' : ''}>${ARW(1)}</button>` : GLYPH.b}</div>`; }).join('')}</div></section>
         <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : `${btn('sidego', 'sidego', (cap && cap.kind === 'g' ? '<kbd class="pad y">Y</kbd>' : '') + 'Start', { cls: 'go', attrs: 'data-first data-primary' })}`}</footer>`;
@@ -727,7 +740,7 @@
   function pause(src) {
     pausedBy = src || '';
     G.paused = true; TT.talk.stop(); au('sfx', 'back');
-    openLayer({ id: 'pause', cls: 'pause', back: resume, html: () => { const add = M.kind === 'party' && M.opts.seats.some(s => !s.src); return `<div class="halves">${add ? `<div class="in">${qrCode()}<p>${GLYPH.g}<kbd class="pad y">Y</kbd></p></div>` : ''}<div><h2 class="big">Paused</h2><div class="col">${btn('resume', 'resume', 'Resume', { attrs: 'data-first data-primary' })}${btn('restart', 'restart', 'Restart')}${btn('quit', 'quit', 'Quit')}</div></div></div>`; } }); // a phone that scans, or a controller that presses A, takes over a bot's car
+    const tip = hint(G.w.mode); openLayer({ id: 'pause', cls: 'pause', back: resume, html: () => { const add = M.kind === 'party' && M.opts.seats.some(s => !s.src); return `<div class="halves">${add ? `<div class="in">${qrCode()}<p>${GLYPH.g}<kbd class="pad y">Y</kbd></p></div>` : ''}<div><h2 class="big">Paused</h2><div class="col">${btn('resume', 'resume', 'Resume', { attrs: 'data-first data-primary' })}${btn('restart', 'restart', 'Restart')}${btn('quit', 'quit', 'Quit')}</div>${tip}</div></div>`; } }); // a phone that scans, or a controller that presses A, takes over a bot's car
   }
   function resume() { closeLayer(); G.paused = false; }
   function unplugged(s) {
@@ -747,7 +760,7 @@
   // Results
   const outs = (w, t) => { if (!w.tubs.some(q => q.outs)) return ''; const [a, b] = w.mode.hp ? ['', ' repair'] : w.mode.id === 'fuse' ? ['', ' blast'] : w.mode.id === 'bays' ? ['', ' tow'] : ['', ' dip']; return `<i></i>${a}<em>${t.outs}</em>${b}${b && t.outs !== 1 ? 's' : ''}`; };
   SCR.results = {
-    enter() { au('music', 'results'); settle(); },
+    enter() { this.tip = hint(G.w.mode); au('music', 'results'); settle(); },
     back() { ACT.change(); },
     html() {
       const w = G.w, rank = M.rank, pl = M.places, S = M.opts.seats, sea = M.kind === 'season' ? M.season : null, set = sea || M.set;
@@ -758,7 +771,7 @@
         : P.i >= P.of ? btn('finish', 'finish', 'Leaderboard', { cls: 'go', attrs: 'data-first data-primary' }) : btn('nextgame', 'nextgame', 'Next game', { cls: 'go', attrs: 'data-first data-primary' }) + btn('change', 'change', 'Change') + btn('finish', 'finish', 'Finish');
       const gl = teamGoals(w), tline = gl ? `<p class="tline"><b class="tg" style="--t:${TEAM()[0]}">${gl[0]}</b><b class="tg" style="--t:${TEAM()[1]}">${gl[1]}</b></p>` : '';
       const head = sea ? `${esc(SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].name)} <span>${(SEASON.run() ? SEASON.run().i : SEASON.cups[sea.result.cup].m.length)}/${SEASON.cups[SEASON.run() ? SEASON.run().cup : sea.result.cup].m.length}</span>` : `${esc(w.mode.name)} <span>${P.i}/${P.of}</span>`;
-      return `<section class="results"><h2 class="big">${head}</h2>${tline}<div class="cols"><ol class="rank${w.tubs.some(t => String(hudVal(w, t)).length > 3) ? ' long' : ''}">${rows}</ol>${table}</div><nav class="menu">${acts}</nav></section>`;
+      return `<section class="results"><h2 class="big">${head}</h2>${tline}<div class="cols"><ol class="rank${w.tubs.some(t => String(hudVal(w, t)).length > 3) ? ' long' : ''}">${rows}</ol>${table}</div>${this.tip || ''}<nav class="menu">${acts}</nav></section>`;
     }
   };
   // The end of a party: the top three on the podium, everyone else beside it.
@@ -862,13 +875,13 @@
     const s = L.slots[i], boss = i === lead(), by = lead() >= 0 ? L.slots[lead()].name : '', seated = M && M.opts.seats.some(x => x.src === s.src), base = { t: 'menu', boss, by, vote: canVote() };
     if (V && !V.won) return Object.assign(base, { at: 'vote', names: humans().map(x => [x.src, x.name]), mine: V.in[s.src] || '' });
     if (cur === 'play') return Object.assign(base, { go: mayResume(s.src), at: layer ? 'paused' : seated ? 'play' : 'next' });
-    if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of });
+    if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of, tip: tipNow });
     if (cur === 'board') { const e = standings().find(x => x.slot === i); return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'board', place: e ? e.place + 1 : 0, pts: e ? e.pts : 0 }); }
-    if (cur === 'sides' && !layer) return Object.assign(base, { at: 'sides', go: sidesSet(), wait: unsided().map(x => x.name), side: s.side == null ? -1 : s.side, teams: TEAMN.map((n, t) => [n, TEAM()[t], inkOn(TEAM()[t])]) });
+    if (cur === 'sides' && !layer) return Object.assign(base, { at: 'sides', tip: tipNow, go: sidesSet(), wait: unsided().map(x => x.name), side: s.side == null ? -1 : s.side, teams: TEAMN.map((n, t) => [n, TEAM()[t], inkOn(TEAM()[t])]) });
     if (!inSetup()) return Object.assign(base, { at: 'away' });
     if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
-    return Object.assign(base, { at: 'setup', ride: pick.ride === 'bumper' ? 'Bumper' : 'Cars', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', lives: !pick.mix && TT.modes[pick.mode].lives > 1 ? String(livesOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
+    return Object.assign(base, { at: 'setup', ride: pick.ride === 'bumper' ? 'Bumper' : 'Cars', mode: pick.mix ? 'mix' : pick.mode, arena: mapPicked(), modes: [['mix', 'Mix'], ...names(modeList())], arenas: pick.mix ? [] : names([ANY, ...arenasFor(TT.modes[pick.mode])]), total: Math.max(Math.min(8, L.total), players()), skill: SKILL[L.skill], games: L.games, time: !pick.mix && TT.modes[pick.mode].time ? mins(timeOf(pick.mode)) : '', wins: !pick.mix && scored(pick.mode) ? goalsText(pick.mode) : '', lives: !pick.mix && TT.modes[pick.mode].lives > 1 ? String(livesOf(pick.mode)) : '', sides: !pick.mix && TT.modes[pick.mode].either ? (pick.teams ? 'Teams' : 'Solo') : '', game: party() && P.i ? P.i + 1 : 0, of: party() ? P.of : 0 });
   }
   function tellPhones() {
     paintCap(); clearTimeout(tellT); tellT = setTimeout(() => {
@@ -889,6 +902,7 @@
       if (a === 'play') return ACT.play();
       if (a === 'sides') { if (!pick.mix && TT.modes[pick.mode].either) { LR.sides(); au('sfx', 'move'); if (cur !== 'pick') go('pick'); } return; }
       if (a === 'time') { if (!pick.mix && TT.modes[pick.mode].time) { LR.time(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
+      if (a === 'wins') { if (!pick.mix && scored(pick.mode)) { LR.wins(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'lives') { if (!pick.mix && TT.modes[pick.mode].lives > 1) { LR.lives(null, v === '-1' ? -1 : 1); au('sfx', 'move'); } return; }
       if (a === 'ride') { if (!(party() && P.i)) LR.ride(); return; } // a party stays on the ride it began with
       if (a === 'total' || a === 'skill' || a === 'games') return LR[a](null, v === '-1' ? -1 : 1);

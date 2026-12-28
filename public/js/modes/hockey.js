@@ -1,6 +1,6 @@
 // Hockey: two teams, one puck, first to 5 or most goals after two minutes. Level at the end: next goal wins.
 (function (g) {
-  const TT = g.TT, TIME = 120, WIN = 5, PR = 4.4, PM = .3, TOP = 54; // PR: wider than a car is long, so a whole couch can lean on it at once
+  const TT = g.TT, TIME = 120, WIN = 5, PR = 4.4, PM = .3, TOP = 66; // PR: wider than a car is long, so a whole couch can lean on it at once
   function drop(w) { // face-off
     const m = w.m; w.tubs.forEach(t => { if (t.state !== 'out') TT.place(w, t); });
     const [mx, mz] = w.arena.mid ? w.arena.mid(w) : [0, 0];
@@ -35,7 +35,7 @@
   function goal(w, team, p) {
     const m = w.m, own = m.last >= 0 && w.tubs[m.last].team !== team && w.t - m.at[team] > 2, by = m.touch[team];
     m.goals[team]++; TT.powersOff(w); if (by >= 0) w.tubs[by].score++; p.dead = true; m.puck = null; m.hold = 2; m.touch = [-1, -1]; m.at = [-99, -99]; m.last = -1; w.emit('goal', { team, by, own, x: p.x, z: p.z });
-    if (!w.time && m.goals[team] >= WIN || m.sudden) m.end = 1.4;
+    if (w.win && m.goals[team] >= w.win || m.sudden) m.end = 1.4;
   }
   const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team]));
   TT.PUCK = PR; // for the picture

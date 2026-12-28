@@ -21,8 +21,11 @@
 </section>
 
 <section id="drive" aria-label="Controller">
+  <video id="tv" muted playsinline autoplay aria-hidden="true"></video><canvas id="shot" aria-hidden="true"></canvas><audio id="ear"></audio><p id="tune">Getting the picture</p>
   <button id="tag" aria-label="Pause"><b id="num"></b><span id="me"></span></button>
+  <button id="dshare" aria-label="Invite a friend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8L12 3.5L16.5 8M5 12.5V20.5H19V12.5"/></svg></button>
   <p id="link"></p>
+  <p id="gone" aria-live="polite"></p>
   <div id="ring" aria-hidden="true"><i id="knob"></i></div>
   <div id="item" class="pad" role="button" aria-label="Item"><span id="held"></span></div>
   <div id="drift" class="pad" role="button" aria-label="Drift"><span>Drift</span></div>
@@ -32,7 +35,7 @@
 </section>
 
 <section id="menu">
-  <header><p id="mtag"><b id="mnum"></b><span id="mme"></span></p><div class="mtop"><button id="mcar">Car</button><button id="mvote" hidden>Vote</button><button id="mleave">Leave</button></div></header>
+  <header><p id="mtag"><b id="mnum"></b><span id="mme"></span></p><div class="mtop"><button id="mshare">Share</button><button id="mcar">Car</button><button id="mvote" hidden>Vote</button><button id="mleave">Leave</button></div></header>
   <div id="mbody"></div>
   <button id="mgo" class="go"></button>
 </section>
@@ -43,9 +46,17 @@
   <button id="act" class="go"></button>
 </section>
 
+<div id="share" role="dialog" aria-label="Invite a friend" hidden>
+  <h2>Invite a friend</h2>
+  <p id="slink"></p>
+  <button id="ssend" class="go"></button>
+  <button id="scopy">Copy link</button>
+  <button id="sshut">Close</button>
+</div>
+
 <video id="awake" muted playsinline loop preload="auto" aria-hidden="true"><source src="/pad/awake.webm" type="video/webm"><source src="/pad/awake.mp4" type="video/mp4"></video>
 
 <script src="/js/config.js"></script><script src="/js/catalog.js"></script>
 <script src="/js/views/items.js"></script>
-<script src="/pad/pad.js"></script>
+<script src="/pad/watch.js"></script><script src="/pad/pad.js"></script>
 </body></html>
