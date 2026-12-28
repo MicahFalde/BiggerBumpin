@@ -30,11 +30,12 @@ Pick a car and a name, then Ready up. On a controller, X is Name and Y or B is R
 
 ## What works
 
-Sixteen games on 65 maps:
+Seventeen games on 65 maps:
 
 | Game | Aim |
 |---|---|
 | Overboard | The floor falls away; stay on deck |
+| Knock Off | One life each, no walls; the floor starts falling after 25 seconds, so it is about shoving |
 | Hockey | Ice, a puck, and goals you can drive into |
 | Pearl Rush | Carry the most pearls |
 | Beach Ball | Knock the ball into their goal |
@@ -53,6 +54,7 @@ Sixteen games on 65 maps:
 
 - Own the Puck, King of the Hill, Wreckers, Scrap and Ducklings can be played solo or in teams
 - Timed games run from half a minute to ten minutes, and never end in a draw: the next point wins
+- Overboard lets you pick 1 to 5 splashes a round before the match; one-life games keep their own number
 - 65 maps: paperclip, pretzel, duck, skull, waffle, clover, cogs, a record that turns, a frozen pond and more, with ice, mud, springs, tunnels, turning floors and sliding walls
 - Mix: every game of the party is a different one. Any map: every match is on a different map
 - Pickups, including a magnet that pulls the puck in from across the map, a shield that knocks it away, and Dead Weight, which makes the puck so heavy that cars bounce off it

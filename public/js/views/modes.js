@@ -35,6 +35,7 @@
 
   // ---------- Overboard ----------
   TT.views.modes.overboard = { build: paintOff };
+  TT.views.modes.knockoff = TT.views.modes.overboard; // same deck, same drawing
 
   // ---------- Pearl Rush ----------
   function shellGeo() { // a scalloped open clam: a shallow ribbed bowl
