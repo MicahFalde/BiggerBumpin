@@ -142,7 +142,7 @@
     else if (m.at === 'lobby') { const d = el('div', 'crew'); for (const [name, ok] of m.crew) d.append(el('p', ok ? 'ok' : '', name)); kids.push(d); set(m.ready ? 'Ready' : 'Ready up', 'ready'); }
     else if (m.at === 'sides') {
       const d = el('div', 'sidepick'); m.teams.forEach(([name, c, ink], t) => { const b = act(name, 'side:' + t); b.style.setProperty('--t', c); b.style.setProperty('--ti', ink); b.setAttribute('aria-pressed', t === m.side); d.append(b); }); kids.push(d);
-      if (m.boss) { const w = el('div', 'words one'); w.append(act('Change game', 'change')); kids.push(w); } set(m.ready ? 'Ready' : 'Ready up', 'ready');
+      if (m.side < 0) say('Pick a team', 'mline'); else if (!m.go) say('Waiting for ' + m.wait.join(', '), 'mline'); else if (m.boss) set('Start', 'start'); else say(m.by + ' starts the game', 'mline'); if (m.boss) { const w = el('div', 'words one'); w.append(act('Change game', 'change')); kids.push(w); }
     } else if (m.at === 'setup' && m.boss) {
       const nameOf = (l, id) => (l.find(x => x[0] === id) || ['', ''])[1], pic = id => { const i = el('img'); i.src = '/maps/' + id + '.webp'; i.alt = ''; i.width = 400; i.height = 225; return i; }, open = p => () => { buzz(8); pane = p; box.scrollTop = 0; paintMenu(); };
       if (pane) {
@@ -164,7 +164,7 @@
     else if (m.at === 'board') { if (m.place) { say(ORD(m.place), 'mplace'); say(m.pts + ' points', 'mline'); } if (m.boss) { set('Play again', 'again'); const d = el('div', 'words one'); d.append(act('Change game', 'change')); kids.push(d); } }
     else if (m.at === 'paused') { say('Paused'); if (m.go) set('Resume', 'resume'); else say(m.by + ' can resume', 'mline'); if (m.boss) { const d = el('div', 'words one'); d.append(act('End game', 'quit')); kids.push(d); } }
     else if (m.at === 'next') say("You're in the next game"); else say('Use the laptop');
-    go.classList.toggle('yes', (m.at === 'lobby' || m.at === 'sides') && m.ready); $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
+    go.classList.toggle('yes', m.at === 'lobby' && m.ready); $('menu').classList.toggle('list', m.at === 'setup' && m.boss); box.replaceChildren(...kids); box.scrollTop = top;
   }
 
   function paintSeat() {
@@ -246,10 +246,10 @@
   }
   const menu = v => tx({ t: 'menu', v }); // the laptop decides whether it applies right now
   const centre = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
-  // whichever button's rim is closest to the finger
-  function nearest(x, y) { let best = 'b', d = 1e9; for (const k in KEYS) { if (!KEYS[k].offsetWidth) continue; const c = centre(KEYS[k]), q = Math.hypot(x - c[0], y - c[1]) - KEYS[k].offsetWidth / 2; if (q < d) { d = q; best = k; } } return best; }
+  // whichever button's rim is closest to the finger; on the seam between Boost and Drift, both, so one thumb can boost through a drift
+  function nearest(x, y) { let best = 'b', d = 1e9; const far = {}; for (const k in KEYS) { if (!KEYS[k].offsetWidth) continue; const c = centre(KEYS[k]), q = Math.hypot(x - c[0], y - c[1]) - KEYS[k].offsetWidth / 2; far[k] = q; if (q < d) { d = q; best = k; } } return best !== 'i' && Math.abs(far.b - far.d) < 26 ? 'bd' : best; }
   function buttons() {
-    const now = { b: 0, i: 0, d: 0 }; touches.forEach(t => { if (t.kind === 'btn') now[t.on] = 1; });
+    const now = { b: 0, i: 0, d: 0 }; touches.forEach(t => { if (t.kind === 'btn') for (const k of t.on) now[k] = 1; });
     if (Object.keys(now).some(k => now[k] && !out[k])) buzz(8);
     for (const k in KEYS) { out[k] = now[k]; KEYS[k].classList.toggle('down', !!now[k]); }
   }

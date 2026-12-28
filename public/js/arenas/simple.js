@@ -2,7 +2,7 @@
 //   shape: outline points; walls: [x1,z1,x2,z2] lines inside; bumps: [x,z,r] springy posts; pits: [x1,z1,x2,z2] holes; belts: [x1,z1,x2,z2,push, down?] strips that push along x, or along z when the last one is true. Pits and belts sit on whole hatches (even numbers).
 // Every map here keeps the same two goals, so every game, hockey too, works on all of them.
 (function (g) {
-  const TT = g.TT, B = TT.ROOM, L = 36, W = 19.5, GOAL = 7.6, GX = 25.5, D = 7.6, NC = 2.8; // half length, half width, half goal mouth, goal line, goal depth, goal's back corner radius
+  const TT = g.TT, B = TT.ROOM, L = 36, W = 19.5, MOUTH = 7.6, GX = 25.5, D = 7.6, NC = 2.8; // half length, half width, half goal mouth, goal line, goal depth, goal's back corner radius
   const ICE = Object.assign({}, TT.FLAT, { slip: .2 }), arc = (x, z, r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const q = a + (b - a) * i / n; return [x + r * Math.cos(q), z + r * Math.sin(q)]; }), PI = Math.PI;
   const box = (l, w, c) => [...arc(l - c, w - c, c, 0, PI / 2, 8), ...arc(-l + c, w - c, c, PI / 2, PI, 8), ...arc(-l + c, -w + c, c, PI, PI * 1.5, 8), ...arc(l - c, -w + c, c, PI * 1.5, PI * 2, 8)];
   const line = (p, shut) => p.slice(shut ? 0 : 1).map((q, i) => { const o = shut ? p[(i + p.length - 1) % p.length] : p[i]; return [o[0], o[1], q[0], q[1]]; }).filter(s => Math.hypot(s[0] - s[2], s[1] - s[3]) > .01);
@@ -64,8 +64,8 @@
     if (m.discs) m.discs = m.discs.map(([x, z, r, v]) => [x * B, z * B, r * B, v / 1.4]); if (m.spins) m.spins = m.spins.map(([x, z, r, v, n]) => [x * B, z * B, r * B, v / 1.4, n]);
     if (m.slides) m.slides = m.slides.map(([a, b, c, d, dx, dz, secs, off]) => [a * B, b * B, c * B, d * B, dx * B, dz * B, secs * 1.3, off]);
   }
-  function map(m) {
-    grow(m);
+  function map(m) { // m.only: the games it is for; m.mouth: its own half goal mouth
+    grow(m); const GOAL = m.mouth || MOUTH;
     if (m.shape) m.shape = m.shape.filter((q, i, l) => { const o = l[(i + l.length - 1) % l.length]; return Math.hypot(q[0] - o[0], q[1] - o[1]) > .01; });
     m.area = m.area || S.poly(m.shape); const area = m.area, g0 = m.goal === false ? null : m.goal || [GX * B, 0], gx = g0 ? g0[0] : GX * B, gz = g0 ? g0[1] : 0;
     const pit = (x, z) => within(m.pits, x, z) || any(m.holes, x, z), solid = (x, z) => area(x, z) < 0 && !pit(x, z), nets = [];
@@ -85,7 +85,7 @@
     }
     m.starts = starts;
     const mid = m.mid || [0, 0], def = {
-      id: m.id, name: m.name, plain: m, odd: !!m.odd, size: 19, radius: 34 * B, mid: w => (mid[1] && w.rnd() < .5 ? [-mid[0], -mid[1]] : mid),
+      id: m.id, name: m.name, plain: m, odd: !!m.odd, only: m.only, size: 19, radius: 34 * B, mid: w => (mid[1] && w.rnd() < .5 ? [-mid[0], -mid[1]] : mid),
       get frame() { let x = 0, z = 0; for (const o of loops()) for (const q of o.out) { x = Math.max(x, Math.abs(q[0])); z = Math.max(z, Math.abs(q[1])); } const f = { x: Math.max(20 * B, x + 1), z: z + .9 }; Object.defineProperty(def, 'frame', { value: f }); return f; },
       has: solid, solid: (w, x, z) => !w.mode.openEdge && solid(x, z), // the floor runs right up to a curved wall, not just to the last whole hatch
       hole: m.holes ? (x, z) => any(m.holes, x, z) : null,

@@ -14,7 +14,7 @@ try:
     def tap(i,k,n=1):
       for _ in range(n): g.evaluate('([i,k])=>P[i].buttons[k].pressed=true',[i,k]); time.sleep(.05); g.evaluate('([i,k])=>P[i].buttons[k].pressed=false',[i,k]); time.sleep(.05)
     def go_on(): # the same team game again: everybody readies up on the sides screen
-      if st()['screen']=='sides': [(g.evaluate("document.querySelector('.slider .rdy:not(.yes)')?.click()"),time.sleep(.08)) for _ in range(8)]; time.sleep(.9)
+      if st()['screen']=='sides': [(g.evaluate("(document.querySelector('.slider.mid [data-dir=\"1\"]')||document.querySelector('[data-f=sidego]'))?.click()"),time.sleep(.08)) for _ in range(8)]; time.sleep(.9)
     who=lambda:[(s['src'],s['name']) for s in st()['slots'] if s]
     for i in (2,5,1): g.evaluate('i=>mk(i)',i); time.sleep(.1)
     # a phone left over from last time must not walk in by itself
@@ -44,7 +44,7 @@ try:
       if f in('games','total','skill'): tap(2,LEFT); ck(st()[f]!=s0[f],f'stick changes {f} {s0[f]} to {st()[f]}'); tap(2,RIGHT)
       tap(2,DOWN)
     ck({'games','total','skill','play'}<=set(seen),'down goes through every option '+str(seen)); g.screenshot(path=SH+'options.png')
-    g.screenshot(path=SH+'pick.png'); [g.click('[data-f=games] [data-dir="-1"]') for _ in range(2)]; time.sleep(.1); print('focus',st()['focus']); [tap(2,DOWN) for _ in range(9) if st()['focus']!='play']; tap(2,A); time.sleep(1); [tap(int(q),Y) for q in g.evaluate('Object.keys(P)') if st()['screen']=='sides']; time.sleep(1); ck(st()['screen']=='play','A on Play starts it')
+    g.screenshot(path=SH+'pick.png'); [g.click('[data-f=games] [data-dir="-1"]') for _ in range(2)]; time.sleep(.1); print('focus',st()['focus']); [tap(2,DOWN) for _ in range(9) if st()['focus']!='play']; tap(2,A); time.sleep(1); [tap(int(q),Y) for q in g.evaluate('Object.keys(P)')*2 if st()['screen']=='sides']; time.sleep(1); ck(st()['screen']=='play','A on Play starts it')
     g.evaluate('TT.game.w.phaseT=.01'); time.sleep(.3); seat=lambda s:g.evaluate('s=>TT.game.opts.seats.findIndex(x=>x.src===s)',s)
     srcs=[s for s,_ in who()]
     for n,i in enumerate((2,5,1)): g.evaluate('([i,x,z])=>{P[i].axes[0]=x;P[i].axes[1]=z}',[i,[1,-1,0][n],[0,0,1][n]])

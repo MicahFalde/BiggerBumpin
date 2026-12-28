@@ -7,14 +7,14 @@
   const IT = TT.ITEM = {
     gap: [1.4, 2.6],        // seconds between pickup spawns
     first: 2.5,             // first spawn after "go"
-    grab: 2.1,              // pickup radius
+    grab: 5.4,              // from a pickup to the car's middle: a near miss counts, or on maps this size half the passes go by it. HALO in views/items.js draws it
     anchor: { time: 5, mass: 2.6 },
     horn: { reach: 9, push: 19, stun: .25, proof: 1.2 },
     kelp: { speed: 24, fly: 1, life: 6, r: 1.4, tangle: 1.9, proof: 1.8 },
     bubble: { time: 4, r: 1.25, mass: .8 },
     soap: { time: 2.6, every: .2, life: 7, r: 1.3 },
     spring: { time: 10, push: 17, pop: 7.5, launched: 1.2, proof: 1.5 },
-    magnet: { time: 10, reach: 15, rush: 45, top: 40, metal: 1.3, home: 6, far: 80 * TT.ROOM, tug: 12, pull: 50, grip: 260, lose: 12, cut: .22, knock: 9, slack: .25, shove: .32, shoveCap: 12, throw: .8, throwCap: 28 }, // rush, top: flying in from anywhere on the map. tug, pull, grip: holding it on the nose. shove, throw: what the landing does to the car, plain puck and metal
+    magnet: { time: 10, reach: 15, rush: 100, near: 100, top: 62, metal: 1.3, home: 9, second: .3, trail: 24, tow: 70, far: 80 * TT.ROOM, tug: 12, pull: 50, grip: 260, lose: 12, cut: .22, knock: 9, slack: .25, shove: .32, shoveCap: 17, throw: .8, throwCap: 38 }, // rush, top: flying in from anywhere on the map, near: that much more close up, metal: times that for a heavy puck; second: what a magnet farther off still adds. trail, tow: a metal puck following its car, top speed and pull. tug, pull, grip: holding it on the nose. shove, throw: what the landing does to the car, plain puck and metal
     heavy: { time: 8, mass: 30, drag: 1.6 },
     shield: { time: 7, reach: 3.4, speed: 30 }
   };
@@ -104,16 +104,21 @@
   TT.puckPull = function (w, p, dt) {
     const M = IT.magnet, r = p.r || .75, on = t => t.state === 'drive' && t.fx.magnet > 0;
     p.slack = Math.max(0, (p.slack || 0) - dt); if (p.heavy > 0) { p.heavy = Math.max(0, p.heavy - dt); if (!w.tubs.some(on)) { const k = Math.exp(-IT.heavy.drag * dt); p.vx *= k; p.vz *= k; } }
+    p.top = w.tubs.some(on) ? M.top : 0; // the modes let it fly past their own limit while a magnet has it
+    let first = null, best = 1e9; for (const t of w.tubs) if (on(t)) { const d = t.held === p ? -1 : Math.hypot(p.x - t.x, p.z - t.z); if (d < best) { best = d; first = t; } } // two magnets even out and the puck hangs between them, so the one that has it, or is nearest, wins
     for (const t of w.tubs) {
       t.link = null; if (!on(t)) t.held = null; if (t.state !== 'drive' || !(t.fx.magnet > 0 || t.fx.shield > 0)) continue;
       if (t.fx.magnet > 0) {
         if (Math.hypot(p.x - t.x, p.z - t.z) < M.reach && w.tubs.some(o => o !== t && o.state === 'drive' && !(w.mode.teams && o.team === t.team) && Math.hypot(o.vx, o.vz) > M.knock && TT.touch(o, p.x, p.z, r + .55))) { p.slack = M.slack; t.held = null; }
-        if (t.held && (t.held !== p || Math.hypot(p.x - t.x, p.z - t.z) > M.lose)) t.held = null;
+        if (t.held && (t.held !== p || !(p.heavy > 0) && Math.hypot(p.x - t.x, p.z - t.z) > M.lose)) t.held = null;
         const off = t.held ? 1.4 * t.r + r + .3 : 0, q = { x: t.x + Math.cos(t.a) * off, z: t.z + Math.sin(t.a) * off }; if (p.fence) p.fence(t, q); // at the car until it has hit; after that at a spot clear of the nose
-        const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), near = Math.max(0, 1 - d / M.reach) ** 2, hold = p.slack > 0 ? M.cut : 1; if (d < .05 || d > M.far) continue;
+        const nx = q.x - p.x, nz = q.z - p.z, d = Math.hypot(nx, nz), near = Math.max(0, 1 - d / M.reach) ** 2, hold = (p.slack > 0 ? M.cut : 1) * (t === first ? 1 : M.second); if (d < .05 || d > M.far) continue;
         t.link = { p, near, cut: p.slack > 0, far: d >= M.reach };
+        if (t.held && p.heavy > 0) { // metal: it lags behind and never holds the car back, but it keeps coming
+          const gap = Math.hypot(p.x - t.x, p.z - t.z) - t.r * 1.4 - r, v = Math.min(M.trail, Math.max(0, gap) * 5), k = Math.min(1, M.tow * dt / (Math.hypot(nx / d * v - p.vx, nz / d * v - p.vz) || 1)); p.vx += (nx / d * v - p.vx) * k; p.vz += (nz / d * v - p.vz) * k; continue;
+        }
         if (t.held) { const k = (M.tug + (M.pull - M.tug) * Math.sqrt(near) + M.grip * near) * Math.min(1, d) * dt, s = 1 - Math.exp(-(2 + 16 * near) * dt); p.vx += nx / d * k + (t.vx - p.vx) * s; p.vz += nz / d * k + (t.vz - p.vz) * s; continue; }
-        const ux = nx / d, uz = nz / d, inn = p.vx * ux + p.vz * uz, k = Math.max(0, Math.min(M.rush * (p.heavy > 0 ? M.metal : 1) * hold * dt, M.top - inn)), s = 1 - Math.exp(-M.home * hold * dt), side = (p.vx - t.vx) * -uz + (p.vz - t.vz) * ux;
+        const ux = nx / d, uz = nz / d, inn = p.vx * ux + p.vz * uz, k = Math.max(0, Math.min((M.rush + M.near * near) * (p.heavy > 0 ? M.metal : 1) * hold * dt, M.top - inn)), s = 1 - Math.exp(-M.home * hold * dt), side = (p.vx - t.vx) * -uz + (p.vz - t.vz) * ux;
         p.vx += ux * k + uz * side * s; p.vz += uz * k - ux * side * s; // only the sideways part is damped, or it would circle the car
       }
       else { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1; if (d < IT.shield.reach + r) TT.puckKick(w, t, p, dx / d, dz / d); }
@@ -170,8 +175,8 @@
     const ok = []; for (const c of S.seen) if (c.state === 'ok') ok.push(c); // only hatches a tub has driven on: never outside the boards
     for (let n = 0; n < 14 && ok.length; n++) {
       const c = ok[Math.floor(w.rnd() * ok.length)];
-      if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 4)) || have.some(p => near(p, c.x, c.z, 5))) continue;
-      if (w.walls.some(s => wallNear(s, c.x, c.z))) continue;
+      if (!solid(w, c.x, c.z) || w.tubs.some(t => t.state === 'drive' && near(t, c.x, c.z, 9)) || have.some(p => near(p, c.x, c.z, 11))) continue; // clear of IT.grab, or it is taken the moment it lands
+      if (w.walls.some(s => wallNear(s, c.x, c.z)) || w.walls.some(s => s.kind === 'net') && w.arena.rink && Math.abs(c.x) > w.arena.rink.GX && Math.abs(Math.abs(c.z) - Math.abs(w.arena.rink.GZ)) < w.arena.rink.GOAL) continue; // nor inside a goal
       w.addProp({ kind: 'pickup', x: c.x, z: c.z, step: pickupStep, gives: w.mode.puck && w.rnd() < .62 ? ['magnet', 'shield', 'heavy'][Math.floor(w.rnd() * 3)] : null }); w.emit('spawn', { kind: 'pickup', x: c.x, z: c.z }); return;
     }
     S.next = .5; // nowhere free yet: look again soon

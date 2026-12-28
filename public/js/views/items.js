@@ -42,6 +42,7 @@
   const PAL = TT.PAL, C = PAL.itemv = { glass: 0x4fb9b4, rope: 0xead6a0, ring: 0xf2b632, kelp: 0x2f9e5b, kelpLeaf: 0x4fb9b4, cork: 0xf2b632, soap: 0xfbf8ee, suds: 0x8fd3e8, iron: 0x3d4b4d, spring: 0xf2b632, pad: 0xe4572e, bubble: 0x8fd3e8, wave: 0xf4f1e6, brass: 0xe0a83c };
   const UP = new T.Vector3(0, 1, 0), M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), S = new T.Vector3(), E = new T.Euler();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const HALO = TT.ITEM.grab / .95; // the ring's own radius is .95: this draws it as wide as IT.grab, so the middle of the car inside it takes the pickup
   let st = null;
 
   function mergeInto(list) { // [[geometry, pos, rot, scale]] -> one geometry
@@ -134,7 +135,7 @@
       let n = 0, ns = 0, nd = 0, nk = 0, nm = 0, ng = 0, nh = 0, nw = 0, nr = 0;
       for (const p of w.props) {
         if (p.kind === 'pickup' && p.gives) {
-          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = still.matches ? .4 : Math.sin(t0 * 1.4 + p.id) * .5, grow = Math.min(1, p.age * 3) * 1.7, k = grow * (1 + Math.sin(t0 * 2.6 + p.id) * .06);
+          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = still.matches ? .4 : Math.sin(t0 * 1.4 + p.id) * .5, born = Math.min(1, p.age * 3), grow = born * 3.2, k = born * HALO * (1 + Math.sin(t0 * 2.6 + p.id) * .04);
           if (p.gives === 'magnet' && ng < 8) { put(s.gv.magnet, ng, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.tips, ng, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.mring, ng++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
           else if (p.gives === 'shield' && nh < 8) { put(s.gv.shield, nh, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.star, nh, p.x, y + 1.35 + b, p.z, -.95, sp, 0, grow); put(s.gv.sring, nh++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
           else if (p.gives === 'heavy' && nw < 10) { put(s.gv.weight, nw++, p.x, y + 1.25 + b, p.z, -.35, sp, 0, grow); put(s.gv.wring, nr++, p.x, y + .08, p.z, Math.PI / 2, 0, 0, k); }
@@ -142,9 +143,9 @@
           const y = floorY(w, p.x, p.z) + (p.y || 0) + (p.kind === 'ball' ? p.r * 2 : .45), age = TT.ITEM.heavy.time - p.heavy, fall = Math.max(0, 1 - age * 4) ** 2 * 7, sh = p.heavy < 1.4 && !still.matches ? Math.sin(t0 * 40) * .07 : 0, k = (p.r || 1) * 1.15 * Math.min(1, p.heavy * 5);
           put(s.gv.weight, nw++, p.x + sh, y + .45 * k + fall, p.z, 0, .5, 0, k); put(s.gv.wring, nr++, p.x, floorY(w, p.x, p.z) + .07, p.z, Math.PI / 2, 0, 0, 1.15 + .55 * (p.r || 1));
         } else if (p.kind === 'pickup' && n < 16) {
-          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = t0 * 1.3 + p.id, grow = Math.min(1, p.age * 3);
+          const y = floorY(w, p.x, p.z), b = Math.sin(t0 * 2.6 + p.id) * .14, sp = t0 * 1.3 + p.id, born = Math.min(1, p.age * 3), grow = born * 2.4;
           put(s.pk.glass, n, p.x, y + 1.05 + b, p.z, 0, sp, 0, grow); put(s.pk.net, n, p.x, y + 1.05 + b, p.z, 0, sp, 0, grow);
-          put(s.pk.ring, n, p.x, y + .08, p.z, Math.PI / 2, 0, 0, grow * (1 + Math.sin(t0 * 2.6 + p.id) * .06)); n++;
+          put(s.pk.ring, n, p.x, y + .08, p.z, Math.PI / 2, 0, 0, born * HALO * (1 + Math.sin(t0 * 2.6 + p.id) * .04)); n++;
         } else if (p.kind === 'soap' && ns < 160) {
           const y = floorY(w, p.x, p.z), k = Math.min(1, p.age * 6) * Math.min(1, p.life / 1.2);
           put(s.soap.pad, ns, p.x, y + .03, p.z, 0, p.spin, 0, p.r * k * .9, 1, p.r * k * .75);

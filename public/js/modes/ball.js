@@ -2,7 +2,7 @@
 // w.m.goals = [team 0 score, team 1 score] (the HUD reads it); w.m.nets = the two goal mouths.
 // Events: 'goal' {team (that scored), by, x, z}, 'ballOut' {x,z}, 'kick' {id,power,x,z}.
 (function (g) {
-  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 30, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8 };
+  const TT = g.TT, K = TT.kit, TIME = 90, BR = 1.5, BM = .38, CAP = 42, PHYS = { fric: .55, bounce: .55, slope: 1, wall: .8 };
   // The goal team k defends is goals[k]; the ball beyond its line, inside the mouth, is a goal for the other team.
   function setGoals(w) {
     const gs = K.goals(w).slice(0, 2), ax = (gs[0].axis || 'x') === 'z' ? 'z' : 'x';
@@ -25,7 +25,7 @@
   }
   function stepBall(w, p, dt) {
     TT.puckPull(w, p, dt); K.roll(w, p, dt, PHYS);
-    const v = Math.hypot(p.vx, p.vz); if (v > CAP) { p.vx *= CAP / v; p.vz *= CAP / v; }
+    const v = Math.hypot(p.vx, p.vz), top = Math.max(CAP, p.top || 0); if (v > top) { p.vx *= top / v; p.vz *= top / v; }
     const m = w.m; if (w.phase !== 'play') return;
     for (let k = 0; k < 2; k++) if (past(m.nets[k], p)) {
       const team = 1 - k; m.goals[team]++; p.dead = true; m.ball = null; m.wait = 2.4;

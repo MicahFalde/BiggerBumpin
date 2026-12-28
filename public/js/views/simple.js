@@ -24,7 +24,7 @@
   const look = {
     ownWalls: true,
     build(v, w) {
-      const m = w.arena.plain, G = v.arena, open = w.mode.openEdge, D = plan(m), kind = m.mat || 'concrete', skin = TT.surface(kind), wall = TT.mat(wallAt(m.wall), { roughness: .4 }), glow = new T.MeshBasicMaterial({ color: TT.col(neon(m.wall)), fog: false }), light = TT.mat(new T.Color(m.wall).lerp(new T.Color(0xffffff), .28).getHex(), { roughness: .5 });
+      const m = w.arena.plain, G = v.arena, open = w.mode.openEdge, D = plan(m), kind = m.mat || 'concrete', day = m.paint && m.paint !== 'neon', shade = day ? c => c : night, skin = TT.surface(kind), wall = TT.mat(day ? m.wall : wallAt(m.wall), { roughness: .4 }), glow = new T.MeshBasicMaterial({ color: TT.col(neon(m.wall)), fog: false }), light = TT.mat(new T.Color(m.wall).lerp(new T.Color(0xffffff), .28).getHex(), { roughness: .5 });
       const add = (geo, mat, x, y, z, par) => { const o = new T.Mesh(geo, mat); o.position.set(x || 0, y || 0, z || 0); o.castShadow = o.receiveShadow = true; (par || G).add(o); return o; };
       const flat = (shape, depth, top, mat, bev) => { const o = add(new T.ExtrudeGeometry(shape, bev ? { depth: depth - bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 2, curveSegments: 6 } : { depth, bevelEnabled: false }), mat, 0, top - depth, 0); o.rotation.x = -PI / 2; return o; };
       const lay = (shape, mat, y) => { const o = add(new T.ShapeGeometry(shape, 24), mat, 0, y, 0); o.rotation.x = -PI / 2; o.castShadow = false; return o; };
@@ -32,11 +32,11 @@
       const c = TT.col(night(m.floor)), d = c.clone().multiplyScalar(.93); for (let i = 0; i < v.boards.count; i++) v.boards.setColorAt(i, ((v.cellList[i >> 2].key.split(',').reduce((a, b) => a + +b, 0)) & 1) ? c : d); v.boards.instanceColor.needsUpdate = true;
       const rounds = (m.holes || []).map(([x, z, r]) => new T.Path().absarc(x, -z, r, 0, PI * 2, true));
       if (!open) {
-        const floor = TT.mat(night(m.floor), Object.assign({ map: skin, bumpMap: skin, bumpScale: kind === 'ice' || kind === 'terrazzo' ? .01 : .05 }, TT.SHEEN[kind])), s = solid(m.loops());
+        const floor = TT.mat(shade(m.floor), Object.assign({ map: skin, bumpMap: skin, bumpScale: kind === 'ice' || kind === 'terrazzo' ? .01 : .05 }, TT.SHEEN[kind])), s = solid(m.loops());
         for (const q of s) for (const [a, b, e, f] of m.pits || []) q.holes.push(new T.Path(pts([[a, b], [a, f], [e, f], [e, b]]))); for (const h of rounds) { const p = h.getPoint(0), o = m.loops().findIndex(l => S.poly(l.out)(p.x, -p.y) < 0); (s[o] || s[0]).holes.push(h); }
         flat(s, 7, -.02, [floor, wall]);
-        flat(solid(D.rim), 8.1, 1.1, wall, .16); lay(solid(D.tube), glow, 1.115).receiveShadow = false; mark(solid(D.lane), 0xf3efdc, .012, .42);
-        const cover = add(new T.PlaneGeometry(80 * TT.ROOM, 47 * TT.ROOM), new T.MeshBasicMaterial({ map: D.shade, transparent: true, depthWrite: false }), 0, .004, 0); cover.rotation.x = -PI / 2; cover.castShadow = cover.receiveShadow = false; cover.renderOrder = -2;
+        flat(solid(D.rim), 8.1, 1.1, wall, .16); lay(solid(D.tube), glow, 1.115).receiveShadow = false; if (m.paint) TT.rinkPaint(m, w.arena.rink, { mark, flat, solid, add, G }); else mark(solid(D.lane), 0xf3efdc, .012, .42);
+        const cover = add(new T.PlaneGeometry(80 * TT.ROOM, 47 * TT.ROOM), new T.MeshBasicMaterial({ map: D.shade, transparent: true, depthWrite: false }), 0, .004, 0); cover.rotation.x = -PI / 2; cover.castShadow = cover.receiveShadow = false; cover.renderOrder = -2; cover.visible = !day; // white ice stays white right up to the boards
         const foam = add(new T.ShapeGeometry(solid(D.foam)), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2, depthWrite: false }), 0, -5.12, 0); foam.rotation.x = -PI / 2; foam.castShadow = foam.receiveShadow = false; v.foam = foam;
       }
       const bar = (q, r, h, mat, par) => { const L = Math.hypot(q[2] - q[0], q[3] - q[1]), s = new T.Shape(); s.absarc(L / 2, 0, r, -PI / 2, PI / 2); s.absarc(-L / 2, 0, r, PI / 2, PI * 1.5); const o = add(new T.ExtrudeGeometry(s, { depth: h - .14, bevelEnabled: true, bevelThickness: .14, bevelSize: .14, bevelOffset: -.14, bevelSegments: 2, curveSegments: 8 }), mat, (q[0] + q[2]) / 2, 0, (q[1] + q[3]) / 2, par); o.rotation.set(-PI / 2, 0, -Math.atan2(q[3] - q[1], q[2] - q[0])); return o; };

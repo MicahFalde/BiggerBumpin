@@ -1,5 +1,5 @@
 // How wide a car every map lets through: the tightest gap on the roomiest way between the two sides. node test/lanes.js [least]
-const J=__dirname+'/../public/js/';for(const f of['config','catalog','sim','items','bots','arenas/simple','arenas/weird','modes/hill'])require(J+f+'.js');
+const J=__dirname+'/../public/js/';for(const f of['config','catalog','sim','items','bots','arenas/simple','arenas/weird','arenas/winter','modes/hill'])require(J+f+'.js');
 const LEAST=+process.argv[2]||0,S=.75,out=[];
 for(const a of Object.values(TT.arenas)){const m=a.plain;if(!m)continue;const g=new Map(),K=(i,k)=>i+','+k,F=a.frame;
   for(let i=Math.floor(-F.x/S);i<=F.x/S;i++)for(let k=Math.floor(-F.z/S);k<=F.z/S;k++)if(a.has(i*S,k*S))g.set(K(i,k),m.clear(i*S,k*S));

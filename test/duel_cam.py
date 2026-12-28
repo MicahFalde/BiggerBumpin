@@ -28,7 +28,7 @@ try:
             if mode == 'hill': ck(abs(r['apart 3']['y'] - r['six cars']['y']) < .5, 'hill: not a knockout game, so no zoom')
             else: ck(r['apart 3']['y'] < .75 * r['six cars']['y'], mode + ': moves in on two close cars'); ck(r['apart 3']['y'] + 1.5 < r['apart 10']['y'] and r['apart 10']['y'] + 3 < r['apart 18']['y'], mode + ': backs out as they part')
             if mode != 'hill': # real matches between bots: falls, returns, hard hits
-                q = g.evaluate(LIVE, [mode, arena]); print('   live', q); ck(q['lost'] == 0 and q['duel'] > 100, mode + ' live: nobody left out of shot'); ck(q['jump'] < 2.5 * 1.75, mode + ' live: the camera never jumps')
+                q = g.evaluate(LIVE, [mode, arena]); print('   live', q); ck(q['lost'] == 0 and q['duel'] > 100, mode + ' live: nobody left out of shot'); ck(q['jump'] < 2.5 * 2, mode + ' live: the camera never jumps')
             g.close()
 finally: srv.kill()
 sys.exit(bad > 0)

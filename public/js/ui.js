@@ -42,7 +42,8 @@
     k: '<svg viewBox="0 0 24 24" class="gl"><rect x="2" y="6" width="20" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     b: '<svg viewBox="0 0 24 24" class="gl"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 10.5h.01M15.5 10.5h.01M8.5 15c2 1.6 5 1.6 7 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
   };
-  const chip = (slot, name) => `<span class="chip" style="--s:${seatCol(slot)};--si:${inkOn(seatCol(slot))}"><b>${slot + 1}</b>${name != null ? `<span>${esc(name)}</span>` : ''}</span>`;
+  const chipCol = slot => { const i = cur === 'play' && M && M.kind !== 'bg' ? M.opts.seats.findIndex(q => q.slot === slot) : -1; return i < 0 ? seatCol(slot) : slotColOfTub(i); }; // during a team match the news wears the sides' colors too
+  const chip = (slot, name, col = chipCol(slot)) => `<span class="chip" style="--s:${col};--si:${inkOn(col)}"><b>${slot + 1}</b>${name != null ? `<span>${esc(name)}</span>` : ''}</span>`;
   const itemIcon = id => {
     if (!id) return '';
     if (TT.itemIcon) { try { const r = TT.itemIcon(id); if (typeof r === 'string') return r; if (r && r.outerHTML) return r.outerHTML; } catch (e) { /* text instead */ } }
@@ -163,8 +164,8 @@
     if (s.ready) return isCap(s.src) && allReady() ? ACT.next() : undefined; s.ready = true; s.row = lastRow(s); au('sfx', 'ok'); render();
     goOn();
   }
-  const lobby = () => cur === 'join' || cur === 'sides'; // the screens where everybody has to be ready
-  const goOn = () => setTimeout(() => { if (cur === 'sides' && !layer && !V && allReady()) return startSides(); if (cur === 'join' && !layer && allReady() && !spare()) ACT.next(); }, 450);
+  const lobby = () => cur === 'join' || cur === 'sides'; // the screens before a match, where who is here can still change
+  const goOn = () => setTimeout(() => { if (cur === 'join' && !layer && allReady() && !spare()) ACT.next(); }, 450);
   function seatPhone(m) {
     const src = 'p' + m.seat; let i = slotOf(src);
     if (i < 0) { i = freeSlot(m.seat); if (i < 0) return; L.slots[i] = { src, kind: 'p' }; au('sfx', 'join', { n: i }); L.total = Math.max(L.total, players()); }
@@ -268,11 +269,11 @@
     if (kind !== 'bg') {
       buildHud(); buildTags(); musicN++;
       au('music', ['match1', 'match2', 'match3'][musicN % 3]);
-      opts.seats.forEach((s, i) => { if (s.src && s.src[0] === 'p') TT.net.toPad(+s.src.slice(1), { t: 'state', s: 'play', num: s.slot, color: seatCol(s.slot), score: 0, place: 0, ride: TT.ride }); });
+      opts.seats.forEach((s, i) => { if (s.src && s.src[0] === 'p') TT.net.toPad(+s.src.slice(1), { t: 'state', s: 'play', num: s.slot, color: slotColOfTub(i), score: 0, place: 0, ride: TT.ride }); });
     }
     return true;
   }
-  const slotColOfTub = i => seatCol(M.opts.seats[i].slot);
+  const slotColOfTub = i => { const w = G.w; return w && w.mode.teams ? TEAM()[w.tubs[i].team] : seatCol(M.opts.seats[i].slot); }; // with sides, a car's number wears its side's color, like the car
   const nameOfTub = i => M.opts.seats[i].name;
 
   G.on((e, w) => {
@@ -332,7 +333,7 @@
   function buildHud() {
     const w = G.w, S = M.opts.seats, max = w.mode.max | 0, lives = Math.min(9, w.mode.lives | 0), ten = w.mode.hp || w.mode.charge;
     hudEl.innerHTML = `<div class="hclock">${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[0]}">0</b>` : ''}<b class="clock"></b>${teamGoals(w) ? `<b class="tg" style="--t:${TEAM()[1]}">0</b>` : ''}<span class="rnd"></span></div><div class="feed"></div><div class="ban"></div><div class="aim"><b class="big">${esc(w.mode.name)}</b><span>${esc(w.mode.goal || '')}</span></div>
-      <div class="cards">${w.tubs.map((t, i) => `<div class="pc${ten ? ' ten' : ''}" data-i="${i}" style="--s:${seatCol(S[i].slot)};--si:${inkOn(seatCol(S[i].slot))}${w.mode.teams ? `;--t:${TEAM()[t.team] || 'transparent'}` : ''}">
+      <div class="cards">${w.tubs.map((t, i) => `<div class="pc${ten ? ' ten' : ''}" data-i="${i}" style="--s:${slotColOfTub(i)};--si:${inkOn(slotColOfTub(i))}${w.mode.teams ? `;--t:${TEAM()[t.team] || 'transparent'}` : ''}">
         <b class="num">${S[i].slot + 1}</b><span class="nm"><span class="nt">${esc(S[i].name)}</span>${S[i].src ? '' : GLYPH.b}</span>
         <span class="sc">${max && max <= 7 ? `<span class="pips">${'<i></i>'.repeat(max)}</span>` : '<b>0</b>'}${lives ? `<span class="lv">${'<i></i>'.repeat(lives)}</span>` : ''}</span>
         <span class="it"></span>${ten ? `<span class="nt10 ${w.mode.hp ? 'hp' : 'chg'}">${'<i></i>'.repeat(10)}</span>` : ''}<span class="bst"><i></i></span></div>`).join('')}</div>`;
@@ -341,7 +342,7 @@
     if (w.mode.teams) hudEl.querySelector('.cards').classList.add('teams');
   }
   function buildTags() {
-    tagsEl.innerHTML = M.opts.seats.map(s => `<div class="tag" style="--s:${seatCol(s.slot)};--si:${inkOn(seatCol(s.slot))}"><b>${s.slot + 1}</b><span>${esc(s.name)}</span></div>`).join('');
+    tagsEl.innerHTML = M.opts.seats.map((s, i) => `<div class="tag" style="--s:${slotColOfTub(i)};--si:${inkOn(slotColOfTub(i))}"><b>${s.slot + 1}</b><span>${esc(s.name)}</span></div>`).join('');
     M.tags = [...tagsEl.children];
   }
   function banner(text, col, secs, sub) {
@@ -684,35 +685,36 @@
   }
   function slide(s, to) {
     if (to === (s.side == null ? null : s.side)) return; if (to != null && onSide(to) >= SIDE) { au('sfx', 'back'); return; }
-    s.side = to; s.ready = false; au('sfx', 'move'); redrawSides();
+    s.side = to; au('sfx', 'move'); redrawSides();
   }
-  function sideReady(s, toggle) {
-    if (s.ready) { if (!toggle) return; s.ready = false; au('sfx', 'back'); return redrawSides(); }
-    if (s.side == null) s.side = onSide(1) < onSide(0) ? 1 : 0; // still in the middle: the side with fewer people
-    s.ready = true; au('sfx', 'ok'); redrawSides(); goOn();
+  // Nobody readies up here: once everyone has a side, the captain starts.
+  const unsided = () => seated().filter(s => s.side == null), sidesSet = () => seated().length > 0 && !unsided().length;
+  function sideGo(s) {
+    if (s && s.side == null) return slide(s, onSide(1) < onSide(0) ? 1 : 0); // still in the middle: the side with fewer people
+    if (s && !isCap(s.src)) return notYou(); if (!sidesSet() || layer || V) { au('sfx', 'back'); return; } au('sfx', 'ok'); startSides();
   }
   const nudge = (s, d) => slide(s, s.side == null ? (d < 0 ? 0 : 1) : (s.side === 0) === (d > 0) ? null : s.side);
   SCR.sides = {
     enter() { L.slots.forEach(s => { if (s) { s.ready = false; s.type = null; } }); if (T) startBg(T.mode, T.arena); },
     back() { T = null; if (P && !P.i) P = null; bgPick(); go('pick'); },
     html() {
-      const col = TEAM(), wait = L.slots.filter(s => s && !s.off && !s.ready), rows = lineup().sort((a, b) => !a.src - !b.src || a.slot - b.slot);
+      const col = TEAM(), wait = unsided(), cap = captain(), rows = lineup().sort((a, b) => !a.src - !b.src || a.slot - b.slot);
       return `<section class="sides">${TEAMN.map((n, t) => `<div class="half" style="--t:${col[t]};--ti:${inkOn(col[t])}"><h2 class="big">${n}</h2></div>`).join('')}
         <div class="lanes">${rows.map(x => { const s = x.src ? L.slots[x.slot] : null, at = x.team == null ? 'mid' : x.team ? 'right' : 'left';
-          return `<div class="slider ${at}${s ? '' : ' bot'}" data-slot="${x.slot}">${s ? `<button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="-1" aria-label="left" ${at === 'left' ? 'disabled' : ''}>${ARW(-1)}</button>` : ''}${chip(x.slot, x.name)}${s ? `<button type="button" tabindex="-1" class="rdy ${s.ready ? 'yes' : ''}" data-act="sideready" data-slot="${x.slot}">${s.kind === 'g' && !s.ready ? '<kbd class="pad y">Y</kbd><kbd class="pad b">B</kbd>' : ''}${s.ready ? 'Ready' : 'Ready up'}</button><button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="1" aria-label="right" ${at === 'right' ? 'disabled' : ''}>${ARW(1)}</button>` : GLYPH.b}</div>`; }).join('')}</div></section>
-        <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : ''}</footer>`;
+          return `<div class="slider ${at}${s ? '' : ' bot'}" data-slot="${x.slot}">${s ? `<button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="-1" aria-label="left" ${at === 'left' ? 'disabled' : ''}>${ARW(-1)}</button>` : ''}${chip(x.slot, x.name)}${s ? `<button type="button" tabindex="-1" data-act="slide" data-slot="${x.slot}" data-dir="1" aria-label="right" ${at === 'right' ? 'disabled' : ''}>${ARW(1)}</button>` : GLYPH.b}</div>`; }).join('')}</div></section>
+        <footer class="bar">${btn('back', 'back', ARW(-1), { cls: 'small icon', attrs: 'aria-label="back"' })}${wait.length ? `<div class="wait"><span>Waiting for</span>${wait.map(s => chip(L.slots.indexOf(s), s.name)).join('')}</div>` : `${btn('sidego', 'sidego', (cap && cap.kind === 'g' ? '<kbd class="pad y">Y</kbd>' : '') + 'Start', { cls: 'go', attrs: 'data-first data-primary' })}`}</footer>`;
     },
     nav(src, act) {
       const i = slotOf(src); if (i < 0) { if (act === 'ok' && src[0] === 'g') { join(src); return true; } return false; }
       const s = L.slots[i];
       if (act === 'left' || act === 'right') nudge(s, act === 'left' ? -1 : 1);
-      else if (act === 'b' || act === 'ok' && s.kind === 'k') sideReady(s, true); else if (act === 'y' || act === 'start' && s.kind === 'k') sideReady(s);
-      else if (act === 'back') { if (s.ready) sideReady(s, true); else if (mayRun(src)) back(); else notYou(); }
+      else if (act === 'b' || act === 'y' || act === 'start' || act === 'ok') sideGo(s);
+      else if (act === 'back') { if (mayRun(src)) back(); else notYou(); }
       return true;
     }
   };
   ACT.slide = el => { const s = L.slots[+el.dataset.slot]; if (s) nudge(s, +el.dataset.dir); };
-  ACT.sideready = el => { const s = L.slots[+el.dataset.slot]; if (s) sideReady(s, true); };
+  ACT.sidego = () => sideGo(null);
 
   // Match
   SCR.play = { html: () => '', back() {} };
@@ -843,7 +845,7 @@
   let first = true;
   TT.net.on('seats', () => { if (first) { first = false; if (!party()) { dropPhones(); return; } } L.slots.forEach(s => { if (s && s.kind === 'p' && !TT.net.seats[+s.src.slice(1)]) s.off = true; }); for (const k in TT.net.seats) seatPhone(Object.assign({ seat: +k }, TT.net.seats[k])); if (cur === 'join') render(); else if (cur === 'title' && L.slots.some(s => s && s.kind === 'p' && !s.off)) go('join'); });
   for (const t of ['joined', 'look', 'back']) TT.net.on(t, m => { seatPhone(m); if (lobby()) render(); else if (cur === 'title') go('join'); });
-  TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i < 0) return; const s = L.slots[i]; s.off = true; if (lobby()) { render(); if (cur === 'sides') goOn(); } tellPhones();
+  TT.net.on('drop', m => { const i = slotOf('p' + m.seat); if (i < 0) return; const s = L.slots[i]; s.off = true; if (lobby()) render(); tellPhones();
     setTimeout(() => { if (L.slots[i] === s && s.off && !party()) { L.slots[i] = null; TT.net.release(m.seat); if (cur === 'join') { render(); goOn(); } } }, 8000); }); // gone for good before a party starts: the seat is free again
   TT.net.on('left', m => { const i = slotOf('p' + m.seat); if (i >= 0) { L.slots[i] = null; au('sfx', 'leave'); if (lobby()) { render(); goOn(); } tellPhones(); } });
   // Phones steer cars with the stick and buttons, and steer the menus only through plain named buttons on their own menu
@@ -857,7 +859,7 @@
     if (cur === 'play') return Object.assign(base, { go: mayResume(s.src), at: layer ? 'paused' : seated ? 'play' : 'next' });
     if (cur === 'results' && M && M.kind === 'party') return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'results', last: P.i >= P.of });
     if (cur === 'board') { const e = standings().find(x => x.slot === i); return Object.assign(base, performance.now() < calm ? { at: 'hold' } : { at: 'board', place: e ? e.place + 1 : 0, pts: e ? e.pts : 0 }); }
-    if (cur === 'sides' && !layer) return Object.assign(base, { at: 'sides', ready: !!s.ready, side: s.side == null ? -1 : s.side, teams: TEAMN.map((n, t) => [n, TEAM()[t], inkOn(TEAM()[t])]) });
+    if (cur === 'sides' && !layer) return Object.assign(base, { at: 'sides', go: sidesSet(), wait: unsided().map(x => x.name), side: s.side == null ? -1 : s.side, teams: TEAMN.map((n, t) => [n, TEAM()[t], inkOn(TEAM()[t])]) });
     if (!inSetup()) return Object.assign(base, { at: 'away' });
     if (cur === 'join') return Object.assign(base, { at: 'lobby', ready: !!s.ready, crew: humans().map(x => [x.name, !!x.ready]) });
     const names = l => l.map(x => [x.id, x.name]);
@@ -874,7 +876,7 @@
     if (a === 'pause') { if (cur === 'play' && !layer && inMatch() && M.opts.seats.some(x => x.src === 'p' + m.seat)) pause('p' + m.seat); return; }
     if (a === 'callvote') return callVote(); if (a === 'vote') { if (V) castVote('p' + m.seat, v); return; } if (V) return;
     if (a === 'resume') { if (cur === 'play' && layer && layer.back && mayResume('p' + m.seat)) layer.back(); return; }
-    if (cur === 'sides' && !layer) { const s = L.slots[i]; if (a === 'side') slide(s, v === '1' ? 1 : 0); else if (a === 'ready') sideReady(s, true); else if (a === 'change' && i === lead()) back(); return; }
+    if (cur === 'sides' && !layer) { const s = L.slots[i]; if (a === 'side') slide(s, v === '1' ? 1 : 0); else if (a === 'start') { if (i === lead()) sideGo(s); } else if (a === 'change' && i === lead()) back(); return; }
     if (a === 'ready') { const s = L.slots[i]; if (cur === 'join' && !layer) { if (s.ready) { s.ready = false; au('sfx', 'back'); render(); } else setReady(s); } return; }
     if (i !== lead()) return;
     if (a === 'quit') { if (cur === 'play' && layer) ACT.quit(); return; }

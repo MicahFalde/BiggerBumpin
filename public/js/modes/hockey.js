@@ -1,6 +1,6 @@
 // Hockey: two teams, one puck, first to 5 or most goals after two minutes. Level at the end: next goal wins.
 (function (g) {
-  const TT = g.TT, TIME = 120, WIN = 5, PR = 1.2, PM = .34, TOP = 40;
+  const TT = g.TT, TIME = 120, WIN = 5, PR = 1.2, PM = .34, TOP = 54;
   function drop(w) { // face-off
     const m = w.m; w.tubs.forEach(t => { if (t.state !== 'out') TT.place(w, t); });
     const [mx, mz] = w.arena.mid ? w.arena.mid(w) : [0, 0];
@@ -19,7 +19,7 @@
       const M = TT.puckMass(p, PM), J = -(1.75 + (t.boosting ? .35 : 0)) * v / (1 / M + 1 / t.mass); p.vx += nx * J / M; p.vz += nz * J / M; t.vx -= nx * J / t.mass; t.vz -= nz * J / t.mass;
       TT.puckKick(w, t, p, nx, nz); p.spin += (w.rnd() - .5) * 8; touch(w, t); if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id });
     }
-    const sp = Math.hypot(p.vx, p.vz); if (sp > TOP) { p.vx *= TOP / sp; p.vz *= TOP / sp; }
+    const sp = Math.hypot(p.vx, p.vz), top = Math.max(TOP, p.top || 0); if (sp > top) { p.vx *= top / sp; p.vz *= top / sp; }
     p.x += p.vx * dt; p.z += p.vz * dt; p.spin *= Math.exp(-dt);
     for (const s of TT.wallsNear(w, p.x, p.z)) {
       const dx = s.x2 - s.x1, dz = s.z2 - s.z1, u = TT.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / (dx * dx + dz * dz || 1), 0, 1);

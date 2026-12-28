@@ -1,5 +1,5 @@
 // Every map leaves room for what it claims: one piece, four clear starts a side, every hatch reachable, goals and a face-off spot where it has them. node test/maps_fit.js
-const J=__dirname+'/../public/js/';for(const f of['config','catalog','sim','items','bots','arenas/simple','arenas/weird','modes/hill'])require(J+f+'.js');let bad=0,n=0;
+const J=__dirname+'/../public/js/';for(const f of['config','catalog','sim','items','bots','arenas/simple','arenas/weird','arenas/winter','modes/hill'])require(J+f+'.js');let bad=0,n=0;
 for(const a of Object.values(TT.arenas)){n++;const e=[],m=a.plain,l=m.loops(),w=TT.createWorld({arena:a.id,mode:'hill',seed:1,items:false,seats:[{},{}]});
   if(l.length!==1)e.push('in '+l.length+' pieces');for(const o of l)for(const[x,z]of o.out)if(Math.abs(x)>36.05*TT.ROOM||Math.abs(z)>19.6*TT.ROOM){e.push('too big '+x.toFixed(1)+','+z.toFixed(1));break}
   const s=m.starts();for(const k of[0,1]){if(s[k].length<4)e.push('side '+k+' has '+s[k].length+' starts');for(const q of s[k]){if(!a.has(...q)||m.clear(...q)<2.3)e.push('start '+q+' clear '+m.clear(...q).toFixed(1));if(k?q[0]>=0:q[0]<=0)e.push('start on the wrong side '+q)}}
