@@ -16,6 +16,7 @@
     const m = w.m; m.keep = Math.max(0, m.keep - dt); TT.puckPull(w, p, dt);
     for (const t of w.flip ? w.tubs : w.tubs.slice().reverse()) {
       if (t.state !== 'drive' || Math.abs(t.y - p.y) > 1.2) continue; const h = TT.touch(t, p.x, p.z, PR); if (!h) continue;
+      const c = TT.puckCatch(w, t, p, h); if (c) { claim(w, t, p); if (c > 3) w.emit('puck', { x: p.x, z: p.z, power: c, by: t.id }); continue; }
       TT.puckPart(t, p, h.nx, h.nz, h.depth); const v = (p.vx - h.vx) * h.nx + (p.vz - h.vz) * h.nz;
       if (v < 0) { const M = TT.puckMass(p, PM), J = -(1.6 + (t.boosting ? .35 : 0)) * v / (1 / M + 1 / t.mass); p.vx += h.nx * J / M; p.vz += h.nz * J / M; t.vx -= h.nx * J / t.mass; t.vz -= h.nz * J / t.mass; p.spin += (w.rnd() - .5) * 8; TT.puckKick(w, t, p, h.nx, h.nz); if (v < -3) w.emit('puck', { x: p.x, z: p.z, power: -v, by: t.id }); }
       const was = m.own; claim(w, t, p); if (m.own !== was && !(t.fx.magnet > 0) && !(p.heavy > 0)) { const q = p.vx * h.nx + p.vz * h.nz; if (q < POP) { p.vx += h.nx * (POP - q); p.vz += h.nz * (POP - q); } }

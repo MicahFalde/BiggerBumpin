@@ -169,7 +169,7 @@
         f.hadFloat = !!fx.float && on;
         f.tangle.visible = on && !!fx.tangle; if (f.tangle.visible) { f.tangle.rotation.y = Math.sin(t0 * 6) * .2; f.tangle.position.y = .55 + Math.sin(t0 * 9) * .05; }
         const ending = v => v < 1.5 && !still.matches && Math.sin(t0 * 24) < -.2; // blinks before it runs out
-        f.magnet.visible = on && fx.magnet > 0 && !ending(fx.magnet); if (on && fx.magnet > 0 && (f.pull -= dt) <= 0) { f.pull = .45; ring(s, t.x, t.y + floorY(w, t.x, t.z) + .3, t.z, 4.6, 1.2, .5, PAL.coral, .75); }
+        f.magnet.visible = on && fx.magnet > 0 && !ending(fx.magnet); if (on && fx.magnet > 0 && (f.pull -= dt) <= 0) { const l = t.link, n = l && !l.cut ? l.near : 0, R = l ? (l.p.r || .75) : 0; f.pull = .45 - .2 * n; ring(s, t.x, t.y + floorY(w, t.x, t.z) + .3, t.z, 4.6, 1.2, .5, PAL.coral, .65 + .35 * n); if (l) ring(s, l.p.x, (l.p.y || 0) + floorY(w, l.p.x, l.p.z) + .3, l.p.z, R + 3, R, .5, PAL.coral, .65 + .35 * n); } // both ends glow, faster and brighter as they close
         if (f.magnet.visible) bolt(s, v, w, t, i, t.y + floorY(w, t.x, t.z), t0);
         f.bat = Math.max(0, f.bat - dt * 3); f.guard.visible = on && fx.shield > 0 && !ending(fx.shield); if (f.guard.visible) { f.guard.rotation.y = still.matches ? 0 : t0 * 1.8; f.guard.scale.setScalar(1 + f.bat * .5); }
         f.hornT = Math.max(0, f.hornT - dt); f.horn.visible = on && f.hornT > 0; if (f.horn.visible) { const k = Math.min(1, (1 - f.hornT) * 6) * Math.min(1, f.hornT * 4); f.horn.scale.set(k, k * (1 + Math.sin(t0 * 40) * .08), k); }
@@ -182,6 +182,7 @@
       const s = ensure(v), y = x => (w.floorAt(e.x, e.z) ? floorY(w, e.x, e.z) : -.2) + x;
       if (e.t === 'horn') { const f = tubFx(s, v, e.id); f.hornT = 1; ring(s, e.x, y(.5), e.z, 1.2, TT.ITEM.horn.reach, .7, C.wave, .85); ring(s, e.x, y(.35), e.z, 1, TT.ITEM.horn.reach * .7, .9, C.wave, .6); }
       if (e.t === 'get') ring(s, e.x, y(.4), e.z, .6, 2.2, .45, C.ring, .9);
+      if (e.t === 'slam') ring(s, e.x, y(.5), e.z, .8, e.heavy ? 7 : 4, .4, PAL.coral, 1);
       if (e.t === 'power') ring(s, e.x, y(.4), e.z, .6, 2.6, .45, e.gives === 'magnet' ? PAL.coral : C.glass, .9);
       if (e.t === 'heavy') { ring(s, e.x, y(.2), e.z, .8, 4.4, .55, PAL.mustard, .9); v.shake = Math.min(1.2, (v.shake || 0) + .6); }
       if (e.t === 'bat') { const f = tubFx(s, v, e.id); f.bat = 1; ring(s, e.x, y(.5), e.z, .5, 3.2, .35, C.glass, .9); }
