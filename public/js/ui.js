@@ -179,7 +179,7 @@
     const me = L.slots[i], S = M.opts.seats, had = S.find(x => x.src === me.src); if (had) return had.slot;
     let k = S.findIndex(x => !x.src && x.slot === i); if (k < 0) k = S.findIndex(x => !x.src && !L.slots[x.slot]); if (k < 0) return -1;
     const s = S[k]; if (s.team != null) me.side = s.team; s.src = me.src; s.name = me.name; if (s.slot !== i) { L.slots[i] = null; L.slots[s.slot] = me; }
-    const nm = M.cards[k].el.querySelector('.nm'); nm.innerHTML = `<span class="nt">${esc(s.name)}</span>`; M.tags[k].querySelector('span').textContent = s.name;
+    const nm = M.cards[k].el.querySelector('.nm'); nm.innerHTML = `<span class="nt">${esc(s.name)}</span>`; buildTags();
     return s.slot;
   }
   function changeRow(s, row, dir) {
@@ -269,10 +269,13 @@
     if (kind !== 'bg') {
       buildHud(); buildTags(); musicN++;
       au('music', ['match1', 'match2', 'match3'][musicN % 3]);
-      opts.seats.forEach((s, i) => { if (s.src && s.src[0] === 'p') TT.net.toPad(+s.src.slice(1), { t: 'state', s: 'play', num: s.slot, color: slotColOfTub(i), score: 0, place: 0, ride: TT.ride }); });
+      opts.seats.forEach((s, i) => { if (s.src && s.src[0] === 'p') TT.net.toPad(+s.src.slice(1), { t: 'state', s: 'play', num: s.slot, color: markOfTub(i), score: 0, place: 0, ride: TT.ride }); });
     }
     return true;
   }
+  // Everyone on a side drives the same color, so each person gets a color of their own that no side wears: on the big tag over the car, round the score card, and on the phone in their hand.
+  const MARKS = ['#ffd23f', '#3ecf6b', '#ff7ac8', '#ffffff', '#a06bff', '#3fe0e0', '#c98a4a', '#1c1c22'];
+  const markOfTub = i => { const w = G.w, q = M.opts.seats; return w && w.mode.teams && q[i].src ? MARKS[q.slice(0, i).filter(s => s.src).length % 8] : slotColOfTub(i); };
   const slotColOfTub = i => { const w = G.w; return w && w.mode.teams ? TEAM()[w.tubs[i].team] : seatCol(M.opts.seats[i].slot); }; // with sides, a car's number wears its side's color, like the car
   const nameOfTub = i => M.opts.seats[i].name;
   function gotTag(i, what) { const el = tagsEl.children[i], s = el && el.querySelector('span'); if (!s) return; s.textContent = what + '!'; clearTimeout(el.back); el.back = setTimeout(() => { s.textContent = nameOfTub(i); }, 1500); } // what a car just picked up, said on its own tag
@@ -343,8 +346,8 @@
     if (w.mode.teams) hudEl.querySelector('.cards').classList.add('teams');
   }
   function buildTags() {
-    tagsEl.innerHTML = M.opts.seats.map((s, i) => `<div class="tag" style="--s:${slotColOfTub(i)};--si:${inkOn(slotColOfTub(i))}"><b>${s.slot + 1}</b><span>${esc(s.name)}</span></div>`).join('');
-    M.tags = [...tagsEl.children];
+    tagsEl.innerHTML = M.opts.seats.map((s, i) => `<div class="tag${s.src ? ' me' : ''}" style="--s:${markOfTub(i)};--si:${inkOn(markOfTub(i))}"><b>${s.slot + 1}</b><span>${esc(s.name)}</span></div>`).join('');
+    M.tags = [...tagsEl.children]; if (G.w && G.w.mode.teams) M.cards.forEach((c, i) => { c.el.style.boxShadow = M.opts.seats[i] && M.opts.seats[i].src ? `0 0 0 .28rem ${markOfTub(i)}` : ''; });
   }
   function banner(text, col, secs, sub) {
     if (!M || !M.big) return;
@@ -387,6 +390,7 @@
       pv.boost = t.boosting;
       const slip = t.state === 'drive' && t.y < .1 ? Math.abs(-t.vx * Math.sin(t.a) + t.vz * Math.cos(t.a)) : 0; pv.sk = (pv.sk || 0) - dt; if (t.drift && slip > 4 && pv.sk <= 0) { pv.sk = .2; au('sfx', 'skid', { pan: Math.max(-1, Math.min(1, t.x / (22 * TT.ROOM))) * .6, power: Math.min(1, slip / 12) }); }
       const tag = M.tags[i]; if (tag) {
+        if (tag.lost !== !!t.lost) { tag.lost = !!t.lost; tag.classList.toggle('lost', tag.lost); tag.dataset.lost = sc && sc[0] === 'p' ? 'phone lost' : 'controller lost'; } // a bot is driving for them: say so, or they think the game lost their car
         const on = t.state === 'drive' && w.phase !== 'over';
         if (on) { const p = G.view.project(t.x, t.y + (w.mode.hp || w.mode.charge ? 4.05 : c.mark === 'bomb' ? 4.1 : c.mark === 'has' && w.mode.id === 'hill' ? 3.8 : c.mark === 'has' && w.mode.id === 'puffer' ? 5.35 : 2.3), t.z); tag.style.transform = `translate(${p.x | 0}px,${p.y | 0}px) translate(-50%,-100%)`; }
         if (tag.hidden === on) tag.hidden = !on;

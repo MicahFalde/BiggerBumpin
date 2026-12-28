@@ -85,7 +85,9 @@
     };
   }
   const later = () => { clearTimeout(retry); retry = setTimeout(open, Math.min(3000, 250 * 2 ** tries++)); };
+  let ver = 0; // of this page, as the laptop first told it; a different one later means the game was updated
   function hear(m) {
+    if (m.ver) { if (ver && m.ver !== ver) return location.reload(); ver = m.ver; }
     if (m.t === 'pong') { lastPong = performance.now(); rtt = lastPong - m.n; return; }
     if (m.t === 'ok') { if (m.back) { want = true; return join(true); } if (m.full) return full(); if (body.dataset.s !== 'make') show('make'); return; }
     if (m.t === 'no') {

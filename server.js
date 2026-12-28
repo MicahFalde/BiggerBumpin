@@ -90,6 +90,8 @@ server.on('upgrade', (req, sock, head) => {
     });
   } catch { sock.destroy(); }
 });
+// What the phone page is made of, as one number: a phone still showing an older page than this reloads itself.
+const padVer = () => { try { const d = path.join(__dirname, 'public/pad'); return Math.round(Math.max(...fs.readdirSync(d).map(f => fs.statSync(path.join(d, f)).mtimeMs))); } catch { return 0; } };
 function onHost(ws) {
   if (host) { const old = host; host = null; old.close(4001, 'replaced'); }
   host = ws; send(ws, { t: 'seats', seats: seats.map((s, i) => s && pub(i)).filter(Boolean) });
@@ -100,7 +102,7 @@ function onHost(ws) {
     if (m.t === 'kick' && i >= 0 && seats[i]) { const s = seats[i]; seats[i] = null; kicked.add(s.token); if (s.ws) { send(s.ws, { t: 'kicked' }); s.ws.close(4003, 'kicked'); } send(host, { t: 'left', seat: i }); }
   });
   ws.on('close', () => { if (host === ws) { host = null; seats.forEach(s => s && send(s.ws, { t: 'nohost' })); } });
-  seats.forEach(s => s && send(s.ws, { t: 'host' }));
+  const ver = padVer(); wss.clients.forEach(c => { if (c !== host && c.alive !== undefined) send(c, { t: 'host', ver }); }); // every phone, in a seat or not
 }
 function onPad(ws) {
   let seat = -1, n = 0; const reset = setInterval(() => (n = 0), 1000); ws.alive = true;
@@ -113,7 +115,7 @@ function onPad(ws) {
     if (m.t === 'check') { // before joining: is this the right room, and is there space?
       if ((typeof m.room === 'string' ? m.room : '').toUpperCase() !== ROOM) return send(ws, { t: 'no', why: 'room' });
       const mine = typeof m.token === 'string' && seats.some(s => s && s.token === m.token);
-      return send(ws, { t: 'ok', host: !!host, back: mine, full: !mine && !free() });
+      return send(ws, { t: 'ok', ver: padVer(), host: !!host, back: mine, full: !mine && !free() });
     }
     if (m.t === 'join') {
       if (seat >= 0 && seats[seat] && seats[seat].ws === ws) return;
@@ -131,7 +133,7 @@ function onPad(ws) {
       }
       const s = seats[i]; if (s.ws && s.ws !== ws) { const o = s.ws; s.ws = null; send(o, { t: 'moved' }); o.close(4001, 'moved'); }
       s.ws = ws; seat = i; if (!back || m.name) { s.name = clean(m.name); s.driver = num(m.driver, 99) | 0; s.tub = look(m.tub); }
-      send(ws, { t: 'seat', seat: i, token: s.token, host: !!host, name: s.name, driver: s.driver, tub: s.tub });
+      send(ws, { t: 'seat', seat: i, token: s.token, host: !!host, ver: padVer(), name: s.name, driver: s.driver, tub: s.tub });
       return send(host, { t: back ? 'back' : 'joined', ...pub(i) });
     }
     if (seat < 0 || !seats[seat] || seats[seat].ws !== ws) return;
