@@ -20,6 +20,10 @@ try:
     h.evaluate("lines[lines.length-1].dead=true"); t=time.time(); h.wait_for_function("lines.length>1&&TT.pad.seat>=0",timeout=9000); ck(time.time()-t<6,'a dead line is noticed and replaced in %.1f s'%(time.time()-t))
     time.sleep(1); ck(g.evaluate('took')<10 and not bots(),'the bot hardly gets a turn: %.1f s'%(g.evaluate('took')*.05)); ck(h.evaluate("document.body.dataset.s")=='drive','and the phone is still the controller')
     n=h.evaluate("lines.length"); time.sleep(8); ck(h.evaluate("lines.length")==n,'a healthy line is left alone')
+    # the line dies and the first two new ones never answer at all
+    h.evaluate("(()=>{const W=window.WebSocket;let n=0;window.tries=0;window.WebSocket=function(u){tries++;if(n++<2)return {readyState:0,close(){},send(){}};return new W(u)};window.WebSocket.prototype=W.prototype;lines[lines.length-1].dead=true})()"); t=time.time()
+    try: h.wait_for_function("tries>2&&TT.pad.seat>=0&&!document.body.classList.contains('cut')",timeout=25000); ck(True,'new lines that never answer do not leave it reconnecting for ever: back in %.0f s'%(time.time()-t))
+    except Exception: ck(False,'stuck on Reconnecting after %.0f s, %s tries'%(time.time()-t,h.evaluate('tries')))
     # a pull down that starts on the name at the top must not become the browser's refresh
     r=h.evaluate("""()=>{const el=document.getElementById('tag'),f=y=>new Touch({identifier:1,target:el,clientX:100,clientY:y});el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,cancelable:true,touches:[f(10)],changedTouches:[f(10)]}));const m=new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[f(60)],changedTouches:[f(60)]});el.dispatchEvent(m);el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[f(60)]}));return m.defaultPrevented}"""); ck(r,'pulling down on the name does not refresh the page')
     b.close()
