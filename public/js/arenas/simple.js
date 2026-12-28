@@ -50,7 +50,7 @@
     const go = (a, b) => { let m = -1, md = .035; for (let i = a + 1; i < b; i++) { const d = off(p[a], p[b % p.length], p[i]); if (d > md) { md = d; m = i; } } if (m > 0) { keep[m] = 1; go(a, m); go(m, b); } }; go(0, far); go(far, p.length); return p.filter((_, i) => keep[i]);
   }
   // ---------- one map ----------
-  // area: a distance as above (or shape: outline points). holes: [x,z,r] round pits. ice, mud: [x,z,r] or [x1,z1,x2,z2]. discs: [x,z,r,turn] floor that goes round. spins: [x,z,reach,turn,arms] bars that go round.
+  // area: a distance as above (or shape: outline points). holes: [x,z,r] round pits. ice: [x,z,r] or [x1,z1,x2,z2]. discs: [x,z,r,turn] floor that goes round. spins: [x,z,reach,turn,arms] bars that go round.
   // slides: [x1,z1,x2,z2,dx,dz,secs,start] walls that go to and fro. springs: [x,z,r] throw a car up and over. tunnels: [x,z,x2,z2]: in at one, out at the other, going the same way.
   // rubber: walls that throw a car back. goal: [x,z] of the right-hand one, the left is half a turn round; false: no goals here. mid: where a puck is dropped, when the middle is not floor.
   const near = (q, x, z, more) => (q.length === 3 ? Math.hypot(x - q[0], z - q[1]) < q[2] + (more || 0) : x > q[0] - (more || 0) && x < q[2] + (more || 0) && z > q[1] - (more || 0) && z < q[3] + (more || 0)), any = (l, x, z) => { if (l) for (const q of l) if (near(q, x, z)) return true; return false; };
@@ -59,7 +59,7 @@
   function grow(m) {
     const by = (k, ...at) => l => l && l.map(q => q.map((n, i) => (at.includes(i) ? n * k : n))), area = m.area, all = l => l && l.map(q => q.map(n => n * B));
     if (area) m.area = (x, z) => B * area(x / B, z / B);
-    for (const k of ['shape', 'walls', 'bumps', 'pits', 'holes', 'ice', 'mud', 'rubber', 'tunnels']) if (m[k]) m[k] = all(m[k]); for (const k of ['mid', 'goal']) if (m[k]) m[k] = m[k].map(n => n * B);
+    for (const k of ['shape', 'walls', 'bumps', 'pits', 'holes', 'ice', 'rubber', 'tunnels']) if (m[k]) m[k] = all(m[k]); for (const k of ['mid', 'goal']) if (m[k]) m[k] = m[k].map(n => n * B);
     m.belts = by(B, 0, 1, 2, 3)(m.belts); m.springs = (m.springs || []).length ? m.springs.map(([x, z, r]) => [x * B, z * B, r * 1.3]) : m.springs;
     if (m.discs) m.discs = m.discs.map(([x, z, r, v]) => [x * B, z * B, r * B, v / 1.4]); if (m.spins) m.spins = m.spins.map(([x, z, r, v, n]) => [x * B, z * B, r * B, v / 1.4, n]);
     if (m.slides) m.slides = m.slides.map(([a, b, c, d, dx, dz, secs, off]) => [a * B, b * B, c * B, d * B, dx * B, dz * B, secs * 1.3, off]);
@@ -72,7 +72,7 @@
     const seg = (q, kind, o) => Object.assign({ x1: q[0], z1: q[1], x2: q[2], z2: q[3], kind }, o);
     if (g0) for (const e of [-1, 1]) for (const s of [-1, 1]) { const back = arc(D - NC, GOAL - NC, NC, 0, PI / 2, 4).reverse(); for (const q of line([[0, GOAL], ...back, [D, 0]])) nets.push(seg([e * (gx + q[0]), e * gz + s * q[1], e * (gx + q[2]), e * gz + s * q[3]], 'net', { bounce: .5 })); }
     const belts = (m.belts || []).map(b => [b, [TT.FLAT, ICE].map(f => Object.assign({}, f, b[5] ? { gz: b[4] } : { gx: b[4] }))]);
-    const MUD = Object.assign({}, TT.FLAT, { trac: .42, mud: true }), SLICK = Object.assign({}, TT.FLAT, { slip: .86, trac: .8, ice: true });
+    const SLICK = Object.assign({}, TT.FLAT, { slip: .86, trac: .8, ice: true });
     let rims = null, spots = null; const loops = () => rims || (rims = m.shape ? [{ out: m.shape, holes: [] }] : S.loops(area)); m.loops = loops;
     const bars = (m.spins || []).flatMap((q, i) => Array.from({ length: q[4] || 2 }, (_, k) => [i, k * 2 * PI / (q[4] || 2)]));
     const clear = (x, z) => { let d = -area(x, z); for (const q of m.walls || []) d = Math.min(d, toSeg(x, z, ...q) - .5); for (const q of m.rubber || []) d = Math.min(d, toSeg(x, z, ...q) - .5); for (const q of m.bumps || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); for (const q of m.holes || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); for (const q of m.pits || []) if (near(q, x, z, 2.4)) d = Math.min(d, 2); for (const q of m.spins || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2] - .5); for (const q of m.springs || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); for (const q of m.tunnels || []) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - 1.6, Math.hypot(x - q[2], z - q[3]) - 1.6); for (const q of m.slides || []) for (const u of [-1, 0, 1]) d = Math.min(d, toSeg(x, z, q[0] + q[4] * u, q[1] + q[5] * u, q[2] + q[4] * u, q[3] + q[5] * u) - .5); return d; }; m.clear = clear;
@@ -92,7 +92,7 @@
       floor(w, x, z) {
         const ice = w.mode.id === 'hockey' ? 1 : 0, b = belts.length && belts.find(q => within([q[0]], x, z)); if (b) return b[1][ice];
         if (m.discs) for (const [cx, cz, r, turn] of m.discs) if (Math.hypot(x - cx, z - cz) < r) return Object.assign({}, ice ? ICE : TT.FLAT, { vx: -turn * (z - cz), vz: turn * (x - cx) });
-        if (!ice) { if (any(m.ice, x, z)) return SLICK; if (any(m.mud, x, z)) return MUD; } return ice ? ICE : TT.FLAT;
+        if (!ice && any(m.ice, x, z)) return SLICK; return ice ? ICE : TT.FLAT;
       },
       goals: g0 ? () => [{ x: -gx, z: -gz, w: GOAL * 2, axis: 'x', depth: D }, { x: gx, z: gz, w: GOAL * 2, axis: 'x', depth: D }] : null,
       walls: open => [...(open ? [] : loops().flatMap(o => [o.out, ...o.holes]).flatMap(p => line(p, true)).map(q => seg(q, 'edge', { hop: 4.6 }))), ...(m.walls || []).map(q => seg(q, 'wall', { r: .5 })), ...(m.rubber || []).map(q => seg(q, 'rubber', { r: .5, bounce: 1.3 })), ...(m.bumps || []).map(([x, z, r]) => ({ x1: x, z1: z, x2: x, z2: z, r, bounce: 1.35, kind: 'bump' }))],

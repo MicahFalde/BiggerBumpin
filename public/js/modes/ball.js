@@ -28,7 +28,7 @@
     const v = Math.hypot(p.vx, p.vz), top = Math.max(CAP, p.top || 0); if (v > top) { p.vx *= top / v; p.vz *= top / v; }
     const m = w.m; if (w.phase !== 'play') return;
     for (let k = 0; k < 2; k++) if (past(m.nets[k], p)) {
-      const team = 1 - k; m.goals[team]++; p.dead = true; m.ball = null; m.wait = 2.4;
+      const team = 1 - k; m.goals[team]++; TT.powersOff(w); p.dead = true; m.ball = null; m.wait = 2.4;
       const by = p.last >= 0 && w.tubs[p.last].team === team ? p.last : -1; if (by >= 0) w.tubs[by].score++;
       w.emit('goal', { team, by, x: p.x, z: p.z }); return;
     }

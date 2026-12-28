@@ -34,7 +34,7 @@
   }
   function goal(w, team, p) {
     const m = w.m, own = m.last >= 0 && w.tubs[m.last].team !== team && w.t - m.at[team] > 2, by = m.touch[team];
-    m.goals[team]++; if (by >= 0) w.tubs[by].score++; p.dead = true; m.puck = null; m.hold = 2; m.touch = [-1, -1]; m.at = [-99, -99]; m.last = -1; w.emit('goal', { team, by, own, x: p.x, z: p.z });
+    m.goals[team]++; TT.powersOff(w); if (by >= 0) w.tubs[by].score++; p.dead = true; m.puck = null; m.hold = 2; m.touch = [-1, -1]; m.at = [-99, -99]; m.last = -1; w.emit('goal', { team, by, own, x: p.x, z: p.z });
     if (!w.time && m.goals[team] >= WIN || m.sudden) m.end = 1.4;
   }
   const finish = w => TT.endMatch(w, TT.rank(w, t => w.m.goals[t.team]));

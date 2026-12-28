@@ -136,6 +136,7 @@
     const CLOSE = .6, held = []; // closest, as a share of the whole-map shot, whatever TT.ROOM is: tied to the map's size it zoomed in further on bigger maps, and the cars looked as big as ever; held: seconds each car has been driven without a jump
     function after(w) { // what everyone is chasing in this game
       const m = w.m, l = [m.puck, m.ball, m.spot, m.hole, m.cup, w.mode.id === 'hill' && m, m.gull && { x: m.gull.mx, z: m.gull.mz }], f = m.flags || []; for (const q of f) { l.push(q); if (q.by >= 0) l.push(...f.filter(o => o.team === w.tubs[q.by].team).map(o => ({ x: o.bx, z: o.bz }))); }
+      for (const p of w.props) if (p.gives === 'magnet' && !p.dead) l.push(p); // a magnet is worth racing for, so it is always in the shot
       return l.filter(p => p && isFinite(p.x) && isFinite(p.z)).map(p => [p.x, p.z]);
     }
     function pack(w, all) {

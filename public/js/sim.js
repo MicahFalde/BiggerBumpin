@@ -133,7 +133,7 @@
     if (w.arena.step) w.arena.step(w, dt, false);
     for (const c of w.cells.values()) if (c.state === 'shake') { c.t -= dt; if (c.t <= 0) { c.state = 'gone'; w.emit('drop', { i: c.i, k: c.k, x: c.x, z: c.z }); } }
     if (w.phase === 'play' && w.mode.step) w.mode.step(w, dt);
-    if (TT.itemStep) TT.itemStep(w, dt);
+    if (TT.itemStep) TT.itemStep(w, dt); if (TT.mend) TT.mend(w, dt);
     // Go through the cars forwards one step and backwards the next, so no seat number is favoured.
     const flip = w.flip = !w.flip, order = flip ? w.tubs : w.tubs.slice().reverse();
     for (const t of order) {
@@ -336,6 +336,7 @@
       vic.lastHit = att.id; vic.lastHitT = w.t;
       const ev = { a: att.id, b: vic.id, power: close, x: a.x + nx * a.r, z: a.z + nz * a.r };
       if (TT.itemHit) TT.itemHit(w, att, vic, close, aHits ? nx : -nx, aHits ? nz : -nz);
+      if (TT.smash) TT.smash(w, att, vic, close);
       if (w.phase === 'play' && w.mode.onHit) w.mode.onHit(w, att, vic, close);
       w.emit('hit', ev);
     }

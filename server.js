@@ -106,10 +106,11 @@ function onHost(ws) {
 }
 function onPad(ws) {
   let seat = -1, n = 0; const reset = setInterval(() => (n = 0), 1000); ws.alive = true;
-  ws.on('pong', () => (ws.alive = true));
+  ws.on('pong', () => { ws.alive = true; ws.heard = Date.now(); });
+  ws.heard = Date.now(); ws.hush = () => { if (seat >= 0 && seats[seat] && seats[seat].ws === ws) send(host, { t: 'in', seat, x: 0, z: 0, b: 0, i: 0, d: 0 }); };
   const early = setTimeout(() => seat < 0 && ws.close(4000, 'idle'), 120000);
   ws.on('message', d => {
-    if (++n > LIMIT.msgsPerSec) { if (n > LIMIT.dropAt) ws.terminate(); return; }
+    ws.heard = Date.now(); ws.quiet = false; if (++n > LIMIT.msgsPerSec) { if (n > LIMIT.dropAt) ws.terminate(); return; }
     const m = parse(d); if (!m) return;
     if (m.t === 'ping') return send(ws, { t: 'pong', n: num(m.n, 1e15) });
     if (m.t === 'check') { // before joining: is this the right room, and is there space?
@@ -144,8 +145,9 @@ function onPad(ws) {
   });
   ws.on('close', () => { clearInterval(reset); clearTimeout(early); if (seat >= 0 && seats[seat] && seats[seat].ws === ws) { seats[seat].ws = null; seats[seat].gone = Date.now(); send(host, { t: 'drop', seat }); } });
 }
-// Phones that vanish without closing (screen off, out of range) are dropped within ~5 s so their tub hands over to a bot.
-setInterval(() => wss.clients.forEach(c => { if (c === host || c.alive === undefined) return; if (!c.alive) return c.terminate(); c.alive = false; try { c.ping(); } catch {} }), 2500).unref();
+// A phone sends something every second. Home Wi-Fi goes quiet for a few seconds now and then: after 2 the car just rolls, and only after 9 is the phone given up for gone and a bot takes over. The phone itself
+// opens a new line after 3 (pad.js), so a hiccup is usually over before anyone notices.
+setInterval(() => wss.clients.forEach(c => { if (c === host || c.alive === undefined) return; const still = Date.now() - c.heard; if (c.hush && still > 2000 && !c.quiet) { c.quiet = true; c.hush(); } if (still > 9000 && !c.alive) return c.terminate(); if (still > 5000) c.alive = false; try { c.ping(); } catch {} }), 1000).unref();
 
 // The game gets a window of its own. Laptops with two graphics chips give a browser the slow one, and only a window started with this switch gets the fast one.
 function openBrowser() {

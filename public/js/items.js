@@ -144,6 +144,24 @@
     if (!(t.fx.shield > 0)) return; if (p.touched) p.touched(w, t, p); const v = p.vx * nx + p.vz * nz, S = IT.shield.speed; if (v >= S * .9) return; p.vx += nx * (S - v); p.vz += nz * (S - v); if (w.t - (t.batted || -9) > .25) { t.batted = w.t; w.emit('bat', { id: t.id, x: p.x, z: p.z }); }
   };
 
+  // Any car can be destroyed: hard hits from rivals add up (t.dmg, 100 is the end), it smokes, burns and blows apart, and is back whole a moment later. It costs no life and no points beyond what a trip off the
+  // edge would (a dropped flag, scattered pearls). Wreckers and Scrap keep their own health, and in Short Fuse blowing up means something else. Quiet for a while, a car mends.
+  // hurt: how much of a hit counts; most: what one hit can do, so it always takes three; slam: softer than this is only shoving and counts for nothing, or a crowd round one spot would never stop blowing up; gap: seconds between hits that count; tough: a car fresh from a wreck takes this long to get as easy to break again.
+  const SM = TT.SMASH = { hurt: .3, most: 40, slam: 30, gap: .8, tough: 40, wait: 2.2, rest: 5, mend: 12 };
+  TT.smash = function (w, att, vic, power) {
+    if (w.phase !== 'play' || w.mode.hp || w.mode.id === 'fuse' || att.team === vic.team || !TT.kit || power < SM.slam) return;
+    const [n, back] = TT.kit.crash(att, vic, power); for (const [t, d, by] of [[vic, n, att], [att, back, vic]]) {
+      if (t.state !== 'drive' || t.safe > 0 || t.fx.shield > 0 || d < .5) continue;
+      if (w.t - (t.dmgT || -9) < SM.gap) continue; t.dmg = (t.dmg || 0) + Math.min(SM.most, d * SM.hurt) * Math.min(1, .2 + (w.t - (t.smashT == null ? -99 : t.smashT)) / SM.tough); t.dmgT = w.t; if (t.dmg < 100) continue; t.smashT = w.t;
+      w.emit('wreck', { id: t.id, by: by.id, x: t.x, z: t.z }); if (w.mode.onOut && !w.mode.lives) w.mode.onOut(w, t, -1);
+      Object.assign(t, { state: 'wait', wait: SM.wait, dmg: 0, item: null, fx: {}, held: null, boosting: false });
+    }
+  };
+  TT.mend = (w, dt) => { for (const t of w.tubs) if (t.dmg > 0) t.dmg = t.state !== 'drive' || w.phase === 'count' ? 0 : w.t - t.dmgT > SM.rest ? Math.max(0, t.dmg - SM.mend * dt) : t.dmg; };
+
+  // A goal ends whatever anyone was carrying: everybody starts the next face-off level.
+  TT.powersOff = w => { for (const t of w.tubs) { t.fx.magnet = t.fx.shield = 0; t.held = null; t.link = null; } };
+
   // Trailing tubs: weights lean toward stronger items, by up to +120% at the very back.
   function standing(w, t) { const s = w.mode.hud ? w.mode.hud(w, t) : t.score; return typeof s === 'number' && isFinite(s) ? s : 0; }
   function roll(w, t) {
