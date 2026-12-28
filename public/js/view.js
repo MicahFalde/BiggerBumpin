@@ -42,7 +42,7 @@
     const clear = g => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map && !m.map.keep) m.map.dispose(); m.dispose(); }); }); while (g.children.length) g.remove(g.children[0]); };
     v.load = w => { v.stage = null; skids.clear(); // stage: another scene in front of the match (the home screen, title.js); it stands aside for every new match
       [v.arena, v.fx, v.actors].forEach(clear); v.w = w; v.round = 0;
-      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); m.scale.setScalar(TT.PHYS.size); v.actors.add(m); return m; });
+      v.tubs = w.tubs.map(t => { const m = TT.makeTub(t); m.scale.setScalar(TT.PHYS.size); m.rotation.order = 'YXZ'; v.actors.add(m); return m; }); // YXZ: the yaw is applied first, so the lean below is measured in the car's own frame
       deck(w); rails(w);
       const a = TT.views.arenas[w.arena.id], m = TT.views.modes[w.mode.id]; if (a && a.build) a.build(v, w); if (m && m.build) m.build(v, w);
     };
@@ -67,7 +67,7 @@
       }
       v.boards.instanceMatrix.needsUpdate = true; if (v.boards.instanceColor) v.boards.instanceColor.needsUpdate = !!v.paintCell;
       for (const [s, m, L] of v.wallMeshes) { m.position.set((s.x1 + s.x2) / 2, .7, (s.z1 + s.z2) / 2); m.rotation.y = -Math.atan2(s.z2 - s.z1, s.x2 - s.x1); }
-      w.tubs.forEach((t, i) => { const m = v.tubs[i]; m.visible = t.state === 'drive' || t.state === 'fall'; const f = w.floorAt(t.x, t.z); m.position.set(t.x, t.y + (f ? f.h || 0 : 0), t.z); m.rotation.y = -t.a; m.rotation.z = t.state === 'fall' ? t.y * .12 : 0; if (m.userData.update) m.userData.update(t, w, dt); });
+      w.tubs.forEach((t, i) => { const m = v.tubs[i]; m.visible = t.state === 'drive' || t.state === 'fall'; const f = w.floorAt(t.x, t.z); m.position.set(t.x, t.y + (f ? f.h || 0 : 0), t.z); m.rotation.y = -t.a; const c = Math.cos(t.a), s = Math.sin(t.a), k = t.tilt || 0; m.rotation.z = -k * (c * t.tipX + s * t.tipZ); m.rotation.x = k * (-s * t.tipX + c * t.tipZ); if (m.userData.update) m.userData.update(t, w, dt); }); // the lean is the tilt about the axis pointing away from the deck
       for (const p of [TT.views.arenas[w.arena.id], TT.views.modes[w.mode.id], TT.views.items]) if (p && p.update) p.update(v, w, dt);
       under(w); glow(w, dt); wind(w, dt); skids.step(w, dt); city.step(still.matches ? 0 : dt); water.step(still.matches ? 0 : dt); camera(w, dt);
     };

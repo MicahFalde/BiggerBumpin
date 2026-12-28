@@ -23,7 +23,9 @@
     // slide: speed needed; whirl: how fast the slide turns toward the stick, radians a second; tail: how far the nose points inside the slide; thrust: drive that is left; hold: drag that is left;
     // charge: seconds of real sliding for each burst; burst: how long each lasts; surge: its push; top: how far over the speed limit it goes
     slide: 6, whirl: 3.5, tail: .9, thrust: .7, hold: .34, charge: [.55, 1.35], burst: [.45, .95], surge: 118, top: 1.3,
-    stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, canDrift: true, outDepth: -9, respawn: 1.6
+    stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, canDrift: true, outDepth: -9, respawn: 1.6,
+    // Overhanging the rim: lip how far past the edge the middle may hang, in car radii; tipRate how fast the lean builds; tipPush the outward shove while it pivots round the edge.
+    lip: .5, tipRate: 5, tipPush: 14
   };
   // What a match is driven in. P starts as the street cars, so cars must repeat P's own numbers; daze: Infinity because bumper cars never had the shake-off.
   TT.RIDES = {
@@ -70,6 +72,7 @@
       x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, a: 0, r: P.size, mass: 1, boost: 1, boosting: false, stun: 0,
       state: 'drive', wait: 0, safe: 0, item: null, fx: {}, score: 0, wins: 0, hits: 0, outs: 0, lastHit: -1, lastHitT: -99,
       drift: false, lean: 0, slid: 0, turbo: 0, dazed: 0, firm: 0,
+      tilt: 0, tipX: 0, tipZ: 0, tipping: false, tipV: 0,
       input: { x: 0, z: 0, boost: false, item: false, drift: false }, itemHeld: false, brain: {}
     }));
     startRound(w);
@@ -105,7 +108,7 @@
       const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = dx * dx + dz * dz, u = L ? clamp(((x - q.x1) * dx + (z - q.z1) * dz) / L, 0, 1) : 0, ex = x - q.x1 - dx * u, ez = z - q.z1 - dz * u, d = Math.hypot(ex, ez), need = 1.75 * t.r + q.r;
       if (d < need) { const nx = d > .01 ? ex / d : 0, nz = d > .01 ? ez / d : 1; if (w.floorAt(x + nx * (need - d), z + nz * (need - d))) { x += nx * (need - d); z += nz * (need - d); } }
     }
-    Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, yaw: 0, px: 0, pz: 0, safe: 1.5, lastHit: -1, drift: false, lean: 0, slid: 0, turbo: 0, dazed: 0, firm: 0 });
+    Object.assign(t, { x, z, y: 0, vx: 0, vz: 0, vy: 0, a: s.a == null ? Math.atan2(-z, -x) : s.a, state: 'drive', stun: 0, spin: 0, om: 0, yaw: 0, px: 0, pz: 0, safe: 1.5, lastHit: -1, drift: false, lean: 0, slid: 0, turbo: 0, dazed: 0, firm: 0, tilt: 0, tipX: 0, tipZ: 0, tipping: false, tipV: 0 });
     t.brain = {};
   }
   TT.place = place;
@@ -168,7 +171,9 @@
     t.dazed = t.stun > 0 ? (t.dazed || 0) + dt : 0; if (t.dazed > P.daze) t.firm = P.firm; if (t.firm > 0) { t.firm -= dt; t.stun = 0; } // knocked about for too long: shake it off, and nothing dazes for a moment
     const n = t.input, mag = Math.min(1, Math.hypot(n.x, n.z));
     const f = w.floorAt(t.x, t.z), floating = t.fx.float > 0;
-    const grounded = t.y <= 0.02 && (f || floating) && t.state === 'drive';
+    // The middle may sit off the deck while the body still straddles it: that is still grounded, so steering and grip carry on and the lean follows the rim.
+    const edge = !f && !floating && t.y <= 0.02 && t.state === 'drive' ? edgeOf(w, t, P.lip * t.r) : null;
+    const grounded = t.y <= 0.02 && (f || floating || edge) && t.state === 'drive';
     // The wheel is at the front: it pulls the nose round first and the body follows, so a parked car drags its tail and a fast one throws it wide.
     drifting(w, t, mag, grounded, dt); if (t.turbo > 0) t.turbo = grounded && !(t.stun > .12) ? Math.max(0, t.turbo - dt) : 0;
     let want = 0, ahead = 0, bite = 0; const a0 = t.a; t.px = t.pz = 0;
@@ -192,9 +197,28 @@
       t.vx = rx + (fl.vx || 0); t.vz = rz + (fl.vz || 0);
       const piv = (-P.tow + (P.tow + P.flare) * Math.min(1, Math.hypot(rx, rz) / 14)) * t.r, sx = piv * (Math.cos(a0) - cx), sz = piv * (Math.sin(a0) - cz); t.x += sx; t.z += sz; t.px = sx / dt; t.pz = sz / dt;
       if (t.vy <= 0) { if (t.vy < -5) w.emit('land', { id: t.id, x: t.x, z: t.z }); t.y = 0; t.vy = 0; }
+      const tl = f ? 0 : (edge ? .3 * edge.d / (P.lip * t.r) : 0); // a car back on the deck straightens up, one on the lip leans over it
+      t.tilt += clamp(tl - t.tilt, -8 * dt, 8 * dt);
+      if (edge) { t.tipX = edge.nx; t.tipZ = edge.nz; }
+    } else if (t.state === 'fall' && t.tipping) { // still caught on the rim: it pivots round the edge instead of dropping like a stone
+      const e = edgeOf(w, t, 1.45 * t.r);
+      if (!e || t.tilt > 1.25) { t.tipping = false; t.vy = Math.min(t.vy, -3); } // clear of the lip, or leaned right over: now it drops
+      else {
+        t.tipX = e.nx; t.tipZ = e.nz;
+        t.tipV += P.tipRate * dt * 4; t.tilt += t.tipV * dt;
+        t.vx += P.tipPush * dt * e.nx; t.vz += P.tipPush * dt * e.nz;
+        const vn = t.vx * e.nx + t.vz * e.nz; if (vn < 0) { t.vx -= vn * e.nx; t.vz -= vn * e.nz; }
+        t.y = -e.d * Math.sin(t.tilt); t.vy = 0;
+      }
+      t.tipT = (t.tipT || 0) + dt;
+      if (t.tipT > 1) { t.tipping = false; t.tipT = 0; t.vy = Math.min(t.vy, -3); } // a car never hangs on the rim for more than a second
     } else {
-      t.yaw = (t.yaw || 0) * Math.exp(-3 * dt); t.a += t.yaw * dt; t.coast = t.boosting || t.coast && !!n.boost; t.boosting = false; t.vy -= P.gravity * dt;
-      if (t.y <= 0 && !f && !floating && t.state === 'drive') { t.state = 'fall'; w.emit('fall', { id: t.id, by: w.t - t.lastHitT < 4 ? t.lastHit : -1, x: t.x, z: t.z }); }
+      t.yaw = (t.yaw || 0) * Math.exp(-3 * dt); t.a += t.yaw * dt; t.coast = t.boosting || t.coast && !!n.boost; t.boosting = false; t.vy -= P.gravity * dt; t.tilt = t.state === 'fall' ? t.tilt + 1.2 * dt : Math.max(0, t.tilt - 8 * dt);
+      if (t.y <= 0 && !f && !floating && t.state === 'drive') {
+        t.state = 'fall'; w.emit('fall', { id: t.id, by: w.t - t.lastHitT < 4 ? t.lastHit : -1, x: t.x, z: t.z });
+        const e = edgeOf(w, t, 1.45 * t.r); t.tipping = !!e; t.tipV = 0; t.tipT = 0;
+        if (e) { t.tipX = e.nx; t.tipZ = e.nz; } else { t.tipX = t.tipZ = 0; }
+      }
     }
     t.spin = (t.spin || 0) * Math.exp(-7 * dt); t.a += t.spin * dt; t.om = t.yaw + t.spin;
     const v = Math.hypot(t.vx, t.vz), cap = P.maxSpeed * (t.fx.launched ? 1.6 : t.turbo > 0 ? P.top : 1);
@@ -270,6 +294,18 @@
   };
   // Knock a car round by an impulse J along n at a point "arm" off its centre.
   const twist = TT.twist = (t, arm, J) => { t.spin = clamp((t.spin || 0) + arm * J / (SPIN * t.mass), -8, 8); };
+  // A car astride the rim: where its deck still is. 16 spokes are probed from the middle; (nx, nz) points away from the ones that find floor, and d is how far back the floor starts.
+  // Called from moveTub only for a car already off the floor, since it runs 8 cars x every step.
+  function edgeOf(w, t, reach) {
+    let mx = 0, mz = 0, n = 0;
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; if (w.floorAt(t.x + Math.cos(a) * reach, t.z + Math.sin(a) * reach)) { mx += Math.cos(a); mz += Math.sin(a); n++; } }
+    if (!n) return null;
+    const l = Math.hypot(mx, mz); if (l < 1e-6) { const v = Math.hypot(t.vx, t.vz); return { nx: v > 1e-6 ? t.vx / v : 1, nz: v > 1e-6 ? t.vz / v : 0, d: 0 }; }
+    const nx = -mx / l, nz = -mz / l, st = .1 * t.r; let d = 0;
+    for (; d <= reach + 1e-9; d += st) if (w.floorAt(t.x - nx * d, t.z - nz * d)) return { nx, nz, d };
+    return { nx, nz, d: reach };
+  }
+  TT.edgeOf = edgeOf;
   function bump(w, a, b) {
     if (a.state !== 'drive' || b.state !== 'drive' || Math.abs(a.y - b.y) > 1.3) return;
     if (Math.hypot(b.x - a.x, b.z - a.z) >= REACH * (a.r + b.r)) return;
