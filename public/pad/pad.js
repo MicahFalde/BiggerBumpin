@@ -12,7 +12,7 @@
   let room = ((location.search.slice(1).match(/[a-z]{4}/i) || [''])[0]).toUpperCase();
   const myTok = () => { const t = store.get('tok', null); return t && t.room === room ? t.token : undefined; };
 
-  let ws = null, seat = -1, num = 0, want = false, stop = false, hostUp = true, phase = 'lobby', tries = 0, everUp = false, retry = 0, fullT = 0;
+  let ws = null, seat = -1, num = 0, want = false, stop = false, hostUp = true, phase = 'lobby', tries = 0, everUp = false, had = false, retry = 0, fullT = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
   const show = s => { if (body.dataset.s !== s) { release(); body.dataset.s = s; } };
@@ -75,7 +75,7 @@
     clearTimeout(retry); if (stop || !room) return;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/pad'); } catch { return later(); }
     const me = ws; lastPong = performance.now();
-    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(true); else tx({ t: 'check', room }); };
+    me.onopen = () => { if (me !== ws) return; tries = 0; everUp = true; if (want || myTok()) join(had || !!myTok()); /* a first Join pressed before the line was up is a first join, not a return */ else tx({ t: 'check', room }); };
     me.onmessage = e => { if (me === ws) { if (typeof e.data !== 'string') return TT.watch.still(e.data); let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') hear(m); } };
     me.onclose = e => {
       if (me !== ws) return; seat = -1; link();
@@ -96,7 +96,7 @@
       if (m.why === 'kicked') return kickedNote();
     }
     if (m.t === 'seat') {
-      seat = num = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = true;
+      seat = num = m.seat; hostUp = m.host !== false; store.set('tok', { room, token: m.token }); want = had = true;
       store.set('was', seat); $('go').textContent = 'Done'; paintSeat(); if (body.dataset.s !== 'menu') show('drive'); link(); flush(true); if (m.far) TT.watch.start(tx); return;
     }
     if (m.t === 'host') { hostUp = true; if (seat >= 0) TT.watch.again(); return link(); }
@@ -104,7 +104,7 @@
     if (m.t === 'share') { invite = m; return paintShare(); }
     if (m.t === 'nohost') { hostUp = false; release(); return link(); }
     if (m.t === 'kicked') { stop = true; store.set('tok', null); return kickedNote(); }
-    if (m.t === 'out') { seat = -1; want = false; store.set('tok', null); $('go').textContent = 'Join'; show('make'); return link(); } // no seat now: Join puts this phone back in
+    if (m.t === 'out') { seat = -1; want = had = false; store.set('tok', null); $('go').textContent = 'Join'; show('make'); return link(); } // no seat now: Join puts this phone back in
     if (m.t === 'moved') { stop = true; return note('Playing in another tab', 'Play here', () => { stop = false; want = true; open(); }); }
     if (m.t === 'state') return setState(m);
     if (m.t === 'menu') { menuMsg = m; return paintMenu(); }
@@ -123,7 +123,7 @@
     look.name = look.name.trim(); store.set('look', look); nameEl.blur(); want = true; wake();
     if (document.documentElement.requestFullscreen && !document.fullscreenElement && matchMedia('(pointer: coarse)').matches) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
     if (seat >= 0) { tx({ t: 'look', name: look.name || DRIVERS[look.driver].name, driver: look.driver, tub: look.tub }); paintSeat(); show('drive'); paintMenu(); }
-    else if (ws && ws.readyState === 1) join(); else open();
+    else if (ws && ws.readyState === 1) join(); else if (!ws || ws.readyState > 1) open(); // still connecting: it joins by itself once it is up
   };
   $('tag').onclick = () => { if (phase === 'play') menu('pause'); };
   // ---------- inviting a friend who is not in the room ----------

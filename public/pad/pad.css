@@ -266,11 +266,11 @@ body.ask #code { display: block; }
 .watch .pad { opacity: .5; } .watch .pad.down { opacity: .8; } .watch #ring { opacity: .4; } .watch #ring.on { opacity: .6; }
 .watch #item:not(.has) { opacity: 0; } .watch #tag, .watch #dshare { opacity: .85; }
 @media (orientation: landscape) { .watch #boost { --B: min(34vh, 16vw); } .watch #drift { --D: min(34vh, 16vw); } .watch #item { --I: min(24vh, 12vw); right: calc(var(--sr) + 3vw + min(34vh, 16vw) / 2 - var(--I) / 2); bottom: calc(var(--sb) + 9vh + min(34vh, 16vw)); } .watch #ring { --R: clamp(46px, 14vmin, 76px); } }
-@media (orientation: portrait) { #tv, #shot { inset: calc(var(--st) + 70px) 0 auto; height: 57vw; } .watch:not(.seen) #tune { top: calc(var(--st) + 70px + 26vw); } }
+@media (orientation: portrait) { .watch #dshare { left: auto; right: calc(var(--sr) + 12px); top: calc(var(--st) + 10px); } #tv, #shot { inset: calc(var(--st) + 70px) 0 auto; height: 57vw; } .watch:not(.seen) #tune { top: calc(var(--st) + 70px + 26vw); } }
 
 /* inviting */
 #dshare { position: absolute; z-index: 3; top: calc(var(--st) + 64px); left: calc(var(--sl) + 12px); width: 48px; height: 48px; display: grid; place-items: center; color: var(--rail); }
-#dshare svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#dshare svg { filter: drop-shadow(0 0 1px #1a1613) drop-shadow(0 1px 1px #1a1613); width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #share { position: absolute; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: center; gap: 14px; text-align: center; background: var(--sky); color: var(--rail); padding: calc(var(--st) + 20px) calc(var(--sr) + 24px) calc(var(--sb) + 20px) calc(var(--sl) + 24px); }
 #share[hidden] { display: none; }
 #share h2 { margin: 0; font: normal 40px/1.05 Striper, Pilcrow, sans-serif; }

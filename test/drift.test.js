@@ -5,7 +5,7 @@ const car=o=>{const w=TT.createWorld(Object.assign({mode:'hill',arena:'slab',see
 // straight, then a half turn; returns the path
 function lap(drift,out){const{w,t}=car();const ev=[];let min=99,slip=0,turned=0;for(let i=0;i<120*4.2;i++){const s=i/120,a=s<1.1?0:Math.min(Math.PI,(s-1.1)*2.6);t.input={x:Math.cos(a),z:-Math.sin(a),boost:false,item:false,drift:drift&&s>1.05&&s<2.6};TT.step(w,dt);for(const e of w.events)if(['drift','flare','turbo'].includes(e.t)&&e.id===0)ev.push([s.toFixed(2),e.t,e.k==null?e.on:e.k]);w.events.length=0;const v=Math.hypot(t.vx,t.vz);if(s>1.2&&s<2.6){min=Math.min(min,v);slip=Math.max(slip,Math.abs(TT.angDiff(Math.atan2(t.vz,t.vx),t.a)))}if(out&&i%24===0)console.log(s.toFixed(1),'x',t.x.toFixed(1),'z',t.z.toFixed(1),'v',v.toFixed(1),'a',t.a.toFixed(2),'charge',t.slid.toFixed(2),'turbo',t.turbo.toFixed(2));if(s>2.6)turned=Math.max(turned,v)}return{ev,min,slip,top:turned,t}}
 const grip=lap(false),d=lap(true,process.argv[2]==='show');
-ck(d.slip>.5&&grip.slip<d.slip*.75,'the tail hangs out: '+d.slip.toFixed(2)+' radians against '+grip.slip.toFixed(2)+' gripping');
+ck(d.slip>.3&&grip.slip<d.slip*.75,'the tail hangs out: '+d.slip.toFixed(2)+' radians against '+grip.slip.toFixed(2)+' gripping');
 ck(d.min>grip.min+1,'and keeps its speed through the turn: '+d.min.toFixed(1)+' against '+grip.min.toFixed(1));
 ck(d.ev.some(e=>e[1]==='flare'&&e[2]===2)&&d.ev.some(e=>e[1]==='turbo'&&e[2]===2),'a long one stores the big burst '+JSON.stringify(d.ev));
 ck(d.top>grip.top+4&&d.top>H.boostAccel/H.drag*.6,'which is quick: '+d.top.toFixed(1)+' against '+grip.top.toFixed(1));ck(!grip.ev.length,'no drift, no events');

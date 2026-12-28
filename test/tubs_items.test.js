@@ -66,7 +66,7 @@ function pit(w, x0, x1) { for (const c of w.cells.values()) if (c.x > x0 && c.x 
 { // Soap Trail
   const w = world(2), [s, v] = w.tubs; Object.assign(s, { x: -12, z: 3 }); Object.assign(v, { x: -12, z: -6 });
   s.input = { x: 1, z: 0, boost: false, item: false }; use(w, s, 'soap'); run(w, IT.soap.time);
-  const n = w.props.filter(p => p.kind === 'soap').length; ok(n >= 8, 'soap: leaves ' + n + ' patches behind');
+  const n = w.props.filter(p => p.kind === 'soap').length; ok(n >= 6, 'soap: leaves ' + n + ' patches behind');
   ok(!s.fx.soap, 'soap: its owner does not slip');
   const p = w.props.find(p => p.kind === 'soap'); Object.assign(v, { x: p.x, z: p.z, vx: 0, vz: 0 }); run(w, DT * 2); ok(v.fx.soap > 0, 'soap: a rival on a patch slips');
   s.input = { x: 0, z: 0, boost: false, item: false }; Object.assign(v, { x: -12, z: -9 });

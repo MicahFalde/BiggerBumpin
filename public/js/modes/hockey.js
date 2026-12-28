@@ -1,6 +1,6 @@
 // Hockey: two teams, one puck, first to 5 or most goals after two minutes. Level at the end: next goal wins.
 (function (g) {
-  const TT = g.TT, TIME = 120, WIN = 5, PR = 4.4, PM = .3, TOP = 54; // PR: wider than a car is long, so a whole couch can lean on it at once
+  const TT = g.TT, TIME = 120, WIN = 5, PR = 4.4, PM = .3, TOP = 66; // PR: wider than a car is long, so a whole couch can lean on it at once
   function drop(w) { // face-off
     const m = w.m; w.tubs.forEach(t => { if (t.state !== 'out') TT.place(w, t); });
     const [mx, mz] = w.arena.mid ? w.arena.mid(w) : [0, 0];

@@ -14,23 +14,23 @@
   const CELL = TT.CELL = 2 * ROOM;          // deck hatch size: grows with the maps, so pits and belts stay on whole hatches and a map has no more hatches than before
   const P = TT.PHYS = {
     size: 2.8, // every car, on screen and in a crash; t.r starts here
-    accel: 80, boostAccel: 146, drag: 2.2, grip: 14, turn: 14.5, swing: 14, slap: 1.5, whack: 1.6, gravity: 26, maxSpeed: 47.5, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
-    lead: 1.35, whip: 118, settle: 84, tow: .8, flare: 1.1,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
+    accel: 100, boostAccel: 182, drag: 2.2, grip: 14, turn: 14.5, swing: 9.5, slap: 1.3, whack: 1.35, gravity: 26, maxSpeed: 59.5, // swing: fastest turn, radians a second; slap, whack: how much harder than its real speed a swing hits a puck or ball, and another car
+    lead: 1.35, whip: 80, settle: 84, tow: .6, flare: .55,  // front-wheel steering. lead: how far the wheel turns ahead of the body; whip, settle: how fast a swing builds and dies away; tow and flare: how far behind (slow) or ahead (fast) of the middle the car pivots
     bounce: 0.85, kick: 3.2, boostKick: 0.75, wallBounce: 0.8,
     botPace: [.82, .93, 1, 1.15], botShove: [.55, .78, .95, 1.1], botGive: [1.35, 1.14, 1.05, .92], // bots by level: how fast they drive, how hard they shove people, how far people shove them
     boostDrain: .135, boostFill: .5, boostMin: .2, boostSlide: .6, // a full tank is 7.4 seconds and refills in 2; boostSlide: how much of that drain a boosted drift takes, so it goes a long way
     // Drifting: held, the car slides round at the speed it came in with, tail out, and stores a burst for when it is let go.
     // slide: speed needed; whirl: how fast the slide turns toward the stick, radians a second; tail: how far the nose points inside the slide; thrust: drive that is left; hold: drag that is left;
     // charge: seconds of real sliding for each burst; burst: how long each lasts; surge: its push; top: how far over the speed limit it goes; blast: the same for drifting with the boost on
-    slide: 6, whirl: 3.5, tail: .9, thrust: .7, hold: .34, charge: [.55, 1.35], burst: [.45, .95], surge: 164, top: 1.3, blast: 1.25,
+    slide: 6, whirl: 3.5, tail: .6, thrust: .7, hold: .6, charge: [.55, 1.35], burst: [.45, .95], surge: 204, top: 1.3, blast: 1.25,
     stunPer: 0.035, stunMax: 0.7, daze: 1.3, firm: 1, canDrift: true, outDepth: -9, respawn: 1.6,
     // Overhanging the rim: lip how far past the edge the middle may hang, in car radii; tipRate how fast the lean builds; tipPush the outward shove while it pivots round the edge.
     lip: .5, tipRate: 5, tipPush: 14
   };
   // What a match is driven in. P starts as the street cars, so cars must repeat P's own numbers; daze: Infinity because bumper cars never had the shake-off.
   TT.RIDES = {
-    cars: { accel: 80, boostAccel: 146, maxSpeed: 47.5, daze: 1.3, canDrift: true },
-    bumper: { accel: 67, boostAccel: 123, maxSpeed: 39.5, daze: Infinity, canDrift: false }
+    cars: { accel: 100, boostAccel: 182, maxSpeed: 59.5, daze: 1.3, canDrift: true },
+    bumper: { accel: 84, boostAccel: 154, maxSpeed: 49.5, daze: Infinity, canDrift: false }
   };
   TT.ride = 'cars';
   // Only the differing numbers go in, so whatever P shared before a switch stays shared. No-op when the ride is already the one in force: tests set TT.PHYS by hand.

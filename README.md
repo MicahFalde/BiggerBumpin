@@ -15,6 +15,8 @@ node server.js --open
 
 `--open` only works on Windows. On a Mac, run `node server.js` and open http://localhost:8765. On Windows, double-click `Play BiggerBumpin.cmd` instead. Phones join by scanning the QR code on the same Wi-Fi.
 
+**Friends who are not in the room:** press Play online on the sign-up screen, or Share on any phone, and send them the link. They get the game picture and sound on their phone, with the controls on top. It needs `cloudflared` on the laptop (`brew install cloudflared`) and the internet; friends install nothing. The link works until you press Stop online play, the game closes, or nobody has played for 20 minutes. The public side can only reach the phone page (`test/far.test.js`).
+
 | | Join | Drive | Drift | Boost | Item |
 |---|---|---|---|---|---|
 | Phone | Scan the code, tap Join | Left thumb | Hold Drift | Boost | Item |
